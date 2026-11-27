@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 fail=0
-R=.claude/make-it/threats-it/references
+R=support/references
 flat() { tr '\n' ' ' | tr -s ' '; }
 has() { if [ "$(flat < "$2" | grep -cF -- "$1")" -gt 0 ]; then echo "ok   $3"; else echo "FAIL $3"; fail=1; fi; }
 hasnt() { if [ "$(flat < "$2" | grep -ciE -- "$1")" -eq 0 ]; then echo "ok   $3"; else echo "FAIL $3"; fail=1; fi; }
@@ -33,8 +33,8 @@ has 'Never name an outage or a breach as AI-driven unless a primary source attri
 has 'our assessment; no published source archived' "$R/sources.md" "an unsourced capability claim says so"
 has 'a statement that AI was used in this attack, or in any named incident, with no archived source' "$R/fact-check.md" "the fact-check looks for unsourced AI claims"
 has 'a time more precise than minutes / hours / days / weeks' "$R/fact-check.md" "the fact-check looks for false precision"
-has 'who can do this now' .claude/commands/threats-it.md "the skill's step 4 asks for the table"
-has 'never a claim that AI was used unless a source says so' .claude/commands/threats-it.md "the skill's step 4 keeps the sourcing rule"
+has 'who can do this now' commands/threats-it.md "the skill's step 4 asks for the table"
+has 'never a claim that AI was used unless a source says so' commands/threats-it.md "the skill's step 4 keeps the sourcing rule"
 # the organisation's own security testing is not an attacker (owner, 2026-11-17)
 T=$R/tenant-assessment.md
 has "own security testing is not an attacker" "$T" "own security testing is never reported as an attacker"

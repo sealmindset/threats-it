@@ -9,7 +9,7 @@
 # curl and pandoc are replaced by stubs on PATH, so nothing here needs a network, pandoc or Azure.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root"
-TI="$root/.claude/make-it/threats-it"
+TI="$root/support"
 fail=0
 check() { local name="$1"; shift; if "$@"; then echo "ok   $name"; else echo "FAIL $name"; fail=1; fi; }
 t="$(mktemp -d)"; trap 'rm -rf "$t"' EXIT

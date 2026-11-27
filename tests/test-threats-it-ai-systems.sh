@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 fail=0
-T=.claude/make-it/threats-it
+T=support
 python3 -I - "$T/templates/presence-ai.json" <<'PY' || fail=1
 import json, re, sys
 p, bad = json.load(open(sys.argv[1])), 0
@@ -40,7 +40,7 @@ has 'never cite one from memory' "$A" "ATLAS ids are verified, not recalled"
 has 'It never calls an AI system vulnerable because of what such systems can do in general' "$A" "a finding needs evidence about this system"
 has 'Instruction planted in content an agent reads' "$R/attack-chains.md" "the planted-instruction pattern is listed"
 has 'Poisoned skill, plugin or MCP server' "$R/attack-chains.md" "the poisoned-tool pattern is listed"
-has 'references/ai-systems.md' .claude/commands/threats-it.md "the skill follows the AI systems step"
-has 'Never prompt one' .claude/commands/threats-it.md "the skill's step keeps the no-prompt rule"
+has 'references/ai-systems.md' commands/threats-it.md "the skill follows the AI systems step"
+has 'Never prompt one' commands/threats-it.md "the skill's step keeps the no-prompt rule"
 has 'one called present from its name alone' "$R/fact-check.md" "the fact-check looks for name-only presence"
 exit $fail

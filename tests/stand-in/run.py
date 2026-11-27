@@ -1,6 +1,6 @@
 """Run one threats-it script, unchanged, against the stand-in (server.py) instead of the real services.
 
-  PATH="scripts/threats-it-stand-in:$PATH" python3 -I scripts/threats-it-stand-in/run.py <port> <script.py> [its arguments]
+  PATH="tests/stand-in:$PATH" python3 -I tests/stand-in/run.py <port> <script.py> [its arguments]
 
 Every request the script makes, through urlopen or any opener it builds, is sent to 127.0.0.1:<port>; a request to
 anything else (a host that is not faked, another local port) is refused, so a script under test can never reach a real

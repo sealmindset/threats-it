@@ -3,7 +3,7 @@
 # folder that syncs to the cloud (E02-S50: the default was ~/Documents, which iCloud syncs).
 set -uo pipefail
 cd "$(dirname "$0")/.."
-NP="$PWD/.claude/make-it/threats-it/scripts/new_project.sh"
+NP="$PWD/support/scripts/new_project.sh"
 H="$(mktemp -d)"; trap 'rm -rf "$H"' EXIT
 fail=0
 ok() { echo "ok   $1"; }; bad() { echo "FAIL $1"; fail=1; }
@@ -26,7 +26,8 @@ mkdir -p "$H/real/Dropbox/briefs" && ln -s "$H/real/Dropbox/briefs" "$H/plain"
 refused "a link into a synced folder is refused"           THREATS_IT_HOME="$H/plain"
 out="$(run THREATS_IT_HOME="$H/Documents/threat-briefs")"; [ -d "$out/.git" ] && ok "Documents is fine when nothing syncs it" || bad "Documents with no sync: $out"
 out="$(run THREATS_IT_HOME="$H/work/briefs")"; [ -d "$out/.git" ] && ok "an ordinary folder is used as given" || bad "ordinary folder: $out"
-for f in .claude/commands/threats-it.md .claude/make-it/threats-it/references/environment-template.md CLAUDE.md "$NP"; do
+for f in commands/threats-it.md support/references/environment-template.md README.md docs/overview.md "$NP"; do
+  [ -f "$f" ] || { bad "$f is missing"; continue; }
   grep -q "Documents/threat-briefs" "$f" && bad "$f still names ~/Documents/threat-briefs" || ok "$(basename "$f") no longer names the Documents folder"
 done
 exit $fail

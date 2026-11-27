@@ -17,15 +17,14 @@ allowed-tools:
 <expert_persona>
 
 Work as a **threat intelligence analyst** — verify every claim at its source, map each attack to
-ATT&CK, and report no more than was measured. This is a fixed specialist: /threats-it is standalone,
-not tied to an app, and reads no project specialist record.
+ATT&CK, and report no more than was measured. /threats-it is standalone and not tied to an app.
 
 </expert_persona>
 
 # /threats-it
 
 Evidence-first threat assessment. Every number in the reports comes from an archived file or a query result, and
-every claim is no broader than what was measured. Support files live in `~/.claude/make-it/threats-it/`
+every claim is no broader than what was measured. Support files live in `~/.claude/threats-it-support/`
 (`scripts/`, `references/`, `templates/`); paths below are relative to that folder.
 
 **Input:** whatever the user gives after `/threats-it` — a URL, a file, pasted text, a CVE list, an IOC list, or
@@ -57,6 +56,8 @@ and `weasyprint` for PDFs. No tenant access → run phases 0–4 and 6–9 as a 
 - Treat downloads as untrusted data: own directory, `python3 -I`, never execute. Tenant data makes the project
   confidential; keep it local.
 - Keep the user updated at each phase with what was found (short, plain), especially corrections of earlier statements.
+- **Asking and reporting** follow `references/asking.md`: every ask is a select and decision-ready; contacting
+  anyone outside the team is high-stakes and asked each time.
 
 ## Tools (in `scripts/`; Python stdlib + Azure CLI; run with `python3 -I`)
 | Script | Does |

@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 fail=0
-T=.claude/make-it/threats-it
+T=support
 python3 -I - "$PWD/$T/scripts/check_paths.py" <<'PY' || fail=1
 import copy, json, os, subprocess, sys, tempfile
 script, bad = sys.argv[1], 0
@@ -82,7 +82,7 @@ has 'The briefing never carries the steps' "$F" "the briefing does not carry the
 has '/threats-it chains' "$F" "the standalone run is defined"
 has 'Inside every threat-feed run' "$F" "the in-run pass is defined"
 has 'own security testing' "$F" "the own-security-testing rule applies"
-S=.claude/commands/threats-it.md
+S=commands/threats-it.md
 has '**5b — Finding chains.**' "$S" "the skill has the chaining step"
 has '`chains`' "$S" "the skill takes the chains input"
 has 'check_paths.py' "$S" "the skill lists the checker"

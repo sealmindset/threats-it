@@ -1,7 +1,5 @@
 # /threats-it — Does this new threat affect us? Answered with proof
 
-*Part of the [make-it framework](00-make-it-framework-overview.md).*
-
 ---
 
 ## What is it?

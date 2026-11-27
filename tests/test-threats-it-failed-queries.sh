@@ -9,14 +9,14 @@
 # the summary never says "none", "no licence" or "missing" for something that was not looked at, the script's JSON
 # carries the same list as "failed_queries", and the script exits 3. A query that worked and found nothing still reads "none".
 #
-# Every script is RUN, unchanged, against a stand-in on localhost (scripts/threats-it-stand-in/): a fake Microsoft
+# Every script is RUN, unchanged, against a stand-in on localhost (tests/stand-in/): a fake Microsoft
 # Graph, Resource Graph, Log Analytics and attack.mitre.org that can answer 200 with fixtures, 403, 429, 500, a
 # timeout, cut-off JSON, or a successful empty result, plus a fake `az`. No real tenant, no network beyond 127.0.0.1.
 # Also here: build.sh leaves no earlier PDF behind when any document fails, and a refused fetch leaves no partial page.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root"
-TI="$root/.claude/make-it/threats-it"
-SI="$root/scripts/threats-it-stand-in"
+TI="$root/support"
+SI="$root/tests/stand-in"
 fail=0
 check() { local name="$1"; shift; if "$@"; then echo "ok   $name"; else echo "FAIL $name"; fail=1; fi; }
 t="$(mktemp -d)"; py=""
@@ -341,7 +341,7 @@ py=$!; wait "$py" || fail=1; py=""
 # --- the skill and its references say what a failed query means (no script run: the words themselves) --------------------
 flat() { tr '\n' ' ' | tr -s ' '; }
 has() { if [ "$(flat < "$2" | grep -cF -- "$1")" -gt 0 ]; then echo "ok   $3"; else echo "FAIL $3"; fail=1; fi; }
-SK=.claude/commands/threats-it.md; RF="$TI/references"
+SK=commands/threats-it.md; RF="$TI/references"
 has 'A failed query is not a result' "$SK" "skill: the failed-query section is there"
 has 'Exit 4: go on.' "$SK" "skill: the continue case has its own exit status"
 has 'not assessed (no access)' "$SK" "skill: a no-access workspace has its sentence"

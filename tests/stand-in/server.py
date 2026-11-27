@@ -1,9 +1,9 @@
 """A stand-in for what the threats-it scripts call: Microsoft Graph, Resource Graph, Log Analytics, attack.mitre.org.
 
 How to run it (localhost only; nothing here ever reaches a real tenant):
-  1. python3 -I scripts/threats-it-stand-in/server.py /tmp/port /tmp/scenario.json &     (port 0 on 127.0.0.1; the port lands in /tmp/port)
+  1. python3 -I tests/stand-in/server.py /tmp/port /tmp/scenario.json &     (port 0 on 127.0.0.1; the port lands in /tmp/port)
   2. echo '[{"when": ["/la/", "Usage"], "status": 403}]' > /tmp/scenario.json             (rules are re-read on every request; [] = healthy)
-  3. PATH="scripts/threats-it-stand-in:$PATH" python3 -I scripts/threats-it-stand-in/run.py "$(cat /tmp/port)" <script.py> <args>
+  3. PATH="tests/stand-in:$PATH" python3 -I tests/stand-in/run.py "$(cat /tmp/port)" <script.py> <args>
 
 A scenario is a list of rules; the first whose "when" strings are ALL in the request (path, then body) wins:
   {"when": [...], "status": 403}      that HTTP status with an error body (403, 429, 500 ...)
@@ -17,7 +17,7 @@ A scenario is a list of rules; the first whose "when" strings are ALL in the req
   {"when": [...], "mode": "redirect"} HTTP 302 to /elsewhere; a request that arrives there with credentials is noted in <scenario>.seen
   {"when": [...], "mode": "blocked"}  HTTP 200 with a block page ("Access Denied") where the real page should be
   {"when": [...], "mode": "pass"}     the fixture, as if no rule matched (put it before a wider rule to exempt a call)
-No rule matches: HTTP 200 with the fixture below. scripts/test-threats-it-failed-queries.sh drives every script with it.
+No rule matches: HTTP 200 with the fixture below. tests/test-threats-it-failed-queries.sh drives every script with it.
 """
 import json
 import os

@@ -4,7 +4,7 @@
 # Tenant evidence is collected separately (online, read-only) with the threats-it scripts.
 set -eu
 cd "$(dirname "$0")/.."
-SKILL="${THREATS_IT:-$HOME/.claude/make-it/threats-it}"
+SKILL="${THREATS_IT:-$HOME/.claude/threats-it-support}"
 # Whatever step fails below, no PDF from an earlier run may be left looking like this run's result.
 rm -f dist/briefing.pdf dist/technical.pdf dist/appendix.pdf dist/test-plan.pdf
 

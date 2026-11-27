@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 fail=0
-T=.claude/make-it/threats-it
+T=support
 python3 - "$PWD/$T/scripts" <<'PY' || fail=1
 import http.server, json, os, sys, tempfile, threading
 sys.path.insert(0, sys.argv[1])
@@ -72,7 +72,7 @@ PY
 R=$T/references
 flat() { tr '\n' ' ' | tr -s ' '; }
 has() { if [ "$(flat < "$2" | grep -cF -- "$1")" -gt 0 ]; then echo "ok   $3"; else echo "FAIL $3"; fail=1; fi; }
-has 'findings_sources.py' .claude/commands/threats-it.md "the skill lists the collector"
+has 'findings_sources.py' commands/threats-it.md "the skill lists the collector"
 has 'findings_sources.py' "$R/finding-chains.md" "the chaining step names the collector"
 has 'findings_sources.py' "$R/tenant-assessment.md" "the collection order includes it"
 has 'could not be read is reported as not read' "$R/finding-chains.md" "an unreadable source is never read as nothing found"
