@@ -32,6 +32,15 @@ for kind in "${shells[@]}"; do
   profile_same && ok "$kind: the profile is byte-identical after an install" || bad "$kind: the profile changed"
 
   out="$(inst)"; [ $? -eq 0 ] && ok "$kind: a second install over an unchanged copy just works" || bad "$kind: reinstall ($out)"
+  # a real run of a script: Python writes its cache beside the scripts; the Finder may drop a .DS_Store
+  ( cd "$t" && HOME="$H" python3 -I "$C/threats-it-support/scripts/attack_ids.py" --help >/dev/null 2>&1 )  # from the scratch folder: the script may write a file named after its argument
+  [ -n "$(find "$C/threats-it-support" -name '*.pyc')" ] && ok "$kind: (control) running a script wrote Python's cache" || bad "$kind: no .pyc was written, so the next check proves nothing"
+  touch "$C/threats-it-support/references/.DS_Store"
+  out="$(inst)"; [ $? -eq 0 ] && ok "$kind: an update after a real run is not refused over Python's cache or a .DS_Store" || bad "$kind: update after a run ($out)"
+  mkdir -p "$t/elsewhere"; ln -s "$t/elsewhere" "$C/threats-it-support/linked"
+  out="$(inst)"; [ $? -ne 0 ] && printf '%s' "$out" | grep -q "linked (a link)" && [ -L "$C/threats-it-support/linked" ] \
+    && ok "$kind: a folder link inside the support folder is refused, named and left alone" || bad "$kind: folder link ($out)"
+  rm "$C/threats-it-support/linked"
 
   echo "# my note" >> "$C/threats-it-support/references/vex.md"; changed="$(sha "$C/threats-it-support/references/vex.md")"
   out="$(inst)"; rc=$?
@@ -51,6 +60,9 @@ for kind in "${shells[@]}"; do
   printf '%s  commands/threats-it.md\n' "$(sha "$C/commands/threats-it.md")" > "$C/make-it/CONTENT_MANIFEST"
   out="$(inst)"; [ $? -eq 0 ] && cmp -s "$root/commands/threats-it.md" "$C/commands/threats-it.md" \
     && ok "$kind: make-it's unchanged old copy of the command is replaced" || bad "$kind: make-it's old copy ($out)"
+  printf '%s' "$out" | grep -q "It replaced make-it's old copy of the command" && [ "$(printf '%s\n' "$out" | grep -c .)" -eq 1 ] \
+    && ok "$kind: and its one line says so, with what to do if make-it puts it back" || bad "$kind: no make-it note: $out"
+  out="$(inst)"; ! printf '%s' "$out" | grep -q "make-it" && ok "$kind: the next install says nothing about make-it" || bad "$kind: make-it note repeated: $out"
   rm -rf "$C/threats-it-support"; printf 'old make-it copy, edited\n' > "$C/commands/threats-it.md"
   out="$(inst)"; [ $? -ne 0 ] && grep -q edited "$C/commands/threats-it.md" \
     && ok "$kind: a changed copy of the command with no record is refused" || bad "$kind: changed old copy ($out)"

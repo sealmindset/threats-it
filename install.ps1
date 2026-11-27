@@ -62,18 +62,32 @@ try {
         return $installed
     }
     $changed += Check $Cmd "commands/threats-it.md" (Join-Path $src "commands/threats-it.md")
+    # make-it's own copy of the command (make-it shipped /threats-it before it moved): replaced, and said so, because
+    # a make-it update from before the move puts it back
+    $makeitCopy = $false
+    $mkManifest = Join-Path $Claude "make-it/CONTENT_MANIFEST"
+    if ((Test-Path -LiteralPath $Cmd -PathType Leaf) -and -not (IsLink $Cmd) -and (Test-Path -LiteralPath $mkManifest -PathType Leaf)) {
+        $h = Sha $Cmd
+        if ($h -ne (Sha (Join-Path $src "commands/threats-it.md"))) {
+            $makeitCopy = [bool](Get-Content -LiteralPath $mkManifest | Where-Object { $_ -eq "$h  commands/threats-it.md" })
+        }
+    }
     if (IsLink $Sup) { $changed += "$Sup (a link)" }
     elseif (Test-Path -LiteralPath $Sup -PathType Container) {
-        foreach ($f in Get-ChildItem -LiteralPath $Sup -Recurse -File -Force) {
+        # every item, links included (a folder link is listed but not followed), as install.sh's find does
+        foreach ($f in Get-ChildItem -LiteralPath $Sup -Recurse -Force) {
             $rel = Rel $Sup $f.FullName
-            if ($rel -eq "INSTALLED") { continue }
+            if ($f.LinkType) { $changed += "$($f.FullName) (a link)"; continue }
+            if ($f.PSIsContainer -or $rel -eq "INSTALLED") { continue }
+            # written by Python or the Finder, not by anyone
+            if ("/$rel" -match '/__pycache__/|\.pyc$|/\.DS_Store$') { continue }
             $from = if ($rel -eq "VERSION") { Join-Path $src "VERSION" } else { Join-Path (Join-Path $src "support") $rel }
             $changed += Check $f.FullName "threats-it-support/$rel" $from
         }
     }
     $changed = @($changed | Where-Object { $_ })
     if ($changed.Count -gt 0 -and -not $Overwrite) {
-        Write-Host "threats-it: not installed, because these files were changed after they were installed:"
+        Write-Host "threats-it: not installed, because these files were changed or added after it was installed:"
         $changed | ForEach-Object { Write-Host "  $_" }
         Write-Host "Nothing was changed. Copy them somewhere if you want to keep them, then run: .\install.ps1 --overwrite"
         exit 1
@@ -85,6 +99,7 @@ try {
     Copy-Item -LiteralPath (Join-Path $src "support") -Destination $new -Recurse
     Copy-Item -LiteralPath (Join-Path $src "VERSION") -Destination (Join-Path $new "VERSION")
     Get-ChildItem -LiteralPath $new -Recurse -Directory -Filter __pycache__ | Remove-Item -Recurse -Force
+    Get-ChildItem -LiteralPath $new -Recurse -File -Force | Where-Object { $_.Name -like "*.pyc" -or $_.Name -eq ".DS_Store" } | Remove-Item -Force
     Copy-Item -LiteralPath (Join-Path $src "commands/threats-it.md") -Destination $cmdNew
     $lines = @("$(Sha $cmdNew)  commands/threats-it.md")
     $lines += Get-ChildItem -LiteralPath $new -Recurse -File | ForEach-Object { "$(Sha $_.FullName)  threats-it-support/$(Rel $new $_.FullName)" } | Sort-Object -CaseSensitive
@@ -93,7 +108,7 @@ try {
     Move-Item -LiteralPath $new -Destination $Sup
     Move-Item -LiteralPath $cmdNew -Destination $Cmd -Force
 
-    Write-Host "Installed /threats-it ${ver}: ~\.claude\commands\threats-it.md and ~\.claude\threats-it-support\ (your profile in ~\.claude\threats-it\ was not touched); restart Claude Code to use it."
+    Write-Host "Installed /threats-it ${ver}: ~\.claude\commands\threats-it.md and ~\.claude\threats-it-support\ (your profile in ~\.claude\threats-it\ was not touched); restart Claude Code to use it.$(if ($makeitCopy) { " It replaced make-it's old copy of the command; if a make-it update from before /threats-it moved puts that copy back, run this again." })"
 } catch {
     Write-Host "threats-it: $($_.Exception.Message)"
     exit 1

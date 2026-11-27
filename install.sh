@@ -56,18 +56,26 @@ check() {   # $1 installed file, $2 its path relative to ~/.claude, $3 the file 
   changed+=("$1")
 }
 check "$CMD" "commands/threats-it.md" "$src/commands/threats-it.md"
+# make-it's own copy of the command (make-it shipped /threats-it before it moved): replaced, and said so, because
+# a make-it update from before the move puts it back
+makeit_copy=0
+if [ -f "$CMD" ] && [ ! -L "$CMD" ] && ! cmp -s "$CMD" "$src/commands/threats-it.md" && [ -f "$CLAUDE/make-it/CONTENT_MANIFEST" ] \
+  && [ "$(awk -v h="$(sha "$CMD")" '$2 == "commands/threats-it.md" && $1 == h' "$CLAUDE/make-it/CONTENT_MANIFEST" | grep -c .)" -gt 0 ]; then
+  makeit_copy=1
+fi
 if [ -L "$SUP" ]; then
   changed+=("$SUP (a link)")
 elif [ -d "$SUP" ]; then
   while IFS= read -r f; do
     rel="${f#"$SUP"/}"
     [ "$rel" = "INSTALLED" ] && continue
+    case "/$rel" in */__pycache__/*|*.pyc|*/.DS_Store) continue ;; esac   # written by Python or the Finder, not by anyone
     if [ "$rel" = "VERSION" ]; then from="$src/VERSION"; else from="$src/support/$rel"; fi
     check "$f" "threats-it-support/$rel" "$from"
   done < <(find "$SUP" \( -type f -o -type l \) | LC_ALL=C sort)
 fi
 if [ "${#changed[@]}" -gt 0 ] && [ "$overwrite" -eq 0 ]; then
-  echo "threats-it: not installed, because these files were changed after they were installed:" >&2
+  echo "threats-it: not installed, because these files were changed or added after it was installed:" >&2
   printf '  %s\n' "${changed[@]}" >&2
   echo "Nothing was changed. Copy them somewhere if you want to keep them, then run: bash install.sh --overwrite" >&2
   exit 1
@@ -80,6 +88,7 @@ rm -rf "$new"
 cp -R "$src/support" "$new"
 cp "$src/VERSION" "$new/VERSION"
 find "$new" -name __pycache__ -type d -prune -exec rm -rf {} +
+find "$new" \( -name '*.pyc' -o -name .DS_Store \) -type f -exec rm -f {} +
 cp "$src/commands/threats-it.md" "$CMD.new.$$"
 {
   printf '%s  commands/threats-it.md\n' "$(sha "$CMD.new.$$")"
@@ -91,4 +100,4 @@ rm -rf "$SUP"
 mv "$new" "$SUP"; new=""
 mv "$CMD.new.$$" "$CMD"
 
-echo "Installed /threats-it $ver: ~/.claude/commands/threats-it.md and ~/.claude/threats-it-support/ (your profile in ~/.claude/threats-it/ was not touched); restart Claude Code to use it."
+echo "Installed /threats-it $ver: ~/.claude/commands/threats-it.md and ~/.claude/threats-it-support/ (your profile in ~/.claude/threats-it/ was not touched); restart Claude Code to use it.$([ "$makeit_copy" = 1 ] && printf ' It replaced make-it'"'"'s old copy of the command; if a make-it update from before /threats-it moved puts that copy back, run this again.')"
