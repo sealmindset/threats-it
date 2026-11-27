@@ -1,0 +1,104 @@
+# install.ps1 -- install or update /threats-it in Claude Code (Windows; also runs under pwsh elsewhere)
+#
+#   From a clone:     .\install.ps1
+#   Without a clone:  irm https://raw.githubusercontent.com/sealmindset/threats-it/main/install.ps1 | iex
+#   Replace files you changed after installing:  .\install.ps1 --overwrite
+#     (under irm | iex there are no arguments: set $env:THREATS_IT_OVERWRITE = "1" first)
+#
+# Installs ~\.claude\commands\threats-it.md and ~\.claude\threats-it-support\ (scripts, references, templates).
+# Your organisation profile in ~\.claude\threats-it\ is never read, written, moved or removed here.
+
+$ErrorActionPreference = "Stop"
+
+$Repo    = "sealmindset/threats-it"
+$UserDir = if ($env:USERPROFILE) { $env:USERPROFILE } else { $HOME }
+$Claude  = Join-Path $UserDir ".claude"
+$CmdDir  = Join-Path $Claude "commands"
+$Cmd     = Join-Path $CmdDir "threats-it.md"
+$Sup     = Join-Path $Claude "threats-it-support"
+$Rec     = Join-Path $Sup "INSTALLED"   # sha256 and path (relative to ~/.claude) of every file this installer wrote
+$Overwrite = ($args -contains "--overwrite") -or ($env:THREATS_IT_OVERWRITE -eq "1")
+
+function Sha($p) { (Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash.ToLowerInvariant() }
+function Rel($root, $p) { $p.Substring($root.Length + 1).Replace('\', '/') }
+function IsLink($p) { $i = Get-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue; $i -and ($i.Attributes -band [IO.FileAttributes]::ReparsePoint) }
+
+$tmp = $null; $new = "$Sup.new.$PID"; $cmdNew = "$Cmd.new.$PID"
+try {
+    # --- where the files come from: this clone, or a fresh download ---------------------------------
+    $src = $null
+    if ($PSScriptRoot -and (Test-Path -LiteralPath (Join-Path $PSScriptRoot "commands/threats-it.md")) -and
+        (Test-Path -LiteralPath (Join-Path $PSScriptRoot "support/scripts"))) { $src = $PSScriptRoot }
+    if (-not $src) {
+        $tmp = Join-Path ([IO.Path]::GetTempPath()) "threats-it-$PID"
+        New-Item -ItemType Directory -Path $tmp -Force | Out-Null
+        try {
+            Invoke-WebRequest -UseBasicParsing "https://github.com/$Repo/archive/refs/heads/main.zip" -OutFile (Join-Path $tmp "r.zip")
+            Expand-Archive -LiteralPath (Join-Path $tmp "r.zip") -DestinationPath $tmp -Force
+        } catch { throw "could not download https://github.com/$Repo. Check the internet connection. Nothing was changed." }
+        $src = Join-Path $tmp "threats-it-main"
+    }
+    $ver = (Get-Content -LiteralPath (Join-Path $src "VERSION") -Raw).Trim()
+
+    # --- refuse to overwrite an installed file someone changed ----------------------------------------
+    # A file is ours to replace when it is what we installed last time (INSTALLED), make-it's unchanged copy
+    # of the command (make-it shipped /threats-it before it moved), or already the new file.
+    $known = @{}
+    foreach ($m in @($Rec, (Join-Path $Claude "make-it/CONTENT_MANIFEST"))) {
+        if (Test-Path -LiteralPath $m -PathType Leaf) {
+            foreach ($line in Get-Content -LiteralPath $m) {
+                $f = $line -split '  ', 2
+                if ($f.Count -eq 2) { $known["$($f[1])|$($f[0])"] = $true }
+            }
+        }
+    }
+    $changed = @()
+    function Check($installed, $rel, $from) {
+        if (IsLink $installed) { return "$installed (a link)" }
+        if (-not (Test-Path -LiteralPath $installed -PathType Leaf)) { return $null }
+        $h = Sha $installed
+        if ((Test-Path -LiteralPath $from -PathType Leaf) -and ($h -eq (Sha $from))) { return $null }
+        if ($known["$rel|$h"]) { return $null }
+        return $installed
+    }
+    $changed += Check $Cmd "commands/threats-it.md" (Join-Path $src "commands/threats-it.md")
+    if (IsLink $Sup) { $changed += "$Sup (a link)" }
+    elseif (Test-Path -LiteralPath $Sup -PathType Container) {
+        foreach ($f in Get-ChildItem -LiteralPath $Sup -Recurse -File -Force) {
+            $rel = Rel $Sup $f.FullName
+            if ($rel -eq "INSTALLED") { continue }
+            $from = if ($rel -eq "VERSION") { Join-Path $src "VERSION" } else { Join-Path (Join-Path $src "support") $rel }
+            $changed += Check $f.FullName "threats-it-support/$rel" $from
+        }
+    }
+    $changed = @($changed | Where-Object { $_ })
+    if ($changed.Count -gt 0 -and -not $Overwrite) {
+        Write-Host "threats-it: not installed, because these files were changed after they were installed:"
+        $changed | ForEach-Object { Write-Host "  $_" }
+        Write-Host "Nothing was changed. Copy them somewhere if you want to keep them, then run: .\install.ps1 --overwrite"
+        exit 1
+    }
+
+    # --- install: build the new copy beside the old one, then swap it in -----------------------------
+    New-Item -ItemType Directory -Path $CmdDir -Force | Out-Null
+    if (Test-Path -LiteralPath $new) { Remove-Item -LiteralPath $new -Recurse -Force }
+    Copy-Item -LiteralPath (Join-Path $src "support") -Destination $new -Recurse
+    Copy-Item -LiteralPath (Join-Path $src "VERSION") -Destination (Join-Path $new "VERSION")
+    Get-ChildItem -LiteralPath $new -Recurse -Directory -Filter __pycache__ | Remove-Item -Recurse -Force
+    Copy-Item -LiteralPath (Join-Path $src "commands/threats-it.md") -Destination $cmdNew
+    $lines = @("$(Sha $cmdNew)  commands/threats-it.md")
+    $lines += Get-ChildItem -LiteralPath $new -Recurse -File | ForEach-Object { "$(Sha $_.FullName)  threats-it-support/$(Rel $new $_.FullName)" } | Sort-Object -CaseSensitive
+    [IO.File]::WriteAllText((Join-Path $new "INSTALLED"), (($lines -join "`n") + "`n"))
+    if (Test-Path -LiteralPath $Sup) { Remove-Item -LiteralPath $Sup -Recurse -Force }
+    Move-Item -LiteralPath $new -Destination $Sup
+    Move-Item -LiteralPath $cmdNew -Destination $Cmd -Force
+
+    Write-Host "Installed /threats-it ${ver}: ~\.claude\commands\threats-it.md and ~\.claude\threats-it-support\ (your profile in ~\.claude\threats-it\ was not touched); restart Claude Code to use it."
+} catch {
+    Write-Host "threats-it: $($_.Exception.Message)"
+    exit 1
+} finally {
+    if (Test-Path -LiteralPath $new) { Remove-Item -LiteralPath $new -Recurse -Force }
+    if (Test-Path -LiteralPath $cmdNew) { Remove-Item -LiteralPath $cmdNew -Force }
+    if ($tmp -and (Test-Path -LiteralPath $tmp)) { Remove-Item -LiteralPath $tmp -Recurse -Force }
+}
