@@ -1,0 +1,34 @@
+---
+id: E01-S3
+title: "/threats-it's report scripts stop where they say they do, and the technical report lists what ran"
+type: breakfix
+status: backlog
+stage: Reported
+category: threats-it
+priority: P1
+size: L
+ground: same file
+parent: E01
+created: 2026-11-25
+updated: 2026-11-27
+bundles: [E01-S1, E01-S2]
+---
+
+## Goal
+One piece of work -- one lane, one pull request -- that does these 2 cards together, without watering any of them down:
+each keeps its own check below and closes only when that check passes.
+
+## Why together
+- ground: same file
+- both change /threats-it's report build and its pair check. Owner's pick, 2026-11-25.
+
+## Parts
+- [ ] /threats-it's PDF build, VEX check and ATT&CK check let through what their rows say they stop, and its 'no administrator role' safeguard is never checked (E01-S1, was E02-S93) -- check: a failing PDF build leaves no PDF; a VEX statement without its evidence is refused; a redirecting ATT&CK id fails; a hunt with an account that can change the tenant waits for the analyst's pick
+- [ ] /threats-it's technical report carries one table of what ran (E01-S2, was E02-S115) -- check: a run on stand-in data puts one table of what ran in the technical report, one row per search with a true status; a contract test fails on a missing search or a failed one shown as found nothing
+
+## Definition of done
+Every part's own check has passed, each recorded with `part-done`; then the bundle closes like any card
+(released, tests pass). `unbundle` puts the parts back in line as they were.
+
+## Moved
+Moved from make-it's board on 2026-11-27, where it was E02-S119, when /threats-it got its own repository (make-it E05-S35). Its words are kept; its parts are E01-S1 (was E02-S93) and E01-S2 (was E02-S115).
