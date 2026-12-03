@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.1.0 -- 2026-12-03
+
+/threats-it builds threat models.
+
+- `/threats-it model <subject>` lists every threat a subject could face, one card each, and every threat-feed run
+  now models each named product the organisation runs. The subject is one of your own systems or a technology by
+  name; a technology is looked for in your environment first, and a name match alone is not presence.
+- Each card ends with a Susceptibility table: Susceptible, Not susceptible or Not assessed per instance, decided
+  only by a read-only check of the card's dependencies in the Microsoft tenant, the AWS account (Describe, Get and
+  List calls) or a local checkout of the code. No check, no verdict.
+- The list is built in rounds until a round adds nothing, duplicates are merged, and twelve categories each get a
+  card or a line saying why none applies.
+- ATT&CK ids are verified with `attack_ids.py`; a real-world example needs an archived source or the card reads
+  "no verified example".
+- New `check_model.py`, run by `build.sh`, refuses a model that claims more than its evidence. The fact-check
+  reads the model too.
+- Publishing a model to Confluence is offered after the fact-check and asked every time.
+
 ## 1.0.0 -- 2026-11-27
 
 /threats-it moves out of make-it into its own repository and works with no make-it installed.

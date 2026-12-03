@@ -61,6 +61,8 @@ Minimum jargon; define any term in place. No product deep-dives — those live i
 - S10 Paths built from small findings (`finding-chains.md`): inventory counts by source rating, each path in full
   with its status, then the leads.
 - S11 AI systems as a target (`ai-systems.md`): inventory, findings, chains, and what could not be seen.
+- S12 Threat models (`threat-model.md`): one line per product the feed names, modelled or not modelled and why, and
+  where each model is.
 **Part B — Generic** (any Microsoft 365 tenant): B0 method and sources table; B1 triage of the source (sections, CVE
 count, product count); B2 corrections and additions to the source (table: brief says | verified position | evidence);
 B3 findings summary (grouped, separately counted when fixes differ); B4… findings with What / Where / How and
@@ -69,6 +71,13 @@ commands marked "NOT TESTED" unless run; licensing and cost; coverage limits wit
 ## Test plan (`test-plan.md`) — when there are paths
 `finding-chains.md`, section 4. Its own file and PDF, never attached to the briefing: it is a how-to for attacking
 the organisation. Each path with its status, what must be in place before anyone starts, the steps, and the undo.
+
+## Threat model (`threat-model.md`) — when a subject was modelled
+`references/threat-model.md`. Its own file and PDF: header, every card with its Susceptibility table, coverage,
+and what it does not show. In a `model` run it is the main document, and the briefing and companion are written
+only if the user asks for them (then `check_pair.py` applies as usual). In a threat-feed run the briefing carries
+one table, `Threat | Instance | Verdict | Decided by | Cheapest fix`, and never the cards. Every mention of a
+threat carries its verdict.
 
 ## Appendix (`appendix.md`) — generated only
 CVE table with applicability; IOC tables; MSRC batch tables and fixed builds; KEV context; org sections (full VEX

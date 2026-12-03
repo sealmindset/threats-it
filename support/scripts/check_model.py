@@ -1,0 +1,178 @@
+"""Fail if a threat model claims more than its evidence.
+
+  python3 -I check_model.py <project dir>
+
+Reads data/derived/model.json (references/threat-model.md).
+Rule 1: the model names its subject and kind; every instance of the subject found in the environment points at a
+        non-empty presence evidence file under data/raw/ or data/curated/ in this project.
+Rule 2: the model stopped because a round added nothing: the last round's "new" is 0 and the rounds add up to the
+        number of threats. No two threats share an id or a title.
+Rule 3: every card is complete, and its Risk values are from the card's own lists.
+Rule 4: every ATT&CK id is in the attack_ids.py output the model names; any other technique id (ATLAS) carries its
+        own archived page. An example is a quoted, archived source or it is absent ("no verified example");
+        "real-world" ease of exploitation needs one.
+Rule 5: every category either lists a threat or says why none applies, and every threat is in a category.
+Rule 6: one verdict per instance. "susceptible": every dependency checked present, each check in evidence.
+        "not susceptible": a dependency checked absent, in evidence. Anything else is "not assessed" and says why
+        and who closes it. A model with no instance carries no verdict at all (a generic model).
+Rule 7: threat-model.md, briefing.md and technical.md never give a threat a verdict the model does not hold, and
+        never mention one without a verdict (or "generic model") on some line.
+"""
+import json
+import os
+import re
+import sys
+
+CATEGORIES = ("Authentication", "Authorization", "Input Validation", "Data Exposure", "Encryption",
+              "Session Management", "Network Security", "Configuration", "API Security", "Dependency Security",
+              "Logging/Monitoring", "Error Handling")
+TEXT = ("title", "description", "tactics", "procedure", "impact", "threat_actor", "entry_point",
+        "detection_response", "mitigations", "log_monitor")
+RISK = {"attack_vector": ("Network", "Adjacent", "Local", "Physical"), "attack_complexity": ("Low", "High"),
+        "privileges_required": ("None", "Low", "High"), "user_interaction": ("None", "Required"),
+        "ease_of_exploitation": ("Low", "Moderate", "High"), "ease_basis": ("real-world", "PoC", "theoretical")}
+VERDICTS = ("susceptible", "not susceptible", "not assessed")
+SOURCES = ("tenant", "aws", "code")
+DOCS = ("threat-model.md", "briefing.md", "technical.md")
+
+
+def evidence(root, rel, under=("data/raw", "data/curated")):
+    """The file exists, is not empty, and really is inside one of this project's evidence folders."""
+    if not isinstance(rel, str) or not rel or os.path.isabs(rel):
+        return False
+    real = os.path.realpath(os.path.join(root, rel))
+    inside = any(real.startswith(os.path.realpath(os.path.join(root, u)) + os.sep) for u in under)
+    return inside and os.path.isfile(real) and os.path.getsize(real) > 0
+
+
+def verdict_problems(root, tid, t, v):
+    """Rule 6 for one verdict of one threat."""
+    deps = {d.get("id") for d in t.get("dependencies") or []}
+    checks, out = v.get("checks") or [], []
+    for c in checks:
+        if c.get("dependency") not in deps:
+            out.append(f"{tid}: a check names a dependency the card does not list: {c.get('dependency')!r}")
+        if c.get("result") not in ("present", "absent"):
+            out.append(f"{tid}: a check's result must be 'present' or 'absent'")
+        if c.get("source") not in SOURCES:
+            out.append(f"{tid}: a check's source must be one of {', '.join(SOURCES)}")
+        if not evidence(root, c.get("evidence"), ("data/raw",)):
+            out.append(f"{tid}: a check's evidence is not a non-empty file under data/raw")
+    found = {c.get("dependency"): c.get("result") for c in checks}
+    verdict = v.get("verdict")
+    if verdict == "susceptible":
+        if not deps or any(found.get(d) != "present" for d in deps):
+            out.append(f"{tid}: 'susceptible' needs every dependency checked present; otherwise it is 'not assessed'")
+    elif verdict == "not susceptible":
+        if "absent" not in found.values():
+            out.append(f"{tid}: 'not susceptible' needs a dependency checked absent; otherwise it is 'not assessed'")
+    elif verdict == "not assessed":
+        if not v.get("reason") or not v.get("closes"):
+            out.append(f"{tid}: 'not assessed' must say why (reason) and who or what closes it (closes)")
+    else:
+        out.append(f"{tid}: verdict must be one of {', '.join(VERDICTS)}")
+    return out
+
+
+def check(root):
+    root, fail = os.path.realpath(root), []
+    with open(os.path.join(root, "data/derived/model.json"), encoding="utf-8") as f:
+        doc = json.load(f)
+    threats, instances = doc.get("threats") or [], doc.get("instances") or []
+    if not doc.get("subject") or doc.get("kind") not in ("own system", "technology"):
+        fail.append("the model needs a subject and a kind ('own system' or 'technology')")
+    inst_ids = [i.get("id") for i in instances]
+    for i in instances:
+        if not i.get("id") or not i.get("name") or not evidence(root, i.get("presence_evidence")):
+            fail.append(f"instance {i.get('id')!r}: needs an id, a name and presence evidence under data/raw or data/curated")
+    rounds = doc.get("rounds") or []
+    if not rounds or rounds[-1].get("new") != 0:
+        fail.append("the model is finished only when its last round added no new threat (new: 0)")
+    if sum(r.get("new") or 0 for r in rounds) != len(threats):
+        fail.append(f"the rounds add up to {sum(r.get('new') or 0 for r in rounds)} threats, the model holds {len(threats)}")
+    verified = {}
+    if doc.get("attack_ids"):
+        if evidence(root, doc["attack_ids"]):
+            with open(os.path.join(root, doc["attack_ids"]), encoding="utf-8") as f:
+                verified = json.load(f).get("techniques") or {}
+        else:
+            fail.append("attack_ids is not a non-empty file under data/raw or data/curated")
+    seen_ids, seen_titles, held = set(), set(), {}
+    for t in threats:
+        tid = t.get("id") or "(no id)"
+        title = re.sub(r"\W+", " ", str(t.get("title") or "")).strip().lower()
+        if tid in seen_ids or title in seen_titles:
+            fail.append(f"{tid}: id or title repeats another threat's; merge the two cards")
+        seen_ids.add(tid)
+        seen_titles.add(title)
+        missing = [k for k in TEXT if not t.get(k)] + [k for k in ("techniques", "dependencies") if not t.get(k)]
+        if missing:
+            fail.append(f"{tid}: card is missing {', '.join(missing)}")
+        risk = t.get("risk") or {}
+        for k, allowed in RISK.items():
+            if risk.get(k) not in allowed:
+                fail.append(f"{tid}: risk.{k} must be one of {', '.join(allowed)}")
+        if t.get("likelihood") not in ("High", "Medium", "Low"):
+            fail.append(f"{tid}: likelihood must be High, Medium or Low")
+        for tech in t.get("techniques") or []:
+            if re.fullmatch(r"T\d{4}(\.\d{3})?", str(tech.get("id"))):
+                if tech["id"] not in verified:
+                    fail.append(f"{tid}: {tech['id']} is not in the verified ATT&CK ids (attack_ids.py)")
+            elif not evidence(root, tech.get("evidence")):
+                fail.append(f"{tid}: technique {tech.get('id')!r} is not an ATT&CK id and has no archived page")
+        ex = t.get("example")
+        if ex is not None and (not ex.get("text") or not evidence(root, ex.get("source"))):
+            fail.append(f"{tid}: an example needs its text and an archived source; without one it is absent")
+        if risk.get("ease_basis") == "real-world" and ex is None:
+            fail.append(f"{tid}: 'real-world' ease of exploitation needs a verified example")
+        for d in t.get("dependencies") or []:
+            if not d.get("id") or not d.get("text"):
+                fail.append(f"{tid}: every dependency needs an id and its text")
+        verdicts = t.get("verdicts") or []
+        if sorted(str(v.get("instance")) for v in verdicts) != sorted(str(i) for i in inst_ids):
+            fail.append(f"{tid}: needs exactly one verdict per instance ({len(inst_ids)}), and none in a generic model")
+        for v in verdicts:
+            fail += verdict_problems(root, tid, t, v)
+        held[tid] = {v.get("verdict") for v in verdicts}
+    placed = set()
+    cats = {c.get("category"): c for c in doc.get("categories") or []}
+    for name in CATEGORIES:
+        c = cats.get(name)
+        if c is None or not (c.get("threats") or c.get("none_because")):
+            fail.append(f"category {name!r}: list its threats or say why none applies (none_because)")
+            continue
+        for tid in c.get("threats") or []:
+            if tid not in seen_ids:
+                fail.append(f"category {name!r} lists a threat that is not in the model: {tid!r}")
+            placed.add(tid)
+    for tid in sorted(seen_ids - placed):
+        fail.append(f"{tid}: is in no category")
+    for name in DOCS:
+        path = os.path.join(root, name)
+        if not os.path.isfile(path):
+            continue
+        with open(path, encoding="utf-8") as f:
+            text = f.read().lower().splitlines()
+        for tid, verdicts in held.items():
+            lines = [ln for ln in text if re.search(rf"\b{re.escape(tid.lower())}\b", ln)]
+            said = set()
+            for ln in lines:
+                said |= {"not susceptible"} if "not susceptible" in ln else set()
+                said |= {"susceptible"} if re.search(r"(?<!not )susceptible", ln) else set()
+                said |= {"not assessed"} if "not assessed" in ln else set()
+            if not verdicts:  # a generic model: "not assessed against any system" is its wording, not a verdict
+                said.discard("not assessed")
+            if said - verdicts:
+                fail.append(f"{tid}: {name} says '{sorted(said - verdicts)[0]}', which the model does not hold for it")
+            if lines and not said and not (not verdicts and any("generic model" in ln for ln in lines)):
+                fail.append(f"{tid}: {name} mentions it without its verdict")
+    return fail
+
+
+if __name__ == "__main__":
+    problems = check(sys.argv[1])
+    for line in problems:
+        print("FAIL", line)
+    if problems:
+        sys.exit(1)
+    print("check_model: OK")

@@ -46,6 +46,14 @@ Check claim by claim. Flag:
    that is not listed as "not assessed (no access)" in both documents, or that is counted among the workspaces
    searched; a failed query missing from "what could not be checked"; a VEX statement that rests on any of these
    and is not `under_investigation` (it is never `not_affected`).
+11. Threat models: read `data/derived/model.json`. Flag as high: a threat called susceptible or not susceptible
+   where the evidence file does not show that dependency present or absent for that instance, or shows a
+   safeguard that exists but is not applied to it; a verdict that rests on a name match, on a failed query, on
+   what such systems are usually like or on what someone said; "susceptible" worded as exploited, exploitable
+   or proven; "not susceptible" worded as safe or secure; a verdict from code alone not worded as about the
+   code. Also flag: a real-world example whose archived source does not describe that technique, that victim or
+   that date; a technique name that differs from the verified one; two cards that are one weakness and one fix;
+   a generic model that reads as a finding about <Org>.
 Be adversarial and specific; skip style. Output a severity-ordered list (high/medium/low): file:line, quoted claim,
 problem, evidence. End with "checked N claims, flagged M".
 ```
