@@ -1,6 +1,6 @@
 ---
 name: threats-it
-description: Turn any threat feed — a threat-brief or advisory URL, pasted article, CVE list, IOC list or incident write-up — into a verified, organisation-specific assessment. Archives sources raw, verifies every CVE against MSRC/CISA KEV/NVD/vendor advisories, maps each attack into ATT&CK-verified attack chains with stage-by-stage flow diagrams, hunts the IOCs and behaviours read-only in the Microsoft tenant (Graph, Log Analytics, Resource Graph), measures Sentinel detection coverage, writes VEX statements (plus OpenVEX), and ships the leadership briefing + technical companion + generated appendix as Markdown and PDF, closed by an independent fact-check. Only when the user asks -- they run /threats-it, or ask "does this threat affect us", "do we have IOCs for X", "VEX for this advisory", "attack chain for CVE-X" -- never start it on your own.
+description: Turn any threat feed — a threat-brief or advisory URL, pasted article, CVE list, IOC list or incident write-up — into a verified, organisation-specific assessment. Archives sources raw, verifies every CVE against MSRC/CISA KEV/NVD/vendor advisories, maps each attack into ATT&CK-verified attack chains with stage-by-stage flow diagrams, hunts the IOCs and behaviours read-only in the Microsoft tenant (Graph, Log Analytics, Resource Graph), measures Sentinel detection coverage, writes VEX statements (plus OpenVEX), and ships the leadership briefing + technical companion + generated appendix as Markdown and PDF, closed by an independent fact-check. Also builds a threat model of a subject (`/threats-it model <subject>`): every threat it could face, and for each one whether the organisation's own copy is susceptible, decided only by read-only evidence. Only when the user asks -- they run /threats-it, or ask "does this threat affect us", "do we have IOCs for X", "VEX for this advisory", "attack chain for CVE-X", "threat model for X" -- never start it on your own.
 allowed-tools:
   - Read
   - Write
@@ -29,11 +29,13 @@ every claim is no broader than what was measured. Support files live in `~/.clau
 
 **Input:** whatever the user gives after `/threats-it` — a URL, a file, pasted text, a CVE list, an IOC list, or
 "refresh <project>", or `chains` (no feed: what the organisation's low and informational findings add up to,
-`references/finding-chains.md`). If nothing is given, ask for the threat source (one question).
+`references/finding-chains.md`), or `model <subject>` (no feed: a threat model of one of the organisation's
+systems or of a named technology, `references/threat-model.md`). If nothing is given, ask for the threat source
+(one question).
 
 **Output (in `${THREATS_IT_HOME:-~/threat-briefs}/<YYYY-MM-DD>-<slug>/`, a local git repo, never pushed and never in a folder that syncs to the cloud):**
-`briefing.md` + `technical.md` + generated `appendix.md`, `dist/*.pdf` for each, `dist/openvex.json`, all evidence in
-`data/`, build scripts in `scripts/`. Optionally a covering-email draft in the reply.
+`briefing.md` + `technical.md` + generated `appendix.md`, `threat-model.md` when a subject was modelled,
+`dist/*.pdf` for each, `dist/openvex.json`, all evidence in `data/`, build scripts in `scripts/`. Optionally a covering-email draft in the reply.
 
 **Organisation profile:** `${THREATS_IT_PROFILE:-~/.claude/threats-it/environment.md}` — tenant, workspaces, known
 assets, owners, naming. Local only, **never committed anywhere** (it maps the organisation's gaps). First run: create it
@@ -75,6 +77,7 @@ and `weasyprint` for PDFs. No tenant access → run phases 0–4 and 6–9 as a 
 | `openvex.py vex.json out.json --author … --id-base …` | Validate VEX statements and render OpenVEX v0.2.0 |
 | `findings_sources.py <dir> [--since D]` | Findings the organisation's tools already hold, every rating: Secure Score, Defender for Cloud assessments, Defender XDR alerts and incidents, AuditGitHub (`AUDITGITHUB_API_URL` / `AUDITGITHUB_API_KEY`); each source saved with its status |
 | `check_paths.py <project>` | Paths built from small findings: every link in evidence and confirmed, status "not exercised" unless a person's test record says otherwise, a break and a test plan per path |
+| `check_model.py <project>` | Threat model: every verdict rests on a check in evidence, "not assessed" otherwise; verified technique ids; examples with an archived source or none; every category covered; the last round added nothing |
 | `check_pair.py briefing.md technical.md [headline.json]` | Briefing figures/dates/CVEs ⊂ companion; headline values pinned |
 
 **A failed query is not a result.** `attack_ids.py`, `tenant_access.py`, `hunt.py`, `hunt_web.py`, `exposure.py`,
@@ -157,6 +160,15 @@ system, agent, plugin, skill or MCP server, also follow `references/ai-systems.m
 systems (`exposure.py` with `templates/presence-ai.json`), what each can reach, what it reads that outsiders can
 write, and what it can do with nobody approving. Never prompt one, and never plant content for one to read.
 
+**5c — Threat model.** Follow `references/threat-model.md`. In a `model <subject>` run this is the run: find the
+subject's instances in the environment (a name match alone is not presence), list every threat in rounds until a
+round adds none, merge duplicates, verify each technique id with `attack_ids.py` and each real-world example
+against an archived source (none → "no verified example"), then settle each card's dependencies read-only in the
+tenant, the AWS account and the code. Verdicts are Susceptible, Not susceptible or Not assessed, from evidence
+only. In a threat-feed run, model each named product that phase 5 confirmed present, and list the rest as not
+modelled with why. Write `data/derived/model.json` and `threat-model.md`; `check_model.py` must pass. Never test
+a threat, and never publish the model anywhere without the ask in that reference.
+
 **6 — VEX.** One statement per product × item, following `references/vex.md`; write `data/derived/vex.json` from
 the assess script; `openvex.py` renders and validates it.
 
@@ -183,6 +195,8 @@ environment.
   documents as "not assessed", with its workspace or service and status; nothing it covers is reported as none or
   clean, and no VEX statement resting on it is `not_affected`.
 - Paths built from small findings pass `check_paths.py`; each is marked not exercised and has a break and a test plan.
+- A threat model passes `check_model.py`: every verdict names its evidence, everything else reads not assessed, and
+  its last round added nothing.
 - VEX validates; OpenVEX written; briefing VEX table matches it.
 - Markdown and PDFs for briefing, technical companion and appendix in `dist/`.
 - Fact-check findings applied; commit made; the user told what is time-sensitive (retention clocks, KEV deadlines).

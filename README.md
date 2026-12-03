@@ -8,6 +8,8 @@ advisories), maps each attack to MITRE ATT&CK, searches your Microsoft tenant fo
 your Sentinel detection coverage, writes VEX statements (plus OpenVEX), and builds two reports: a briefing for leaders
 and a technical companion for engineers, as Markdown and PDF. An independent fact-check runs before it calls anything
 done. `/threats-it chains` looks at what your low and informational findings add up to, with no threat feed.
+`/threats-it model <subject>` lists every threat one of your systems, or a named technology, could face, and marks
+each one Susceptible, Not susceptible or Not assessed from read-only evidence in your tenant, AWS account and code.
 
 More detail: [docs/overview.md](docs/overview.md).
 

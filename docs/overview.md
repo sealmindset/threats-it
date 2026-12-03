@@ -39,6 +39,7 @@ logs without changing anything, and writes two reports: one for leaders, one for
 /threats-it https://example.com/advisory-about-a-new-flaw
 /threats-it CVE-2026-12345 CVE-2026-12346
 /threats-it refresh 2026-10-27-node2shell
+/threats-it model the customer API
 ```
 
 It keeps you updated as findings land, stops and tells you at once if it finds a real indicator, and finishes with
@@ -53,6 +54,7 @@ the file paths and anything time-sensitive (fix deadlines, log retention running
 | `briefing.md` / `.pdf` | Leaders: the verdict, what attackers do and where you stand, the status table, six plain questions |
 | `technical.md` / `.pdf` | Engineers: method, attack chains, every query and result, exposure, detection coverage, gaps |
 | `appendix.md` / `.pdf` | Generated lists of names and identifiers behind every count |
+| `threat-model.md` / `.pdf` | A card per threat the subject could face, each with a verdict from evidence: Susceptible, Not susceptible or Not assessed. Every feed run makes one for each named product you run |
 | `dist/openvex.json` | Machine-readable status for tooling |
 
 All evidence stays in the project folder (`data/`), which is a local git repository and is never pushed.

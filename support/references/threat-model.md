@@ -1,0 +1,174 @@
+# Threat model: every threat a subject could face, and which ones it does
+
+An advisory says what one attack did. A threat model says what could be done to a subject at all, and then, from
+evidence, which of those threats this organisation's copy of it is open to. The first half is reasoning and is
+marked as such. The second half is measured, or it reads "not assessed".
+
+It runs two ways:
+- **`/threats-it model <subject>`** (no threat feed): one subject. Phases 0, 5, 5c, 7, 8, 9; project slug
+  `model-<subject>`. Phases 1–3 run only to archive the sources a card cites.
+- **Inside every threat-feed run** (phase 5c, after phase 5 has settled presence): one model per product the feed
+  names that is confirmed present in the environment. Every other named product is listed as "not present, not
+  modelled", or "presence not assessed, not modelled" when the presence check itself failed, with the evidence
+  for that line. A product is never modelled because of its name alone.
+
+## 1. The subject
+
+Two kinds, recorded as `kind` in `data/derived/model.json`:
+- **`own system`**: something the organisation runs and this run can read (an application, an API, an account, a
+  repository, the tenant). Its instances are the deployed copies this run found, each with presence evidence.
+- **`technology`**: a product or pattern by name ("an object store behind a CDN"). Look for it in the
+  environment first: the profile (leads, not facts), then the tenant, the AWS account and the code. A name match is
+  a name hint, the weakest rung of the presence ladder (`tenant-assessment.md`): confirm each instance from a
+  resource, a permission, a sign-in or the code before it becomes an instance. Found: assess each instance.
+  Not found: the model is a **generic model, not assessed against any system**. It carries no verdict at all,
+  every card says so, and the header says where this run looked.
+
+Break the subject into its parts before listing threats (entry points, identities, data stores, the flows between
+them, what it depends on). Keep the list in the model's header: it is what the threats are checked against.
+
+## 2. Listing the threats
+
+- **Start from the worst case.** List threats as if the subject were reachable by anyone, on default settings,
+  with no safeguard. A safeguard is never a reason to leave a threat out: it is what the verdict measures
+  (section 4). Otherwise a threat disappears because someone assumed a control that is not there.
+- **Work in rounds, until a round adds no new threat.** Round 1: what can be done to the software (its inputs,
+  its logic, its dependencies). Round 2: what can be done to each asset it holds (read, changed, destroyed,
+  withheld). Round 3: what each kind of attacker would try (anyone on the internet, a signed-in user, an insider,
+  a supplier). Then one round per category below that still has no card. Record each round and how many new
+  threats it added in `rounds`; the model is finished when the last one added 0. There is no target count.
+- **Merge duplicates.** Two cards are one threat when they describe one weakness and one fix. "Interception",
+  "man-in-the-middle" and "eavesdropping" on the same unencrypted link are one card. A merged card does not
+  count as new.
+- **Categories** (each one gets a card, or one line saying why none applies to this subject): Authentication,
+  Authorization, Input Validation, Data Exposure, Encryption, Session Management, Network Security,
+  Configuration, API Security, Dependency Security, Logging/Monitoring, Error Handling. An AI system as the
+  subject also follows `ai-systems.md`.
+- The organisation's own security testing is never a threat (`tenant-assessment.md`).
+
+## 3. The card
+
+One per threat, in this order. Every `<...>` is filled in for this subject; nothing is left as a placeholder.
+
+```
+## Threat: <id> <Title>
+
+**Description:** <why this is a threat to this subject and how it shows up>
+
+**Tactics, Techniques, and Procedures (TTPs):**
+- **Tactic(s):** <ATT&CK tactic, as named on the technique's page>
+- **Technique(s):** <verified id and name>
+- **Procedure(s):** <what the attacker does, in plain words>
+
+**Risk:**
+- **Attack Vector:** Network | Adjacent | Local | Physical
+- **Attack Complexity:** Low | High
+- **Privileges Required:** None | Low | High
+- **User Interaction:** None | Required
+- **Ease of exploitation:** Low | Moderate | High (real-world | PoC | theoretical)
+
+**Real-World Example:** <incident, with its archived source> | no verified example
+
+**Impact if Exploited:** <confidentiality, integrity, availability, the business>
+
+**Threat Actor:** Cybercriminal | Insider | Nation-state | Hacktivist
+
+**Attack Vector:** <where the attack starts: an endpoint, a token, a setting>
+
+**Detection and Response:** <the signal, and the first response step>
+
+**Likelihood:** High | Medium | Low (an assessment, for the unprotected case)
+
+**Dependencies:**
+- D1: <a condition that must hold for the attack to work>
+- D2: <...>
+
+**Mitigation(s):**
+- <one action per line, using controls that exist in the subject's own platform>
+
+**Log & Monitor:**
+- <log source, rule or query in the subject's own platform>
+
+**Susceptibility:**
+| Instance | Verdict | Decided by | Evidence | Checked |
+|---|---|---|---|---|
+| <name> | Susceptible / Not susceptible / Not assessed | <D1 present; D2 present> | <file under data/raw/> | <date> |
+```
+
+Rules for the fields:
+- **Techniques are verified, never cited from memory.** Every ATT&CK id goes through `attack_ids.py` and the
+  card uses the name it returned; the tactic is the one on that page. An ATLAS id needs its page archived
+  (`ai-systems.md`). An id that is missing or failed is not on the card.
+- **Real-World Example** is a real incident that used this technique against this kind of subject, with a
+  source archived in this project (`sources.md`) that says so. The incident's date and what happened are quoted
+  from that source. No such source: the field reads "no verified example". "real-world" ease of exploitation needs
+  one too; without it the basis is PoC or theoretical.
+- **Mitigations and Log & Monitor** name controls in the subject's own platform (the cloud provider's services,
+  the operating system's features). A control from outside it is marked "(external)". One action per line.
+- **Dependencies** are written so each can be checked: "the listener accepts plain HTTP", not "weak transport
+  security". They are what section 4 measures.
+- No working exploit code, payloads or credentials, on a card or anywhere else. Name the weakness and the fix.
+- The app's "Social trends" field is left out: nothing this skill can archive measures it.
+
+## 4. Susceptibility
+
+Only a read-only check decides a verdict: never the worst-case assumption the list started from, never what
+such systems are usually like, and never from what the owner says about the system. One verdict per card per instance.
+
+| Verdict | When | Must carry |
+|---|---|---|
+| **Susceptible** | Every dependency on the card was checked and found present | each check's evidence file |
+| **Not susceptible** | At least one dependency was checked and found absent, and the check covered the place that dependency would live | that check's evidence file |
+| **Not assessed** | Anything else: a dependency not checked, a query that failed, a place this run cannot read | why, and who or what check closes it |
+
+- "Probably", "likely" and "partially" are not verdicts. A card with one dependency present and one unread is
+  not assessed, and its row says which dependency is open.
+- Susceptible means the conditions are in place. It never means exploited, and nobody has tried it: this skill
+  never tests a threat. A real indicator found on the way stops the run like any other.
+- A failed query is not a result (the skill's own rule): whatever rested on it is not assessed.
+- A safeguard found in place makes a dependency absent only when the evidence shows it applies to this
+  instance (the rule is attached, the policy is enforced), not that it merely exists in the account.
+
+Where the checks come from (`source` on each check):
+- **`tenant`**: the Microsoft tenant, with the scripts and rules of `tenant-assessment.md`.
+- **`aws`**: the organisation's AWS accounts, with Describe, Get and List calls only. No call that changes
+  anything, no reading of secret values, no connection to a database or a host. Save every response raw with its
+  request, status and time under `data/raw/aws-<date>/`; a call that was refused or cut off is not assessed. The
+  profile says which accounts and regions exist and how they are read.
+- **`code`**: a local checkout of the subject's repository. Read it, never run it or its build. Record the
+  remote, the commit and, for each check, the file, the lines and the quoted text under `data/raw/code-<repo>/`.
+  A manifest is not a deployment: a verdict that rests on code alone is worded "in the code at `<commit>`", and when
+  the deployed version is known to differ or is not known, the header says so.
+
+## 5. Where it goes
+
+- `data/derived/model.json`: `subject`, `kind`, `parts`, `instances` (each `{id, name, presence_evidence}`),
+  `attack_ids` (the `attack_ids.py` output), `rounds` (each `{round, lens, new}`), `categories` (each
+  `{category, threats}` or `{category, none_because}`) and `threats`. Each threat holds the card's fields
+  (`id`, `title`, `description`, `tactics`, `techniques` of `{id, evidence?}`, `procedure`, `risk`, `example` of
+  `{text, source}` or null, `impact`, `threat_actor`, `entry_point`, `detection_response`, `likelihood`,
+  `dependencies` of `{id, text}`, `mitigations`, `log_monitor`) and `verdicts`, each `{instance, verdict,
+  checks` of `{dependency, result, source, evidence}`, `reason`, `closes}`.
+  `scripts/check_model.py <project>` refuses a model that claims more than its evidence; `build.sh` runs it.
+- `threat-model.md` (and its PDF): a header (subject, kind, parts, instances and how each was found, snapshot
+  date, the count of threats by verdict, what was not assessed and who closes it), then every card, then
+  coverage (the rounds, and each category with its cards or why none applies), then section 6.
+- In a threat-feed run, also: `technical.md` Part A, S12, with one line per product modelled or not modelled and
+  why; `briefing.md`, one table, `Threat | Instance | Verdict | Decided by | Cheapest fix`, susceptible rows
+  first, one threat per row, and the count not assessed. The briefing never carries the cards.
+- Every mention of a threat by id, in every document, carries its verdict (or "generic model").
+
+**Publishing to Confluence.** After the fact-check, offer it; never do it unasked. It is sent outside this
+machine, so it is high-stakes (`asking.md`) and asked every time: the ask names the space, says that
+susceptibility verdicts map the organisation's gaps for everyone who can read that space, and offers the whole
+model, the model with the Susceptibility blocks removed, or no. The page is built from `threat-model.md`
+after its own fact-check pass (`fact-check.md`), with the session's Confluence connector; with none, hand over
+the Markdown. Record what was published, where and when in the project README.
+
+## 6. What this does not show
+
+Say these in the document: the list is reasoned, not measured, so a threat nobody thought of is not on it;
+likelihood is an assessment for the unprotected case; verdicts cover only the instances found and only what this
+run could read on the snapshot date; nothing was tested, so "susceptible" is conditions in place, not a proven
+attack, and "not susceptible" is one dependency shown absent, not a guarantee; a generic model says nothing
+about any system.

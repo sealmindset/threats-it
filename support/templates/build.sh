@@ -6,7 +6,7 @@ set -eu
 cd "$(dirname "$0")/.."
 SKILL="${THREATS_IT:-$HOME/.claude/threats-it-support}"
 # Whatever step fails below, no PDF from an earlier run may be left looking like this run's result.
-rm -f dist/briefing.pdf dist/technical.pdf dist/appendix.pdf dist/test-plan.pdf
+rm -f dist/briefing.pdf dist/technical.pdf dist/appendix.pdf dist/test-plan.pdf dist/threat-model.pdf
 
 # Project-specific derivation steps (create these per threat; each reads data/raw and writes data/derived)
 for step in scripts/extract.py scripts/assess.py scripts/appendix.py; do
@@ -19,6 +19,9 @@ fi
 if [ -f data/derived/paths.json ]; then
   python3 -I "$SKILL/scripts/check_paths.py" .
 fi
+if [ -f data/derived/model.json ]; then
+  python3 -I "$SKILL/scripts/check_model.py" .
+fi
 if [ -f data/derived/headline.json ]; then
   python3 -I "$SKILL/scripts/check_pair.py" briefing.md technical.md data/derived/headline.json
 else
@@ -26,7 +29,7 @@ else
 fi
 
 mkdir -p dist
-for doc in briefing technical appendix test-plan; do
+for doc in briefing technical appendix test-plan threat-model; do
   [ -f "$doc.md" ] || continue
   log=$(mktemp)
   if ! pandoc "$doc.md" --from markdown+pipe_tables+yaml_metadata_block --standalone \
