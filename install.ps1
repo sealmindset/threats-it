@@ -20,6 +20,11 @@ $CmdDir  = Join-Path $Claude "commands"
 $Cmd     = Join-Path $CmdDir "threats-it.md"
 $Sup     = Join-Path $Claude "threats-it-support"
 $Rec     = Join-Path $Sup "INSTALLED"   # sha256 and path (relative to ~/.claude) of every file this installer wrote
+# An argument this version does not know (a typo, or a flag from a newer version) is refused, never ignored:
+# an ignored --check would install.
+foreach ($a in $args) {
+    if ($a -notin "--overwrite", "--check") { Write-Host "threats-it: unknown argument '$a' (known: --overwrite, --check). Nothing was changed."; exit 1 }
+}
 $Overwrite = ($args -contains "--overwrite") -or ($env:THREATS_IT_OVERWRITE -eq "1")
 $CheckOnly = ($args -contains "--check") -or ($env:THREATS_IT_CHECK -eq "1")
 

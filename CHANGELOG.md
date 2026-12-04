@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.1 -- 2026-12-04
+
+- `install.sh` and `install.ps1` refuse an argument they do not know (exit 1, the argument named, nothing changed).
+  Before, it was ignored and the install went ahead: an installer from before `--check` existed, asked only to
+  check, installed.
+
 ## 1.3.0 -- 2026-12-04
 
 `/threats-it update` updates the skill from inside Claude Code.

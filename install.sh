@@ -17,6 +17,11 @@ CMD="$CLAUDE/commands/threats-it.md"
 SUP="$CLAUDE/threats-it-support"
 REC="$SUP/INSTALLED"   # sha256 and path (relative to ~/.claude) of every file this installer wrote
 
+# An argument this version does not know (a typo, or a flag from a newer version) is refused, never ignored:
+# an ignored --check would install.
+for a in "$@"; do
+  case "$a" in --overwrite|--check) ;; *) echo "threats-it: unknown argument '$a' (known: --overwrite, --check). Nothing was changed." >&2; exit 1 ;; esac
+done
 overwrite=0
 [ "${1:-}" = "--overwrite" ] && overwrite=1
 check_only=0

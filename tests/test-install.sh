@@ -25,6 +25,11 @@ for kind in "${shells[@]}"; do
   [ $rc -eq 2 ] && printf '%s' "$out" | grep -q "installed none, latest $(cat "$root/VERSION")" && [ ! -e "$C/commands" ] && [ ! -e "$C/threats-it-support" ] \
     && ok "$kind: --check before any install says an update is there (exit 2) and installs nothing" || bad "$kind: --check, nothing installed (exit $rc: $out)"
 
+  # an argument the installer does not know (a typo, or a flag from a newer version) is refused, never ignored
+  out="$(inst --chek)"; rc=$?
+  [ $rc -eq 1 ] && printf '%s' "$out" | grep -q "unknown argument '--chek'" && [ ! -e "$C/commands" ] && [ ! -e "$C/threats-it-support" ] \
+    && ok "$kind: an unknown argument is refused, named, and nothing is installed" || bad "$kind: unknown argument (exit $rc: $out)"
+
   out="$(inst)"; rc=$?
   [ $rc -eq 0 ] && [ -f "$C/commands/threats-it.md" ] && [ -f "$C/threats-it-support/scripts/hunt.py" ] \
     && [ -f "$C/threats-it-support/references/asking.md" ] && [ -f "$C/threats-it-support/INSTALLED" ] \
