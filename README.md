@@ -11,11 +11,52 @@ done. `/threats-it chains` looks at what your low and informational findings add
 `/threats-it model <subject>` lists every threat one of your systems, or a named technology, could face, and marks
 each one Susceptible, Not susceptible or Not assessed from read-only evidence in your tenant, AWS account and code.
 A feed run also writes a threat model of the product the feed is mainly about and a risk assessment of its vendor.
-`--model <subject>` and `--tpra <vendor>` choose them yourself; `--no-model` and `--no-tpra` skip them. `/threats-it --tpra <vendor>` assesses the risk of depending on one vendor: its incidents, how it handles data and
+`/threats-it --tpra <vendor>` assesses the risk of depending on one vendor: its incidents, how it handles data and
 access, and who it depends on in turn, rated by area, with the questions to send the vendor and the conditions
 for using it. Nothing of the vendor's is scanned or tested.
 
 More detail: [docs/overview.md](docs/overview.md).
+
+## How to run it
+
+| You type | What runs |
+|---|---|
+| `/threats-it <feed>` | Everything: the analysis of the feed, a threat model, and a vendor risk assessment |
+| `/threats-it <feed> --no-tpra` | The analysis and the threat model. Nothing of the vendor's is looked up |
+| `/threats-it <feed> --no-model` | The analysis and the vendor assessment |
+| `/threats-it <feed> --no-model --no-tpra` | The analysis only |
+| `/threats-it <feed> --model <subject>` | Everything, with the threat model made of the subject you name |
+| `/threats-it <feed> --tpra <vendor>` | Everything, with the vendor you name assessed |
+| `/threats-it model <subject>` | A threat model only, no feed |
+| `/threats-it --tpra <vendor> [links or notes]` | A vendor assessment only, no feed |
+| `/threats-it --model <subject> --tpra <vendor>` | A threat model and a vendor assessment, no feed |
+| `/threats-it chains` | What your low and informational findings add up to, no feed |
+| `/threats-it refresh <project>` | An earlier project again, on today's facts |
+| `/threats-it update` | Updates the skill and does nothing else |
+| `/threats-it help` | Shows this list and does nothing else |
+| `/threats-it` | Asks for the threat source |
+
+`<feed>` is an advisory or article link, a file, pasted text, a list of CVEs or a list of attacker indicators.
+`<subject>` is one of your systems or a named technology. `<vendor>` is a company name or its domain. A flag's
+value runs to the next flag, so quotes are optional.
+
+```
+/threats-it https://example.com/advisory-about-a-new-flaw
+/threats-it CVE-2026-12345 CVE-2026-12346 --no-tpra
+/threats-it https://example.com/advisory --model the customer API
+/threats-it model the customer API
+/threats-it --tpra example-vendor.com
+```
+
+- **The subject and the vendor come from the feed.** The model is of the product the feed is mainly about, and
+  the assessment is of that product's vendor. When that is not clear, it asks you once before it starts.
+- **It tells you what it chose before it starts**: the subject, the vendor, and the vendor's domains.
+- **A product the feed names is modelled only when it is found in your environment.** Otherwise the report says
+  "not present, not modelled". A subject you name with `--model` always gets a model; when it is not found, the
+  model is generic and carries no verdict.
+- **One model and one vendor per run.** Others the feed names are listed with the command that covers each.
+- **The threat model starts with "Where to start"**: the few projects that remove the most threats, in the
+  order to fund them, so the reader does not face the whole list first.
 
 ## Install
 
@@ -52,8 +93,10 @@ You also need Python 3, the Azure CLI signed in with `az login` (read access to 
 
 ## Read-only in the tenant
 
-It only reads: GET requests and queries. It changes nothing, probes no public endpoints and contacts no vendor
-without asking you first. If it finds a real indicator it stops, tells you, keeps the evidence and fixes nothing.
+It only reads: GET requests and queries. It changes nothing and probes none of your public endpoints.
+It never emails a vendor, signs in to, scans or tests anything of a vendor's. A vendor assessment reads the
+vendor's public pages, DNS records and certificate, and nothing more; the run names the vendor before it starts,
+and `--no-tpra` skips it. If it finds a real indicator it stops, tells you, keeps the evidence and fixes nothing.
 
 ## Your data stays on your machine
 

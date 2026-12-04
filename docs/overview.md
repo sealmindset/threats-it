@@ -35,12 +35,44 @@ logs without changing anything, and writes two reports: one for leaders, one for
 
 ## How do I use it?
 
+| You type | What runs |
+|---|---|
+| `/threats-it <feed>` | Everything: the analysis of the feed, a threat model, and a vendor risk assessment |
+| `/threats-it <feed> --no-tpra` | The analysis and the threat model. Nothing of the vendor's is looked up |
+| `/threats-it <feed> --no-model` | The analysis and the vendor assessment |
+| `/threats-it <feed> --no-model --no-tpra` | The analysis only |
+| `/threats-it <feed> --model <subject>` | Everything, with the threat model made of the subject you name |
+| `/threats-it <feed> --tpra <vendor>` | Everything, with the vendor you name assessed |
+| `/threats-it model <subject>` | A threat model only, no feed |
+| `/threats-it --tpra <vendor> [links or notes]` | A vendor assessment only, no feed |
+| `/threats-it --model <subject> --tpra <vendor>` | A threat model and a vendor assessment, no feed |
+| `/threats-it chains` | What your low and informational findings add up to, no feed |
+| `/threats-it refresh <project>` | An earlier project again, on today's facts |
+| `/threats-it update` | Updates the skill and does nothing else |
+| `/threats-it help` | Shows this list and does nothing else |
+| `/threats-it` | Asks for the threat source |
+
+`<feed>` is an advisory or article link, a file, pasted text, a list of CVEs or a list of attacker indicators.
+`<subject>` is one of your systems or a named technology. `<vendor>` is a company name or its domain. A flag's
+value runs to the next flag, so quotes are optional.
+
 ```
 /threats-it https://example.com/advisory-about-a-new-flaw
-/threats-it CVE-2026-12345 CVE-2026-12346
-/threats-it refresh 2026-10-27-node2shell
+/threats-it CVE-2026-12345 CVE-2026-12346 --no-tpra
+/threats-it https://example.com/advisory --model the customer API
 /threats-it model the customer API
+/threats-it --tpra example-vendor.com
 ```
+
+- **The subject and the vendor come from the feed.** The model is of the product the feed is mainly about, and
+  the assessment is of that product's vendor. When that is not clear, it asks you once before it starts.
+- **It tells you what it chose before it starts**: the subject, the vendor, and the vendor's domains.
+- **A product the feed names is modelled only when it is found in your environment.** Otherwise the report says
+  "not present, not modelled". A subject you name with `--model` always gets a model; when it is not found, the
+  model is generic and carries no verdict.
+- **One model and one vendor per run.** Others the feed names are listed with the command that covers each.
+- **The threat model starts with "Where to start"**: the few projects that remove the most threats, in the
+  order to fund them, so the reader does not face the whole list first.
 
 It keeps you updated as findings land, stops and tells you at once if it finds a real indicator, and finishes with
 the file paths and anything time-sensitive (fix deadlines, log retention running out).
@@ -54,8 +86,8 @@ the file paths and anything time-sensitive (fix deadlines, log retention running
 | `briefing.md` / `.pdf` | Leaders: the verdict, what attackers do and where you stand, the status table, six plain questions |
 | `technical.md` / `.pdf` | Engineers: method, attack chains, every query and result, exposure, detection coverage, gaps |
 | `appendix.md` / `.pdf` | Generated lists of names and identifiers behind every count |
-| `tpra.md`, `vendor-questions.md`, `conditions.md` / `.pdf` | A `--tpra <vendor>` run: a third-party risk assessment of one vendor. Seven areas rated High, Medium, Low or Not assessed on evidence, incidents marked Confirmed or Reported, the questions to send the vendor, and the contract terms and settings behind the ratings. |
-| `threat-model.md` / `.pdf` | A card per threat the subject could face, each with a verdict from evidence: Susceptible, Not susceptible or Not assessed. Every feed run makes one for each named product you run |
+| `tpra.md`, `vendor-questions.md`, `conditions.md` / `.pdf` | Every feed run, and a `--tpra <vendor>` run: a third-party risk assessment of one vendor. Seven areas rated High, Medium, Low or Not assessed on evidence, incidents marked Confirmed or Reported, the questions to send the vendor, and the contract terms and settings behind the ratings. |
+| `threat-model.md` / `.pdf` | A card per threat the subject could face, each with a verdict from evidence: Susceptible, Not susceptible or Not assessed. It opens with "Where to start": the few projects that remove the most threats. Every feed run makes one, of the product the feed is mainly about when you run it, or of the subject named with `--model` |
 | `dist/openvex.json` | Machine-readable status for tooling |
 
 All evidence stays in the project folder (`data/`), which is a local git repository and is never pushed.
@@ -64,7 +96,9 @@ All evidence stays in the project folder (`data/`), which is a local git reposit
 
 ## What it will not do
 
-- Change anything in your tenant, contact vendors, or probe your public sites.
+- Change anything in your tenant, or probe your public sites.
+- Email a vendor, or sign in to, scan or test anything of a vendor's. A vendor assessment reads the vendor's
+  public pages, DNS records and certificate only, and `--no-tpra` skips it.
 - Quote a figure it cannot trace to a saved source or a query result.
 - Treat "no evidence found" as "it did not happen" — the reports say which logs were searched and for how long.
 

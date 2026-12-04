@@ -1,6 +1,7 @@
 ---
 name: threats-it
-description: Turn any threat feed — a threat-brief or advisory URL, pasted article, CVE list, IOC list or incident write-up — into a verified, organisation-specific assessment. Archives sources raw, verifies every CVE against MSRC/CISA KEV/NVD/vendor advisories, maps each attack into ATT&CK-verified attack chains with stage-by-stage flow diagrams, hunts the IOCs and behaviours read-only in the Microsoft tenant (Graph, Log Analytics, Resource Graph), measures Sentinel detection coverage, writes VEX statements (plus OpenVEX), and ships the leadership briefing + technical companion + generated appendix as Markdown and PDF, closed by an independent fact-check. Also builds a threat model of a subject (`/threats-it model <subject>`): every threat it could face, and for each one whether the organisation's own copy is susceptible, decided only by read-only evidence. And a third-party risk assessment of one vendor (`/threats-it --tpra <vendor>`): its incidents, how it handles data and access, who it depends on, rated by area on evidence, with questions for the vendor and conditions for using it. Only when the user asks -- they run /threats-it, or ask "does this threat affect us", "do we have IOCs for X", "VEX for this advisory", "attack chain for CVE-X", "threat model for X", "vendor risk assessment for X" -- never start it on your own.
+description: Turn any threat feed — a threat-brief or advisory URL, pasted article, CVE list, IOC list or incident write-up — into a verified, organisation-specific assessment. Archives sources raw, verifies every CVE against MSRC/CISA KEV/NVD/vendor advisories, maps each attack into ATT&CK-verified attack chains with stage-by-stage flow diagrams, hunts the IOCs and behaviours read-only in the Microsoft tenant (Graph, Log Analytics, Resource Graph), measures Sentinel detection coverage, writes VEX statements (plus OpenVEX), and ships the leadership briefing + technical companion + generated appendix as Markdown and PDF, closed by an independent fact-check. Also builds a threat model of a subject (`/threats-it model <subject>`): every threat it could face, and for each one whether the organisation's own copy is susceptible, decided only by read-only evidence. A threat-feed run does all three by default (`--no-model` and `--no-tpra` skip a part; `/threats-it help` lists every form). And a third-party risk assessment of one vendor (`/threats-it --tpra <vendor>`): its incidents, how it handles data and access, who it depends on, rated by area on evidence, with questions for the vendor and conditions for using it. Only when the user asks -- they run /threats-it, or ask "does this threat affect us", "do we have IOCs for X", "VEX for this advisory", "attack chain for CVE-X", "threat model for X", "vendor risk assessment for X" -- never start it on your own.
+argument-hint: "<feed> [--model <subject>] [--tpra <vendor>] [--no-model] [--no-tpra] | model <subject> | --tpra <vendor> | chains | refresh <project> | update | help"
 allowed-tools:
   - Read
   - Write
@@ -31,7 +32,7 @@ every claim is no broader than what was measured. Support files live in `~/.clau
 "refresh <project>", or `chains` (no feed: what the organisation's low and informational findings add up to,
 `references/finding-chains.md`), or `model <subject>` (no feed: a threat model of one of the organisation's
 systems or of a named technology, `references/threat-model.md`), or `--tpra <vendor>` with optional links or notes (no feed: a third-party risk
-assessment of one vendor, `references/tpra.md`), or `update` (no feed: update this skill, the step below). If nothing is given, ask for the threat source (one question).
+assessment of one vendor, `references/tpra.md`), or `update` (no feed: update this skill, the step below), or `help` (show how to run it, the step below). If nothing is given, ask for the threat source (one question).
 
 **A threat feed runs all three parts by default:** the analysis of the feed, a threat model (phase 5c) and a vendor assessment (phase 5d), in one project. Flags only name a part's target or switch a part off.
 - **What is modelled and who is assessed comes from the feed:** the model is of the product the feed is mainly about, and the assessment is of that product's vendor. Every other product and vendor the feed names is listed, not dropped, with the command that covers it.
@@ -40,7 +41,44 @@ assessment of one vendor, `references/tpra.md`), or `update` (no feed: update th
 - `--model <subject>` names the subject yourself, whether or not the feed names it. `--tpra <vendor>` names the vendor yourself. A flag's value runs to the next flag.
 - `--no-model` skips the threat model. `--no-tpra` skips the vendor assessment and every lookup of the vendor. A part that was skipped is said to be skipped, with the flag, where its result would be.
 - With no feed: `model <subject>`, `--tpra <vendor>`, or both together (`--model <subject> --tpra <vendor>`, one project, no analysis). A bare name that is neither a feed nor after a flag: ask what it is (one question).
-- The flags do not go with `chains`, `refresh` or `update`, and `--no-model` does not go with `--model` (nor `--no-tpra` with `--tpra`): say so and stop, nothing started.
+- The flags do not go with `chains`, `refresh`, `update` or `help`, and `--no-model` does not go with `--model` (nor `--no-tpra` with `--tpra`): say so and stop, nothing started.
+
+<step name="help">
+
+**When the input is exactly `help` (any case), or `--help` or `-h`: show the list below as it is, and do nothing else.** No project, no fetch, no query, no question.
+
+| You type | What runs |
+|---|---|
+| `/threats-it <feed>` | Everything: the analysis of the feed, a threat model, and a vendor risk assessment |
+| `/threats-it <feed> --no-tpra` | The analysis and the threat model. Nothing of the vendor's is looked up |
+| `/threats-it <feed> --no-model` | The analysis and the vendor assessment |
+| `/threats-it <feed> --no-model --no-tpra` | The analysis only |
+| `/threats-it <feed> --model <subject>` | Everything, with the threat model made of the subject you name |
+| `/threats-it <feed> --tpra <vendor>` | Everything, with the vendor you name assessed |
+| `/threats-it model <subject>` | A threat model only, no feed |
+| `/threats-it --tpra <vendor> [links or notes]` | A vendor assessment only, no feed |
+| `/threats-it --model <subject> --tpra <vendor>` | A threat model and a vendor assessment, no feed |
+| `/threats-it chains` | What your low and informational findings add up to, no feed |
+| `/threats-it refresh <project>` | An earlier project again, on today's facts |
+| `/threats-it update` | Updates the skill and does nothing else |
+| `/threats-it help` | Shows this list and does nothing else |
+| `/threats-it` | Asks for the threat source |
+
+`<feed>` is an advisory or article link, a file, pasted text, a list of CVEs or a list of attacker indicators.
+`<subject>` is one of your systems or a named technology. `<vendor>` is a company name or its domain. A flag's
+value runs to the next flag, so quotes are optional.
+
+- **The subject and the vendor come from the feed.** The model is of the product the feed is mainly about, and
+  the assessment is of that product's vendor. When that is not clear, it asks you once before it starts.
+- **It tells you what it chose before it starts**: the subject, the vendor, and the vendor's domains.
+- **A product the feed names is modelled only when it is found in your environment.** Otherwise the report says
+  "not present, not modelled". A subject you name with `--model` always gets a model; when it is not found, the
+  model is generic and carries no verdict.
+- **One model and one vendor per run.** Others the feed names are listed with the command that covers each.
+- **The threat model starts with "Where to start"**: the few projects that remove the most threats, in the
+  order to fund them, so the reader does not face the whole list first.
+
+</step>
 
 <step name="update">
 
