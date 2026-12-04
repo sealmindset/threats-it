@@ -75,7 +75,7 @@ Minimum jargon; define any term in place. No product deep-dives — those live i
   with its status, then the leads.
 - S11 AI systems as a target (`ai-systems.md`): inventory, findings, chains, and what could not be seen.
 - S12 Threat models (`threat-model.md`): one line per product the feed names, modelled or not modelled and why, and
-  where each model is.
+  where each model is. In a `--model <subject>` run, first the subject and that the user chose it.
 **Part B — Generic** (any Microsoft 365 tenant): B0 method and sources table; B1 triage of the source (sections, CVE
 count, product count); B2 corrections and additions to the source (table: brief says | verified position | evidence);
 B3 findings summary (grouped, separately counted when fixes differ); B4… findings with What / Where / How and

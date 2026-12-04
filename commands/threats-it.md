@@ -33,6 +33,10 @@ every claim is no broader than what was measured. Support files live in `~/.clau
 systems or of a named technology, `references/threat-model.md`), or `--tpra <vendor>` with optional links or notes (no feed: a third-party risk
 assessment of one vendor, `references/tpra.md`), or `update` (no feed: update this skill, the step below). If nothing is given, ask for the threat source (one question).
 
+**`--model <subject>` after a threat feed** (`/threats-it <feed> --model <subject>`): one run does both. It is the full threat-feed run, every phase, and in phase 5c the model is of the subject named, whether or not the feed names it.
+Everything after `--model` is the subject. `--model` with no subject: ask which subject (one question). `--model <subject>` with no feed is `model <subject>`.
+`--model` does not go with `chains`, `--tpra`, `refresh` or `update`: say so and stop, nothing started.
+
 <step name="update">
 
 **Before anything else: when the input is exactly `update` (any case), update the skill and do nothing else.** No
@@ -219,7 +223,10 @@ round adds none, merge duplicates, verify each technique id with `attack_ids.py`
 against an archived source (none → "no verified example"), then settle each card's dependencies read-only in the
 tenant, the AWS account and the code. Verdicts are Susceptible, Not susceptible or Not assessed, from evidence
 only. In a threat-feed run, model each named product that phase 5 confirmed present, and list the rest as not
-modelled with why. Write `data/derived/model-head.json` and one small file per card in `data/derived/threats/`,
+modelled with why. With `--model <subject>` the model is of that subject and no other (a project holds one model):
+find its instances as in a `model` run, and a subject not found gets a generic model with no verdict. Each product
+the feed names that is present but is not the subject gets a line in S12: "present, not modelled in this run",
+with the command that models it (`/threats-it model <product>`). Write `data/derived/model-head.json` and one small file per card in `data/derived/threats/`,
 one card per answer, never the whole model at once; `model_build.py` then writes `model.json` and
 `threat-model.md`, and `check_model.py` must pass. A model with an instance also gets its mitigation map
 (`data/derived/mitigation-map/`, section 7 of that reference): every mitigation of every card mapped to a

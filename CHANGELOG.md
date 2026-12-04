@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.7.0 -- 2026-12-04
+
+One run can now do the full threat analysis and a threat model of a subject you choose.
+
+- New `--model <subject>` after a threat feed (`/threats-it <feed> --model <subject>`): every phase of the
+  threat-feed run, with the model made of the subject named, whether or not the feed names it.
+- A project holds one model. A product the feed names that is present but is not the subject is listed as
+  "present, not modelled in this run", with the command that models it.
+- `--model` with no feed is `model <subject>`; it does not go with `chains`, `--tpra`, `refresh` or `update`.
+
 ## 1.6.0 -- 2026-12-04
 
 Every report now defines the identifiers it makes up and says exactly how it relates to each published framework.
