@@ -4,13 +4,19 @@ An advisory says what one attack did. A threat model says what could be done to 
 evidence, which of those threats this organisation's copy of it is open to. The first half is reasoning and is
 marked as such. The second half is measured, or it reads "not assessed".
 
-It runs two ways:
+It runs three ways:
 - **`/threats-it model <subject>`** (no threat feed): one subject. Phases 0, 5, 5c, 7, 8, 9; project slug
   `model-<subject>`. Phases 1–3 run only to archive the sources a card cites.
 - **Inside every threat-feed run** (phase 5c, after phase 5 has settled presence): one model per product the feed
   names that is confirmed present in the environment. Every other named product is listed as "not present, not
   modelled", or "presence not assessed, not modelled" when the presence check itself failed, with the evidence
   for that line. A product is never modelled because of its name alone.
+- **`/threats-it <feed> --model <subject>`**: the full threat-feed run, and the model is of the subject named.
+  The subject is the user's choice: the feed need not name it. Treat it as section 1 says (an own system, or a
+  technology looked for in the environment first; not found means a generic model with no verdict). It is the
+  run's one model, in the feed run's project. A product the feed names that is confirmed present and is not the
+  subject is listed as "present, not modelled in this run", with `/threats-it model <product>` as the way to
+  model it. The briefing and S12 are written as in any threat-feed run.
 
 ## 1. The subject
 
