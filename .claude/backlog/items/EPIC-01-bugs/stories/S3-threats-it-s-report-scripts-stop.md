@@ -2,15 +2,15 @@
 id: E01-S3
 title: "/threats-it's report scripts stop where they say they do, and the technical report lists what ran"
 type: breakfix
-status: backlog
-stage: Reported
+status: in-progress
+stage: Cause found
 category: threats-it
 priority: P1
 size: L
 ground: same file
 parent: E01
 created: 2026-11-25
-updated: 2026-11-27
+updated: 2026-12-03
 bundles: [E01-S1, E01-S2]
 ---
 
@@ -32,3 +32,7 @@ Every part's own check has passed, each recorded with `part-done`; then the bund
 
 ## Moved
 Moved from make-it's board on 2026-11-27, where it was E02-S119, when /threats-it got its own repository (make-it E05-S35). Its words are kept; its parts are E01-S1 (was E02-S93) and E01-S2 (was E02-S115).
+
+## Dispatch (2026-12-03)
+- auto-dispatched by /backlog-it dispatch
+- verdict at dispatch: not reconciled; findings date from 2026-11-21 and are re-checked against main first

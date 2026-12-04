@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.1.1 -- 2026-12-03
+
+The checks stop where the skill says they do, and the technical report lists what ran.
+
+- The technical companion now holds one table of what ran: every search, where it ran, and whether it found
+  something, found nothing, FAILED or was NOT ASSESSED, with the reason. New `what_ran.py` writes it from the files
+  the run already left; nothing is searched again and nothing is typed. Put its two marker lines under S0 of
+  `technical.md`; `build.sh` fills the table in and `check_pair.py` refuses a companion whose table is missing or
+  differs from those files. A project started before this version needs the two lines and the new
+  `scripts/build.sh` before it builds again with tenant evidence.
+- Before it reads anything, `tenant_access.py` compares the signed-in account's directory roles with the read-only
+  ones. An administrator role, or any role it does not know as read-only, stops the run before the first hunt. You
+  pick "use a read-only account" or "go ahead, recorded in the report"; a go-ahead is kept in `access.json` and
+  stated in both documents. Every request is still a read.
+- `openvex.py` refuses a `fixed` statement with no evidence, a `not_affected` whose impact statement carries no
+  date, and an `under_investigation` with no next check or owner. When a set is refused, no `openvex.json` from
+  an earlier run is left behind.
+- `attack_ids.py` fails when an id is missing, and when the site forwards an id to a different technique: that one
+  is listed as renumbered, with a warning. Before, a missing id passed, and a renumbered one was reported only as
+  a page that could not be read.
+- `build.sh` treats a PDF that comes out empty, or not at all, as a failure, and clears an earlier run's
+  `openvex.json` along with its PDFs before it starts.
+
 ## 1.1.0 -- 2026-12-03
 
 /threats-it builds threat models.

@@ -2,7 +2,7 @@
 id: E01-S1
 title: "/threats-it's PDF build, VEX check and ATT&CK check let through what their rows say they stop, and its 'no administrator role' safeguard is never checked"
 type: breakfix
-status: backlog
+status: done
 stage: Reported
 category: threats-it
 priority: P1
@@ -11,7 +11,7 @@ maturity: mandate
 parent: E01
 created: 2026-11-21
 mode: solo
-updated: 2026-11-27
+updated: 2026-12-03
 bundledIn: E01-S3
 ---
 
@@ -41,3 +41,8 @@ Waits on E02-S110 ("/threats-it can still read 'nothing found' when a query fail
 
 ## Moved
 Moved from make-it's board on 2026-11-27, where it was E02-S93, when /threats-it got its own repository (make-it E05-S35). Its words are kept. Paths: make-it's `make-it/threats-it/` is `support/` here. It waited on make-it's E02-S110, which is done (make-it v1.71.27), so it waits on nothing here. The two Confluence page ids in Found are left on make-it's board, because this repository is public.
+
+## Check passed (2026-12-03)
+- its own check, as part of /threats-it's report scripts stop where they say they do, and the technical report lists what ran (E01-S3): not written on the bundle
+- what showed it:
+  > tests/test-threats-it-stops.sh, 52 checks pass (stand-in on 127.0.0.1, stub pandoc): a failing pandoc and an empty PDF stop the build and leave no PDF; a fixed with no evidence and a not_affected with no dated impact statement are refused and no openvex.json remains; a renumbered ATT&CK id (T1086 forwarding to T1059.001) and a missing one fail the check with exit 1; a token carrying the Global Administrator role id stops tenant_access.py with exit 3 before anything is read, and the go-ahead is recorded in access.json.
