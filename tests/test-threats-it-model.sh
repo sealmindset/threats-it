@@ -5,7 +5,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 fail=0
 T=support
-python3 -I - "$PWD/$T/scripts/check_model.py" <<'PY' || fail=1
+proj="$(mktemp -d)"; trap 'rm -rf "$proj"' EXIT
+MODEL_PROJ="$proj" python3 -I - "$PWD/$T/scripts/check_model.py" <<'PY' || fail=1
 import copy, json, os, subprocess, sys, tempfile
 script, bad = sys.argv[1], 0
 CATS = ["Authentication", "Authorization", "Input Validation", "Data Exposure", "Encryption", "Session Management",
@@ -99,8 +100,24 @@ run("a document that calls a not-susceptible threat susceptible is refused", "do
     files={"threat-model.md": "| TM1 | Susceptible |\n| TM2 | Susceptible |\n| TM3 | Not assessed |\n"})
 run("a briefing that mentions a threat without its verdict is refused", "briefing.md mentions", files={"briefing.md": "TM1 is serious\n"})
 run("another threat whose id only starts the same is not mistaken for it", None, files={"technical.md": "TM10 is not susceptible\n"})
+d = os.environ["MODEL_PROJ"]   # a good model-only project, for the build check below
+for rel, text in FILES.items():
+    if rel == "outside.txt": continue
+    os.makedirs(os.path.dirname(os.path.join(d, rel)) or d, exist_ok=True)
+    open(os.path.join(d, rel), "w").write(text)
+os.makedirs(os.path.join(d, "data/derived"), exist_ok=True)
+json.dump(GOOD, open(os.path.join(d, "data/derived/model.json"), "w"))
 sys.exit(bad)
 PY
+# A `model` run has threat-model.md and no report pair: the build checks the model and makes its PDF, and does not
+# stop for a briefing or a technical companion that the run never writes. A pair that is half there is still checked.
+mkdir -p "$proj/scripts" "$proj/bin"; cp "$T/templates/build.sh" "$proj/scripts/build.sh"
+printf '%s\n' '#!/bin/sh' 'while [ $# -gt 1 ]; do [ "$1" = "-o" ] && out="$2"; shift; done; echo pdf > "$out"' > "$proj/bin/pandoc"; chmod +x "$proj/bin/pandoc"
+if out="$(PATH="$proj/bin:$PATH" THREATS_IT="$PWD/$T" sh "$proj/scripts/build.sh" 2>&1)" && [ -s "$proj/dist/threat-model.pdf" ]; then
+  echo "ok   a project with only a threat model builds its PDF"; else echo "FAIL a project with only a threat model builds its PDF: $(printf '%s' "$out" | tail -2)"; fail=1; fi
+echo "# Briefing" > "$proj/briefing.md"
+if PATH="$proj/bin:$PATH" THREATS_IT="$PWD/$T" sh "$proj/scripts/build.sh" >/dev/null 2>&1; then
+  echo "FAIL a briefing with no technical companion still fails the build"; fail=1; else echo "ok   a briefing with no technical companion still fails the build"; fi
 R=$T/references
 flat() { tr '\n' ' ' | tr -s ' '; }
 has() { if [ "$(flat < "$2" | grep -cF -- "$1")" -gt 0 ]; then echo "ok   $3"; else echo "FAIL $3"; fail=1; fi; }

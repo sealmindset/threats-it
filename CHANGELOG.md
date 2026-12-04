@@ -22,6 +22,8 @@ The checks stop where the skill says they do, and the technical report lists wha
   a page that could not be read.
 - `build.sh` treats a PDF that comes out empty, or not at all, as a failure, and clears an earlier run's
   `openvex.json` along with its PDFs before it starts.
+- A project with only a threat model (`/threats-it model`, no briefing or technical companion) builds. In 1.1.0 its
+  build stopped looking for the report pair.
 
 ## 1.1.0 -- 2026-12-03
 

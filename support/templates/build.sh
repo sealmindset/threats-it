@@ -22,12 +22,17 @@ fi
 if [ -f data/derived/model.json ]; then
   python3 -I "$SKILL/scripts/check_model.py" .
 fi
-# The one table of what ran, written into technical.md from the run's own files; check_pair.py then holds it to them.
-python3 -I "$SKILL/scripts/what_ran.py" .
-if [ -f data/derived/headline.json ]; then
-  python3 -I "$SKILL/scripts/check_pair.py" briefing.md technical.md data/derived/headline.json
+if [ -f data/derived/model.json ] && [ ! -f briefing.md ] && [ ! -f technical.md ]; then
+  # A `model` run writes threat-model.md and no report pair (references/report-standard.md): there is no pair to check.
+  echo "no briefing.md or technical.md: a threat model on its own, no report pair to check"
 else
-  python3 -I "$SKILL/scripts/check_pair.py" briefing.md technical.md
+  # The one table of what ran, written into technical.md from the run's own files; check_pair.py then holds it to them.
+  python3 -I "$SKILL/scripts/what_ran.py" .
+  if [ -f data/derived/headline.json ]; then
+    python3 -I "$SKILL/scripts/check_pair.py" briefing.md technical.md data/derived/headline.json
+  else
+    python3 -I "$SKILL/scripts/check_pair.py" briefing.md technical.md
+  fi
 fi
 
 mkdir -p dist
