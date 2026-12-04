@@ -86,7 +86,8 @@ VEX is written in a `--tpra` run.
 
 ## Threat model (`threat-model.md`) — when a subject was modelled
 `references/threat-model.md`. Its own file and PDF, written by `model_build.py` from the model's small files and
-never by hand: header, one table of every threat with its verdict, every card with its Susceptibility table,
+never by hand: header, Where to start (the projects to fund first, `references/threat-model.md` section 7), one
+table of every threat with its verdict, every card with its Susceptibility table,
 coverage, and what it does not show. In a `model` run it is the main document, and the briefing and companion are written
 only if the user asks for them (then `check_pair.py` applies as usual). In a threat-feed run the briefing carries
 one table, `Threat | Instance | Verdict | Decided by | Cheapest fix`, and never the cards. Every mention of a

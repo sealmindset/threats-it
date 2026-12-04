@@ -132,6 +132,15 @@ json.dump(head, open(os.path.join(split, "data/derived/model-head.json"), "w"))
 for t in m["threats"]:
     json.dump(t, open(os.path.join(split, "data/derived/threats", t["id"] + ".json"), "w"))
 json.dump(dict(head, threats=m["threats"]), open(os.path.join(split, "want.json"), "w"))
+# a model with an instance carries a mitigation map (references/threat-model.md, section 7; tests/test-threats-it-leverage.sh)
+os.makedirs(os.path.join(split, "data/derived/mitigation-map"))
+json.dump({"projects": [{"id": "P1", "name": "Request filter", "owner_role": "the API owner", "tag": "Technology", "involves": "a filter in front of the API",
+                         "purchase": "nothing to buy", "effort": "not estimated", "settles": "a trial on one route"}]},
+          open(os.path.join(split, "data/derived/mitigation-map/projects.json"), "w"))
+for t in m["threats"]:
+    json.dump({"id": t["id"], "mitigations": [{"n": 1, "text": "m", "project": "P1", "effect": "resolves", "breaks": "D2", "instances": ["I1"],
+                                               "reason": "It makes this false: no request filter"}]},
+              open(os.path.join(split, "data/derived/mitigation-map", t["id"] + ".json"), "w"))
 PY
 B=$T/scripts/model_build.py
 say() { if "${@:2}"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi; }
@@ -147,11 +156,11 @@ say "a verdict is a row for its instance" grep -qF "| TM3 | Guessing passwords |
 say "a not-assessed row says why and who closes it" grep -qF "closes it: Log Analytics Reader on the workspace" "$M"
 say "the document says what it does not show" grep -qF "## What this does not show" "$M"
 # a run that stopped: the cards already on disk are kept, and the next card is added to them
-mv "$split/data/derived/threats/TM3.json" "$split/TM3.later"
+mv "$split/data/derived/threats/TM3.json" "$split/TM3.later"; mv "$split/data/derived/mitigation-map/TM3.json" "$split/TM3.map"  # its map is not written yet either
 python3 -I "$B" "$split" >/dev/null 2>&1
 say "with one card not written yet, the model holds the cards that are on disk" [ "$(grep -c '^## Threat: ' "$M")" = 2 ]
 say "and check_model.py does not pass it as finished" sh -c "! python3 -I '$T/scripts/check_model.py' '$split' >/dev/null 2>&1"
-mv "$split/TM3.later" "$split/data/derived/threats/TM3.json"
+mv "$split/TM3.later" "$split/data/derived/threats/TM3.json"; mv "$split/TM3.map" "$split/data/derived/mitigation-map/TM3.json"
 python3 -I "$B" "$split" >/dev/null 2>&1
 say "when the missing card is written, the model is whole again" same "$split/data/derived/model.json" "$split/want.json"
 # a card that was cut off mid-write

@@ -110,6 +110,7 @@ and `weasyprint` for PDFs. No tenant access → run phases 0–4 and 6–9 as a 
 | `vendor_lookup.py <domain> <outdir>` | Vendor assessment: the passive lookups allowed against a vendor's own domain, once each (DNS, TLS certificate, home page headers, `security.txt`); no redirect followed, nothing retried; a lookup that did not answer is named and the script exits 3 |
 | `tpra_build.py <project>` | Vendor assessment: puts `tpra.json` together from `tpra-head.json` and one small file per incident and per area in `data/derived/tpra/`, and writes `tpra.md`, `vendor-questions.md` and `conditions.md` from it |
 | `check_tpra.py <project>` | Vendor assessment: "confirmed" needs a primary source, a reported incident alone never makes an area high, an exposure of ours needs tenant, AWS or code evidence, every rating has a finding, and the three documents are exactly what the script wrote |
+| `model_leverage.py` | Threat model: not run by hand. Used by `model_build.py` and `check_model.py` to work out, from the mitigation map, which projects resolve the most threat and instance pairs and in what order to fund them |
 | `check_model.py <project>` | Threat model: every verdict rests on a check in evidence, "not assessed" otherwise; verified technique ids; examples with an archived source or none; every category covered; the last round added nothing |
 | `what_ran.py <project>` | Writes the one table of what ran into `technical.md`, from the run's own files: one row per search, where, and found something / found nothing / FAILED / NOT ASSESSED with the reason. No search, no judgement |
 | `check_pair.py briefing.md technical.md [headline.json]` | Briefing figures/dates/CVEs ⊂ companion; headline values pinned; the table of what ran is there once and matches the run's files |
@@ -218,7 +219,11 @@ tenant, the AWS account and the code. Verdicts are Susceptible, Not susceptible 
 only. In a threat-feed run, model each named product that phase 5 confirmed present, and list the rest as not
 modelled with why. Write `data/derived/model-head.json` and one small file per card in `data/derived/threats/`,
 one card per answer, never the whole model at once; `model_build.py` then writes `model.json` and
-`threat-model.md`, and `check_model.py` must pass. A run that stopped goes on from the cards on disk. Never test
+`threat-model.md`, and `check_model.py` must pass. A model with an instance also gets its mitigation map
+(`data/derived/mitigation-map/`, section 7 of that reference): every mitigation of every card mapped to a
+deployable project, as resolves (naming the dependency it breaks), reduces or detects; the scripts then write
+Where to start, Mitigation leverage and `leverage-appendix.md`, and no figure in them is typed. A run that
+stopped goes on from the cards on disk. Never test
 a threat, and never publish the model anywhere without the ask in that reference.
 
 **5d — Third-party risk assessment.** Only in a `--tpra <vendor>` run, where it is the run. Follow

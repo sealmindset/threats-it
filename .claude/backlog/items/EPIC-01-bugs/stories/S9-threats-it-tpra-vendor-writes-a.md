@@ -10,6 +10,8 @@ mode: solo
 parent: E01
 created: 2026-12-04
 updated: 2026-12-04
+pr: [6]
+signal: a real --tpra run on a vendor finishes, and its report passes check_tpra.py and the fact-check
 ---
 
 ## Goal

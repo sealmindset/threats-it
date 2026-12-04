@@ -185,3 +185,55 @@ likelihood is an assessment for the unprotected case; verdicts cover only the in
 run could read on the snapshot date; nothing was tested, so "susceptible" is conditions in place, not a proven
 attack, and "not susceptible" is one dependency shown absent, not a guarantee; a generic model says nothing
 about any system.
+
+## 7. Mitigation leverage: which projects to fund first
+
+Every model with an instance ends by saying which few mitigations remove the most threats, and in what order to
+fund them. It is part of the model, written with it, not added afterwards.
+
+**Definitions (the owner's; do not change them in a run):**
+1. **Unit.** One threat on one instance: a pair. The denominator of every figure is every pair in the model.
+   Every figure is shown as numerator/denominator and a percentage to one decimal, split by verdict:
+   susceptible, not assessed, not susceptible.
+2. **Resolves.** A mitigation resolves a pair only when, applied to that instance, it
+   makes at least one of the threat's dependencies false. A mitigation that lowers likelihood or impact without breaking a dependency is
+   **reduces** and never counts as resolving. `log_monitor` items are **detects**: shown separately, and they
+   never count either.
+3. **Grouping.** By deployable project: one owner, one budget line, one piece of work (for example "managed
+   settings delivered by device management", "API gateway policies on model operations", "agent sponsor and
+   inventory process"). Each project has one primary tag, Technology, Process or People; a secondary tag is
+   allowed.
+4. **Credit only where it applies.** A platform-specific mitigation covers only that platform's instances.
+   Resolving a pair that is already not susceptible gains nothing. Not-assessed pairs count as "would resolve if
+   susceptible" and are always reported apart from proven-susceptible pairs, never merged into one headline number.
+
+**The map, next to the cards, in small files (one per answer):**
+- `data/derived/mitigation-map/projects.json`: `{"projects": [...]}`, each `{id, name, owner_role, tag,
+  secondary_tag?, involves, purchase, effort}`. `purchase` says whether anything must be bought. `effort` is
+  given only where there is evidence (`effort_evidence`, a file); otherwise write `"not estimated"` and, in
+  `settles`, what would settle it. Never guess costs.
+- `data/derived/mitigation-map/<threat id>.json`: `{"id", "mitigations": [...]}`, one entry for every mitigation
+  of that card: `n` (its position on the card, from 1), `text` (the card's own words), `project`, `effect`
+  (`resolves`, `reduces` or `detects`), `breaks` (the dependency id, for `resolves` only), `instances` (the ids
+  it applies to) and `reason` (one line; for `resolves` it quotes the dependency's text).
+
+**What the scripts do.** `model_build.py` reads the model and the map (`model_leverage.py`) and writes
+`data/derived/leverage.json`: per project, the pairs resolved by verdict, the threats and instances touched; a
+greedy funding order (take the project that resolves the most still-unresolved susceptible pairs, not-assessed
+pairs break ties, count again, repeat) with the cumulative figures after each step; the overlaps between
+projects; every reduces and detects item; and the pairs no project resolves. From that file it writes:
+- **Where to start**, at the top of `threat-model.md`, in plain language for leadership: the first projects in
+  funding order, and for each what it is, what it removes (proven, and not yet checked), who owns it, and
+  whether anything must be bought. It states the limit: where pairs are not assessed, a figure says what the
+  work would remove if that instance is susceptible, not proven exposure.
+- **Mitigation leverage**, lower in `threat-model.md`, for engineers: the full table, these rules, the greedy
+  order with its cumulative figures, overlaps, every reduces and detects item, and the unresolved pairs.
+- **`leverage-appendix.md`** (and its PDF): for each project, every pair it resolves, with a statement of what
+  it leaves out.
+No figure is typed: a number in prose that the derived data does not hold is a fault. `check_model.py` fails the
+build on a mitigation missing from the map, a dependency or instance id that does not exist, a `resolves` with
+no dependency, a project with no owner role, and any of these documents differing from what the map and the
+model give.
+
+**The fact-check.** The independent reviewer gets the cards and the map, not the conclusions, and checks that
+each `resolves` really breaks the named dependency for that instance (`references/fact-check.md`).

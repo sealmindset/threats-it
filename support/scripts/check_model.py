@@ -17,11 +17,18 @@ Rule 6: one verdict per instance. "susceptible": every dependency checked presen
         and who closes it. A model with no instance carries no verdict at all (a generic model).
 Rule 7: threat-model.md, briefing.md and technical.md never give a threat a verdict the model does not hold, and
         never mention one without a verdict (or "generic model") on some line.
+Rule 8: a model with an instance, written from model-head.json, has a mitigation map (model_leverage.py): every
+        mitigation of every card is in it, each "resolves" names a dependency of that card and quotes it, every
+        instance and project id exists, every project has an owner role. data/derived/leverage.json, the two
+        leverage sections of threat-model.md and leverage-appendix.md are exactly what the map and the model give.
 """
 import json
 import os
 import re
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import model_leverage  # noqa: E402
 
 CATEGORIES = ("Authentication", "Authorization", "Input Validation", "Data Exposure", "Encryption",
               "Session Management", "Network Security", "Configuration", "API Security", "Dependency Security",
@@ -166,7 +173,35 @@ def check(root):
                 fail.append(f"{tid}: {name} says '{sorted(said - verdicts)[0]}', which the model does not hold for it")
             if lines and not said and not (not verdicts and any("generic model" in ln for ln in lines)):
                 fail.append(f"{tid}: {name} mentions it without its verdict")
+    fail += leverage_problems(root, doc, bool(fail))
     return fail
+
+
+def leverage_problems(root, doc, broken):
+    """Rule 8. broken: the model already has a fault, so its figures are not worked out."""
+    mapped = model_leverage.load(root)
+    if mapped is None:
+        if doc.get("instances") and os.path.isfile(os.path.join(root, "data/derived/model-head.json")):
+            return ["no mitigation map (data/derived/mitigation-map/): a model with an instance says which projects resolve the most pairs"]
+        return []
+    out = [f"mitigation map: {x}" for x in model_leverage.problems(doc, *mapped)]
+    if out or broken:
+        return out
+    lev = model_leverage.compute(doc, *mapped)
+    texts = model_leverage.render(doc, mapped[0], lev)
+
+    def read(rel):
+        path = os.path.join(root, rel)
+        return open(path, encoding="utf-8").read() if os.path.isfile(path) else ""
+    if read("data/derived/leverage.json") != json.dumps(lev, indent=1, ensure_ascii=False):
+        out.append("data/derived/leverage.json is not what the map and the model give: run model_build.py")
+    model_md = read("threat-model.md")
+    for key, name in (("start", "Where to start"), ("full", "Mitigation leverage")):
+        if texts[key] not in model_md:
+            out.append(f"threat-model.md: the '{name}' section is missing or a figure in it does not match the derived data: run model_build.py, never edit it by hand")
+    if read("leverage-appendix.md") != texts["appendix"]:
+        out.append("leverage-appendix.md is not what the map and the model give: run model_build.py, never edit it by hand")
+    return out
 
 
 if __name__ == "__main__":

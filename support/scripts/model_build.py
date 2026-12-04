@@ -12,12 +12,19 @@ This script writes two files from them, and nothing in either is typed by hand:
 A card file that is not valid JSON, is not one card, or whose id is not its file name stops the script (exit 1)
 with the file named; model.json and threat-model.md from an earlier run are removed first, so neither is left
 looking like this run's result. It judges nothing: check_model.py still decides whether the model holds.
+
+When the run has a mitigation map (data/derived/mitigation-map/, references/threat-model.md section 7), it also
+writes data/derived/leverage.json, the "Where to start" and "Mitigation leverage" sections of threat-model.md, and
+leverage-appendix.md, all from model_leverage.py. A map that is wrong stops the script (exit 1), each fault named.
 """
 import glob
 import json
 import os
 import re
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import model_leverage  # noqa: E402
 
 NOT_SHOWN = ("The list of threats is reasoned, not measured: a threat nobody thought of is not on it. Likelihood is an "
              "assessment for the unprotected case. Verdicts cover only the instances found, and only what this run could "
@@ -68,7 +75,8 @@ def rows(threat, names):
         yield names.get(v.get("instance"), v.get("instance")), WORDS.get(v.get("verdict"), v.get("verdict")), decided, proof
 
 
-def render(root, m):
+def render(root, m, leverage=None):
+    """threat-model.md. leverage: model_leverage.render()'s texts, when the run has a mitigation map."""
     names = {i.get("id"): i.get("name") for i in m.get("instances") or []}
     verified = {}
     if m.get("attack_ids") and os.path.isfile(os.path.join(root, m["attack_ids"])):
@@ -85,6 +93,8 @@ def render(root, m):
         out += [f"| {cell(i.get('name'))} | `{i.get('presence_evidence')}` |" for i in m["instances"]]
     else:
         out += [f"No instance of the subject was found in the environment: this is a {GENERIC}."]
+    if leverage:
+        out += ["", leverage["start"]]
     out += ["", "## Threats and verdicts", "", "| Threat | Title | Instance | Verdict |", "|---|---|---|---|"]
     for t in threats:
         found = list(rows(t, names))
@@ -121,6 +131,8 @@ def render(root, m):
             out += [f"| {cell(inst)} | {word} | {cell(decided)} | {cell(proof)} | {snap} |" for inst, word, decided, proof in found]
         else:
             out += [f"A {GENERIC}."]
+    if leverage:
+        out += ["", leverage["full"]]
     out += ["", "## Coverage", "",
             "Rounds: " + "; ".join(f"round {r.get('round')}" + (f" ({r.get('lens')})" if r.get("lens") else "") + f" added {r.get('new')}"
                                    for r in m.get("rounds") or []) + ".", "", "| Category | Cards, or why none applies |", "|---|---|"]
@@ -131,13 +143,25 @@ def render(root, m):
 
 if __name__ == "__main__":
     root = sys.argv[1]
-    made = [os.path.join(root, "data", "derived", "model.json"), os.path.join(root, "threat-model.md")]
+    made = [os.path.join(root, "data", "derived", "model.json"), os.path.join(root, "threat-model.md"),
+            os.path.join(root, "data", "derived", "leverage.json"), os.path.join(root, "leverage-appendix.md")]
     for path in made:  # an earlier run's files: whatever happens below, they are not this run's result
         if os.path.exists(path):
             os.remove(path)
     model = load(root)
+    texts, mapped = None, model_leverage.load(root)
+    if mapped:
+        faults = model_leverage.problems(model, *mapped)
+        if faults:
+            sys.exit("\n".join(f"model_build: mitigation map: {x}" for x in faults))
+        lev = model_leverage.compute(model, *mapped)
+        texts = model_leverage.render(model, mapped[0], lev)
+        with open(made[2], "w", encoding="utf-8") as f:
+            json.dump(lev, f, indent=1, ensure_ascii=False)
+        with open(made[3], "w", encoding="utf-8") as f:
+            f.write(texts["appendix"])
     with open(made[0], "w", encoding="utf-8") as f:
         json.dump(model, f, indent=1, ensure_ascii=False)
     with open(made[1], "w", encoding="utf-8") as f:
-        f.write(render(root, model))
+        f.write(render(root, model, texts))
     print(f"model_build: {len(model['threats'])} cards in data/derived/model.json and threat-model.md")
