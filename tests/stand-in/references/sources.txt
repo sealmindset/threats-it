@@ -1,0 +1,3 @@
+Versions of the knowledge base (a stand-in page for tests; not a real archive)
+Current Version: ATT&CK v20.1
+The value of an AND node is possible only if all children are possible, and impossible otherwise.

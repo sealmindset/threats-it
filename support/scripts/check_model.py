@@ -29,6 +29,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import model_leverage  # noqa: E402
+import refs_build  # noqa: E402
 
 CATEGORIES = ("Authentication", "Authorization", "Input Validation", "Data Exposure", "Encryption",
               "Session Management", "Network Security", "Configuration", "API Security", "Dependency Security",
@@ -159,7 +160,8 @@ def check(root):
         if not os.path.isfile(path):
             continue
         with open(path, encoding="utf-8") as f:
-            text = f.read().lower().splitlines()
+            # a generated line that defines an id range names ids without a verdict on purpose (refs_build.MARK)
+            text = [ln for ln in f.read().lower().splitlines() if refs_build.MARK not in ln]
         for tid, verdicts in held.items():
             lines = [ln for ln in text if re.search(rf"\b{re.escape(tid.lower())}\b", ln)]
             said = set()
@@ -188,7 +190,8 @@ def leverage_problems(root, doc, broken):
     if out or broken:
         return out
     lev = model_leverage.compute(doc, *mapped)
-    texts = model_leverage.render(doc, mapped[0], lev)
+    refs = refs_build.compute(root)
+    texts = model_leverage.render(doc, mapped[0], lev, refs_build.render(refs)["id_lines"] if refs else ())
 
     def read(rel):
         path = os.path.join(root, rel)

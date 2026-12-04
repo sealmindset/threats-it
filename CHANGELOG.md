@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.6.0 -- 2026-12-04
+
+Every report now defines the identifiers it makes up and says exactly how it relates to each published framework.
+
+- New `references/frameworks.md`: four relations (used, same shape, comparable, not used), the words each allows,
+  the prefix rule for a run's own ids, and the usual rows per kind of run.
+- New `refs_build.py`: finds the run's own ids and counts the published ids in the derived data, and writes
+  `data/derived/references.json`, the Identifiers paragraph and the Frameworks table into `technical.md`,
+  `threat-model.md` and `tpra.md`. No count is typed.
+- New `check_refs.py`, run by `build.sh`: fails on an undefined id, a prefix a published scheme uses, a relation
+  outside the four, a source that is missing or outside `data/raw/` and `data/curated/`, a quote that is not on
+  the cited lines word for word, or "based on" (and the like) for a framework that was not used.
+- New `scripts/fetch_frameworks.sh` in every project: archives the framework sources with a log line per fetch;
+  a source that fails keeps its row as "not assessed".
+- A threat model's ids take a prefix of 2 to 4 capital letters (`id_prefix` in `model-head.json`, default `TM`).
+- Fact-check item 13; an optional profile line for the organization's own method pages; the appendix manifest
+  covers `data/curated/` too.
+- **Existing projects:** a build now fails until the project has `data/derived/references-head.json`.
+  `check_refs.py` says what to add. A threat model whose ids start with a published prefix (`T1`…) must rename
+  them.
+
 ## 1.5.0 -- 2026-12-04
 
 A threat model now says which few mitigations remove the most threats, and in what order to fund them.

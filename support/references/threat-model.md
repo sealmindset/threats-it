@@ -37,6 +37,10 @@ them, what it depends on). Keep the list in the model's header: it is what the t
   withheld). Round 3: what each kind of attacker would try (anyone on the internet, a signed-in user, an insider,
   a supplier). Then one round per category below that still has no card. Record each round and how many new
   threats it added in `rounds`; the model is finished when the last one added 0. There is no target count.
+- **Give the threats a prefix of their own.** Each threat id is 2 to 4 capital letters that name the subject, then
+  a number (`AGT-01` for a model of agents), with what the letters stand for. The default is `TM`. Never a prefix
+  a published scheme uses (`T`, `TA`, `M`, `AML`, `CVE`, `CWE`, `ASI` and the rest of the list in
+  `frameworks.md`, section 2): a threat labelled `T12` reads as an ATT&CK technique.
 - **Merge duplicates.** Two cards are one threat when they describe one weakness and one fix. "Interception",
   "man-in-the-middle" and "eavesdropping" on the same unencrypted link are one card. A merged card does not
   count as new.
@@ -145,7 +149,8 @@ Where the checks come from (`source` on each check):
 **Write it in small files, one card per answer.** A whole model in one answer is long enough for the answer to
 be cut off, and then all of it is lost. So the model is kept as:
 - `data/derived/model-head.json`: `subject`, `kind`, `parts`, `snapshot` (the date of the evidence), `instances`
-  (each `{id, name, presence_evidence}`), `attack_ids` (the `attack_ids.py` output), `rounds` (each
+  (each `{id, name, presence_evidence}`), `id_prefix` and `id_prefix_meaning` (the threat ids' letters and what
+  they stand for; left out, the prefix is `TM`), `attack_ids` (the `attack_ids.py` output), `rounds` (each
   `{round, lens, new}`) and `categories` (each `{category, threats}` or `{category, none_because}`). Write it
   when the subject is settled, and again after each round.
 - `data/derived/threats/<id>.json`: one small file per threat, named by its id (`TM1.json`), written as soon as
@@ -177,6 +182,11 @@ susceptibility verdicts map the organisation's gaps for everyone who can read th
 model, the model with the Susceptibility blocks removed, or no. The page is built from `threat-model.md`
 after its own fact-check pass (`fact-check.md`), with the session's Confluence connector; with none, hand over
 the Markdown. Record what was published, where and when in the project README.
+
+- `data/derived/references-head.json`: the method, the versions of the published ids the cards cite, and one row
+  per framework the model relates to, each with its archived source (`frameworks.md`; its section 5 has the usual
+  rows for a model, and what each may claim). `model_build.py` then puts the Identifiers paragraph and the
+  Frameworks table in the header of `threat-model.md`, and `check_refs.py` fails the build without them.
 
 ## 6. What this does not show
 

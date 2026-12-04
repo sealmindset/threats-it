@@ -67,6 +67,14 @@ Check claim by claim. Flag:
    the vendor's page says it; any sign that something of the vendor's was scanned, signed in to or tested. Also
    flag: an incident in an archived source that the assessment leaves out; a finding whose evidence file does not
    say what the finding says; a condition that would not lower the rating it sits under.
+13. Identifiers and frameworks: read `data/derived/references.json`. Flag as high: a framework called used,
+   followed, applied or drawn on whose row is not "used"; "based on", "complies with" or "aligned to" anywhere; a
+   same shape or comparable row with no limits, or whose limits leave out a real difference; a quote that is not
+   in its archived source on the cited lines, or that does not support what the row says; a row resting on a
+   book with no legitimate copy or catalog record in the archive; one of the run's own ids (a threat, an
+   incident, a VEX statement) used in a document that never says it is the run's own numbering, or with a prefix
+   a published scheme uses; a count of published ids that the derived data does not give. Also flag: a framework
+   the text leans on that has no row; a version cited that is not the archived one.
 Be adversarial and specific; skip style. Output a severity-ordered list (high/medium/low): file:line, quoted claim,
 problem, evidence. End with "checked N claims, flagged M".
 ```

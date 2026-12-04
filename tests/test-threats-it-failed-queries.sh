@@ -381,12 +381,14 @@ case "$out" in *technical*) echo "Error producing PDF." >&2; exit 43;; esac
 echo pdf > "$out"
 SH
 chmod +x "$t/bin/pandoc"
+python3 -I "$root/tests/stand-in/add_references.py" "$proj"  # every report carries its references (tests/stand-in/add_references.py)
 set +e; PATH="$t/bin:$PATH" THREATS_IT="$TI" sh "$proj/scripts/build.sh" >/dev/null 2>"$t/build.err"; rc=$?; set -e
 check "build.sh: a document that fails stops the build with exit 1, named" [ "$rc" = 1 ]
 check "build.sh: it says which PDF was not built" grep -q "FAILED: dist/technical.pdf was not built" "$t/build.err"
 check "build.sh: a later document's PDF from the last run is gone too" [ ! -e "$proj/dist/appendix.pdf" ]
 printf '# Briefing\n\nSee technical.md. 4 items.\n' > "$proj/briefing.md"   # the pair check now fails, before any PDF is built
 for d in briefing technical appendix; do echo "last run" > "$proj/dist/$d.pdf"; done
+python3 -I "$root/tests/stand-in/add_references.py" "$proj"  # every report carries its references (tests/stand-in/add_references.py)
 set +e; PATH="$t/bin:$PATH" THREATS_IT="$TI" sh "$proj/scripts/build.sh" >/dev/null 2>&1; rc=$?; set -e
 none_left() { [ "$rc" != 0 ] && ! ls "$proj/dist/"*.pdf >/dev/null 2>&1; }
 check "build.sh: a failed pair check leaves no PDF from the last run either" none_left

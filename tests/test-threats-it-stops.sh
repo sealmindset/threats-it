@@ -22,7 +22,7 @@ mkdir -p "$t/bin"
 proj="$t/proj"; mkdir -p "$proj/scripts" "$proj/dist" "$proj/data/derived"; cp "$TI/templates/build.sh" "$proj/scripts/build.sh"
 printf '# Briefing\n\nSee technical.md. 3 items.\n' > "$proj/briefing.md"; printf '# Technical\n\n3 items.\n' > "$proj/technical.md"
 stub() { cat > "$t/bin/pandoc"; chmod +x "$t/bin/pandoc"; }
-build() { set +e; PATH="$t/bin:$PATH" THREATS_IT="$TI" sh "$proj/scripts/build.sh" >"$t/build.out" 2>"$t/build.err"; rc=$?; set -e; }
+build() { python3 -I "$root/tests/stand-in/add_references.py" "$proj"; set +e; PATH="$t/bin:$PATH" THREATS_IT="$TI" sh "$proj/scripts/build.sh" >"$t/build.out" 2>"$t/build.err"; rc=$?; set -e; }
 no_pdf() { ! ls "$proj/dist/"*.pdf >/dev/null 2>&1; }
 stub <<'SH'
 #!/bin/sh

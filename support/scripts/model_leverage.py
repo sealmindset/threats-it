@@ -163,7 +163,7 @@ def cell(s):
     return " ".join(str(s).replace("|", "\\|").split())
 
 
-def render(model, projects, lev):
+def render(model, projects, lev, id_lines=()):
     """{"start": the Where to start section, "full": the Mitigation leverage section, "appendix": leverage-appendix.md}"""
     P, T, tot = {p["id"]: p for p in projects}, lev["pairs"], lev["totals"]
     names = {i.get("id"): i.get("name") for i in model.get("instances") or []}
@@ -230,6 +230,7 @@ def render(model, projects, lev):
     a = ["<!-- written by model_build.py from data/derived/leverage.json: do not edit -->",
          f"# Mitigation leverage appendix: {model.get('subject')}", "",
          f"Every pair each project resolves, from the mitigation map. Pairs: {counts if T else 'none'}.", "",
+         *[x for ln in id_lines for x in (ln, "")],  # what each id used below means (refs_build.py)
          "What this leaves out: mitigations mapped as reduces or detects, which resolve no pair and are listed in the model; "
          "pairs no project resolves, listed there too; and any cost, which is never estimated here. A pair marked not assessed "
          "is one the project would resolve if that instance is susceptible. A pair already not susceptible gains nothing.", ""]
