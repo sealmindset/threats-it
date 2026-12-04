@@ -3,7 +3,7 @@ id: E01-S3
 title: "/threats-it's report scripts stop where they say they do, and the technical report lists what ran"
 type: breakfix
 status: in-progress
-stage: Cause found
+stage: Fix ready
 category: threats-it
 priority: P1
 size: L
@@ -12,6 +12,9 @@ parent: E01
 created: 2026-11-25
 updated: 2026-12-03
 bundles: [E01-S1, E01-S2]
+pr: [2]
+signal: A real run with an administrator account stops at tenant_access.py with a STOP line before any hunt, and technical.md holds one table with a row for every search and FAILED or NOT ASSESSED where a search did not answer
+files: [commands/threats-it.md, support/scripts/what_ran.py, support/scripts/check_pair.py, support/scripts/exposure.py, support/scripts/openvex.py, support/scripts/attack_ids.py, support/scripts/tenant_access.py, support/templates/build.sh, support/references/report-standard.md, support/references/tenant-assessment.md, support/references/fact-check.md, support/references/vex.md, tests/stand-in/az, tests/stand-in/server.py, tests/test-threats-it-failed-queries.sh, tests/test-threats-it-stops.sh, tests/test-threats-it-what-ran.sh, CHANGELOG.md, VERSION]
 ---
 
 ## Goal

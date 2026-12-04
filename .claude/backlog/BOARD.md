@@ -3,12 +3,12 @@
 ## E01 · Bugs  _[backlog]_
 _done 2_
 
-**Now fixing:** S3
-**Shipping:** —
+**Now fixing:** —
+**Shipping:** S3
 **Next up:** —
 
 ### in-progress (0)
-- ⚡E01-S3 · "/threats-it's report scripts stop where they say they do, and the technical report lists what ran" — **Cause found**  _[threats-it] P1_ [L] [bundle of 2]
+- ⚡E01-S3 · "/threats-it's report scripts stop where they say they do, and the technical report lists what ran" — **Fix ready**  _[threats-it] P1_ [L] [bundle of 2]
   - part: /threats-it's PDF build, VEX check and ATT&CK check let… (E01-S1) · done
   - part: /threats-it's technical report carries one table of what ran (E01-S2) · done
 
