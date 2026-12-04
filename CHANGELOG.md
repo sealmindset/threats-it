@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.8.0 -- 2026-12-04
+
+A threat-feed run now does all three parts by default: the analysis, a threat model and a vendor assessment.
+
+- The model is of the product the feed is mainly about; the assessment is of that product's vendor. Other
+  products and vendors the feed names are listed with the command that covers each.
+- When the feed does not make the subject or the vendor clear, the run asks once before it starts.
+- The run says which vendor will get the passive lookups before it starts.
+- New `--no-model` and `--no-tpra` skip a part. `--model <subject>` and `--tpra <vendor>` still name the target,
+  and now work together, with or without a feed.
+- **Changed:** a feed run used to write no vendor assessment, and used to model every present product the feed
+  names. It now writes one assessment, and one model.
+
 ## 1.7.0 -- 2026-12-04
 
 One run can now do the full threat analysis and a threat model of a subject you choose.

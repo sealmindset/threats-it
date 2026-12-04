@@ -74,6 +74,8 @@ Minimum jargon; define any term in place. No product deep-dives — those live i
 - S10 Paths built from small findings (`finding-chains.md`): inventory counts by source rating, each path in full
   with its status, then the leads.
 - S11 AI systems as a target (`ai-systems.md`): inventory, findings, chains, and what could not be seen.
+- S13 Vendor assessment (`tpra.md`): the vendor assessed and why that one, every other vendor the feed names with
+  `/threats-it --tpra <vendor>`, or that it was skipped with `--no-tpra`.
 - S12 Threat models (`threat-model.md`): one line per product the feed names, modelled or not modelled and why, and
   where each model is. In a `--model <subject>` run, first the subject and that the user chose it.
 **Part B — Generic** (any Microsoft 365 tenant): B0 method and sources table; B1 triage of the source (sections, CVE
@@ -85,11 +87,11 @@ commands marked "NOT TESTED" unless run; licensing and cost; coverage limits wit
 `finding-chains.md`, section 4. Its own file and PDF, never attached to the briefing: it is a how-to for attacking
 the organisation. Each path with its status, what must be in place before anyone starts, the steps, and the undo.
 
-## Vendor assessment (`tpra.md`, `vendor-questions.md`, `conditions.md`) — a `--tpra` run
+## Vendor assessment (`tpra.md`, `vendor-questions.md`, `conditions.md`) — every threat-feed run, and a `--tpra` run
 `references/tpra.md`. Its own three files and PDFs, written by `tpra_build.py` from the assessment's small files
 and never by hand: the Identifiers paragraph and the Frameworks table, the ratings for the seven areas, the incidents with their status, each area with its findings,
 conditions and open questions, the re-check date, and what it does not show. No briefing, technical companion or
-VEX is written in a `--tpra` run.
+VEX is written in a `--tpra` run with no feed. In a threat-feed run the three files sit beside the report pair.
 
 ## Threat model (`threat-model.md`) — when a subject was modelled
 `references/threat-model.md`. Its own file and PDF, written by `model_build.py` from the model's small files and

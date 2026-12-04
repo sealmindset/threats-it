@@ -4,8 +4,15 @@ One vendor, assessed for the risk of depending on it: what has happened to it, h
 given access to, who it depends on in turn, and what its product lets happen on the customer's side. Every claim
 rests on an archived source or a read-only query. Nothing of the vendor's is scanned or tested, ever.
 
-It is its own run, like `model`: no threat feed, no report pair. It writes `tpra.md`, `vendor-questions.md` and
-`conditions.md`. The decision to use, keep or drop the vendor is the owner's; this report never makes it.
+It runs two ways, and writes `tpra.md`, `vendor-questions.md` and `conditions.md` in both:
+- **`/threats-it --tpra <vendor>`** (no threat feed): its own run, like `model`, with no report pair.
+- **Inside every threat-feed run** (phase 5d), unless `--no-tpra` was given: of the vendor of the product the
+  feed is mainly about, or of the vendor named with `--tpra`. One vendor per project; every other vendor the
+  feed names is listed with `/threats-it --tpra <vendor>`. Before the run starts the user is told which vendor
+  and domains will get the passive lookups of section 3. The briefing carries one line: the vendor, how many of
+  the seven areas are rated high, and where the assessment is. It never carries the ratings table.
+
+ The decision to use, keep or drop the vendor is the owner's; this report never makes it.
 
 ## 1. The vendor and the leads
 

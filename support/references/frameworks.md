@@ -8,7 +8,7 @@ or wrong. None of it is typed into a report.
 
 ## 1. The method is the skill's own
 
-The method of a run is the skill's reference file it followed (`threat-model.md`, `tpra.md`, `attack-chains.md`,
+The method of a run is the skill's reference file it followed, or each of them when one run has several parts (`threat-model.md`, `tpra.md`, `attack-chains.md`,
 `finding-chains.md`). It was not built from a published framework, and no report says it was. Published
 frameworks enter a report in one of four ways.
 
