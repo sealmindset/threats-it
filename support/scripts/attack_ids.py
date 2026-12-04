@@ -4,9 +4,13 @@
 
 For each ID, fetches https://attack.mitre.org/techniques/<T>/<sub>/ and records the page title
 (technique name) and the ATT&CK content version shown on the page. Writes the result to <outfile.json>
-in the shape the reports cite ({"attack_version", "techniques": {id: name}, "missing": [...], "failed": [...]}).
-"missing" is only an ID the site answered 404 for. An ID that could not be checked (any other status, a timeout,
-a page with no technique name) is under "failed", is printed as FAILED, and the script exits 3: not verified, not missing.
+in the shape the reports cite ({"attack_version", "techniques": {id: name}, "missing": [...], "renumbered": [...],
+"failed": [...]}). Only an ID under "techniques" is verified.
+"missing" is only an ID the site answered 404 for. "renumbered" is an ID the site forwards to a different technique
+({"id", "now"}): it is printed as a WARNING and is not verified under either ID. With any missing or renumbered ID
+the script exits 1: correct the ID where it is cited and run again. An ID that could not be checked (any other
+status, a timeout, a page with no technique name) is under "failed", is printed as FAILED, and the script exits 3:
+not verified, not missing.
 """
 import http.client
 import json
@@ -20,7 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _common import failed, failures, finish, no_answer  # noqa: E402
 
 out_path, ids = sys.argv[1], sys.argv[2:]
-res = {"attack_version": None, "techniques": {}, "missing": []}
+res = {"attack_version": None, "techniques": {}, "missing": [], "renumbered": []}
 for tid in ids:
     path = tid.replace(".", "/")
     url = f"https://attack.mitre.org/techniques/{path}/"
@@ -34,6 +38,12 @@ for tid in ids:
         continue
     except (OSError, http.client.HTTPException) as e:
         failed(tid, "attack.mitre.org", no_answer(e))
+        continue
+    moved = re.search(r'http-equiv="refresh"[^>]*url=/techniques/(T\d{4})(?:/(\d{3}))?', page)
+    if moved:  # the site answers a renumbered ID with a page that forwards to the new one: the ID asked for is not verified
+        now = ".".join(filter(None, moved.groups()))
+        res["renumbered"].append({"id": tid, "now": now})
+        print(f"WARNING: {tid} now forwards to {now} (renumbered). Neither is verified: cite {now} only after checking it by its own ID.")
         continue
     title = re.search(r"<title>(.*?)</title>", page, re.S)
     name = re.split(r",\s*(?:Sub-technique|Technique)\s", title.group(1))[0].strip() if title else None
@@ -52,5 +62,9 @@ for tid in ids:
 res["failed"] = failures()
 json.dump(res, open(out_path, "w"), indent=2)
 print("version:", res["attack_version"] or ("not read" if res["failed"] else None), "| missing:", [m["id"] for m in res["missing"]],
+      *(["| renumbered:", [r["id"] for r in res["renumbered"]]] if res["renumbered"] else []),
       *(["| FAILED, not checked:", [f["query"] for f in res["failed"]]] if res["failed"] else []))
 finish()
+wrong = [x["id"] for x in res["missing"] + res["renumbered"]]
+if wrong:
+    sys.exit(f"NOT VERIFIED (exit 1): correct where it is cited, then run again: {', '.join(wrong)}")

@@ -11,6 +11,8 @@ if os.environ.get("STANDIN_AZ") == "expired":   # a sign-in that has run out: az
 if sys.argv[1:3] != ["account", "get-access-token"]:
     sys.exit("stand-in az: only `account get-access-token` is faked")
 b64 = lambda d: base64.urlsafe_b64encode(json.dumps(d).encode()).decode().rstrip("=")
+# wids are directory role template ids, the same in every tenant: Global Reader, or with STANDIN_AZ=admin Global Administrator
+role = "62e90394-69f5-4237-9190-012177145e10" if os.environ.get("STANDIN_AZ") == "admin" else "f2ef992c-3afb-46b9-b7cf-a126ee74c451"
 claims = {"aud": "stand-in", "tid": "00000000-aaaa-4bbb-8ccc-00000000dddd", "upn": "analyst@stand-in.example",
-          "app_displayname": "Stand-in CLI", "scp": "Directory.Read.All", "wids": ["reader"]}
+          "app_displayname": "Stand-in CLI", "scp": "Directory.Read.All", "wids": [role]}
 print(".".join([b64({"alg": "none"}), b64(claims), "STANDIN-TOKEN-MARKER"]))

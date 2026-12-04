@@ -45,7 +45,9 @@ Check claim by claim. Flag:
    onboarded" or a count that covers something a failed query was meant to read; a workspace of kind "no access"
    that is not listed as "not assessed (no access)" in both documents, or that is counted among the workspaces
    searched; a failed query missing from "what could not be checked"; a VEX statement that rests on any of these
-   and is not `under_investigation` (it is never `not_affected`).
+   and is not `under_investigation` (it is never `not_affected`). Also high: an ATT&CK ID under `missing` or
+   `renumbered` in `attack-ids.json` that a document cites; `identity.privileged_go_ahead` true in `access.json`
+   with no statement of it in both documents.
 11. Threat models: read `data/derived/model.json`. Flag as high: a threat called susceptible or not susceptible
    where the evidence file does not show that dependency present or absent for that instance, or shows a
    safeguard that exists but is not applied to it; a verdict that rests on a name match, on a failed query, on

@@ -248,8 +248,11 @@ try:
 
     # ---- attack_ids.py -----------------------------------------------------------------------------------------
     A = "attack_ids.py"
-    clean("attack_ids, healthy, one real and one unknown ID", run(A, ["@/a.json", "T1190", "T9999"], []),
-          "T1190        Exploit Public-Facing Application", "version: v18.0", "missing: ['T9999']")
+    clean("attack_ids, healthy", run(A, ["@/a.json", "T1190"], []), "T1190        Exploit Public-Facing Application", "version: v18.0")
+    got = run(A, ["@/a.json", "T1190", "T9999"], [])   # an unknown ID is "missing", not FAILED, and the script fails with exit 1 (E01-S1)
+    check("attack_ids, one real and one unknown ID: exits 1, the real one read, the unknown one missing and nothing called FAILED",
+          got[0] == 1 and all(w in got[1] for w in ("T1190        Exploit Public-Facing Application", "version: v18.0", "missing: ['T9999']"))
+          and "FAILED: " not in got[1] and "NOT ASSESSED" not in got[1])
     for what, rule, word in (("500", {"status": 500}, "HTTP 500"), ("a timeout", {"mode": "timeout"}, "timeout"),
                              ("a page with no technique on it", {"mode": "empty"}, "no technique name")):
         got = run(A, ["@/a.json", "T1190"], [dict(rule, when=["/attack/techniques/T1190"])])

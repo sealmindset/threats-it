@@ -41,7 +41,9 @@ It must not read like a newspaper. Order:
    what if we don't act (specific clean-up cost); benefits beyond; what is involved (effort, sequence, purchases —
    list every possible cost, never "nothing to buy" unless proven); what we are not claiming (our own security
    testing left out of the hunt, by tool and count; coverage limits,
-   inference vs evidence, staleness, retention clocks, read-only, no admin role).
+   inference vs evidence, staleness, retention clocks, read-only, and the account: its token held no directory
+   role beyond read-only ones, or, when `access.json` has `identity.privileged_go_ahead` true, it held the roles
+   in `identity.roles_not_read_only` and the analyst gave the go-ahead).
 Minimum jargon; define any term in place. No product deep-dives — those live in the companion.
 
 ## Technical companion (`technical.md`)
@@ -86,5 +88,6 @@ product presence); raw-file SHA-256 manifest; a "deliberately omitted" list.
 
 ## Build and checks
 `scripts/build.sh`: project derivation scripts → OpenVEX → `check_pair.py` → pandoc/WeasyPrint PDFs into `dist/`.
+A step that fails stops the build; no PDF or OpenVEX file from an earlier run is left, and an empty PDF is a failure.
 Tune pipe-table column widths with dash counts in the separator row; continued numbered lists need the
 `ol[start]` CSS already in `templates/pdf.css`.

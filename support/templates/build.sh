@@ -5,8 +5,8 @@
 set -eu
 cd "$(dirname "$0")/.."
 SKILL="${THREATS_IT:-$HOME/.claude/threats-it-support}"
-# Whatever step fails below, no PDF from an earlier run may be left looking like this run's result.
-rm -f dist/briefing.pdf dist/technical.pdf dist/appendix.pdf dist/test-plan.pdf dist/threat-model.pdf
+# Whatever step fails below, no PDF or OpenVEX file from an earlier run may be left looking like this run's result.
+rm -f dist/briefing.pdf dist/technical.pdf dist/appendix.pdf dist/test-plan.pdf dist/threat-model.pdf dist/openvex.json
 
 # Project-specific derivation steps (create these per threat; each reads data/raw and writes data/derived)
 for step in scripts/extract.py scripts/assess.py scripts/appendix.py; do
@@ -33,7 +33,8 @@ for doc in briefing technical appendix test-plan threat-model; do
   [ -f "$doc.md" ] || continue
   log=$(mktemp)
   if ! pandoc "$doc.md" --from markdown+pipe_tables+yaml_metadata_block --standalone \
-    --css scripts/pdf.css --metadata pagetitle="$doc" --pdf-engine=weasyprint -o "dist/$doc.pdf" 2>"$log"; then
+    --css scripts/pdf.css --metadata pagetitle="$doc" --pdf-engine=weasyprint -o "dist/$doc.pdf" 2>"$log" ||
+    [ ! -s "dist/$doc.pdf" ]; then  # pandoc failed, or it left an empty PDF or none
     grep -v '^WARNING' "$log" >&2 || true
     rm -f "$log" "dist/$doc.pdf"
     echo "FAILED: dist/$doc.pdf was not built" >&2

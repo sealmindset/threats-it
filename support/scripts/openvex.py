@@ -6,14 +6,20 @@ vex.json is a list of statements:
   {"id": "V01", "item": "...", "vulnerabilities": ["CVE-..."], "product": "...", "status": "affected|not_affected|fixed|under_investigation",
    "justification": "component_not_present|vulnerable_code_not_present|vulnerable_code_not_in_execute_path|vulnerable_code_cannot_be_controlled_by_adversary|inline_mitigations_already_exist",
    "impact_statement": "...", "action_statement": "...", "evidence": "...", "owner": "...", "priority": "..."}
-Rules enforced (fail loudly): not_affected needs a justification from the list above; affected needs an action_statement;
-under_investigation needs evidence and an owner. Items with no CVE get a NOCVE-<id> name.
+Rules enforced (references/vex.md; fail loudly): not_affected needs a justification from the list above and an
+impact_statement that carries the date of the evidence (YYYY-MM-DD or "1 December 2026"); affected needs an
+action_statement; fixed needs evidence; under_investigation needs evidence, an action_statement (the check that
+resolves it) and an owner. One statement refused refuses the set: nothing is written, and an <out.openvex.json> from
+an earlier run is removed, so no file is left looking like this set's result. Items with no CVE get a NOCVE-<id> name.
 """
 import argparse
 import datetime as dt
 import json
+import os
+import re
 import sys
 
+DATED = r"\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2} (?:January|February|March|April|May|June|July|August|September|October|November|December) \d{4}\b"
 JUST = {"component_not_present", "vulnerable_code_not_present", "vulnerable_code_not_in_execute_path",
         "vulnerable_code_cannot_be_controlled_by_adversary", "inline_mitigations_already_exist"}
 ap = argparse.ArgumentParser()
@@ -22,17 +28,24 @@ ap.add_argument("out")
 ap.add_argument("--author", required=True)
 ap.add_argument("--id-base", required=True)
 a = ap.parse_args()
+if os.path.exists(a.out):  # an earlier run's file: whatever happens below, it is not this set's result
+    os.remove(a.out)
 V = json.load(open(a.vex))
 errors = []
 for v in V:
-    if v["status"] == "not_affected" and v.get("justification") not in JUST:
+    status = v.get("status")
+    if status == "not_affected" and v.get("justification") not in JUST:
         errors.append(f"{v['id']}: not_affected needs a valid justification")
-    if v["status"] == "affected" and not v.get("action_statement"):
+    if status == "not_affected" and not re.search(DATED, v.get("impact_statement") or ""):
+        errors.append(f"{v['id']}: not_affected needs an impact_statement with the evidence scope and its date")
+    if status == "affected" and not v.get("action_statement"):
         errors.append(f"{v['id']}: affected needs an action_statement")
-    if v["status"] == "under_investigation" and not (v.get("evidence") and v.get("owner")):
-        errors.append(f"{v['id']}: under_investigation needs evidence and an owner")
-    if v["status"] not in ("affected", "not_affected", "fixed", "under_investigation"):
-        errors.append(f"{v['id']}: unknown status {v['status']}")
+    if status == "fixed" and not v.get("evidence"):
+        errors.append(f"{v['id']}: fixed needs evidence")
+    if status == "under_investigation" and not (v.get("evidence") and v.get("action_statement") and v.get("owner")):
+        errors.append(f"{v['id']}: under_investigation needs evidence, an action_statement (the check that resolves it) and an owner")
+    if status not in ("affected", "not_affected", "fixed", "under_investigation"):
+        errors.append(f"{v['id']}: unknown status {status}")
 if errors:
     sys.exit("VEX validation failed:\n  " + "\n  ".join(errors))
 now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -45,7 +58,7 @@ for v in V:
         elif v["status"] == "affected":
             st["action_statement"] = v["action_statement"]
         elif v["status"] == "under_investigation":
-            st["status_notes"] = f"{v['evidence']} Next: {v.get('action_statement') or ''} Owner: {v['owner']}."
+            st["status_notes"] = f"{v['evidence']} Next: {v['action_statement']} Owner: {v['owner']}."
         doc["statements"].append(st)
 json.dump(doc, open(a.out, "w"), indent=1, ensure_ascii=False)
 print(f"wrote {a.out}: {len(doc['statements'])} statements from {len(V)} items")
