@@ -2,13 +2,13 @@
 id: E01-S2
 title: /threats-it's technical report carries one table of what ran
 type: story
-status: backlog
+status: done
 category: threats-it
 priority: P2
 size: S
 created: 2026-11-25
 parent: E01
-updated: 2026-11-27
+updated: 2026-12-03
 bundledIn: E01-S3
 ---
 ## Goal
@@ -35,3 +35,8 @@ The facts already exist but are spread across the run's files (`hunt-summary.jso
 
 ## Moved
 Moved from make-it's board on 2026-11-27, where it was E02-S115, when /threats-it got its own repository (make-it E05-S35). Its words are kept.
+
+## Check passed (2026-12-03)
+- its own check, as part of /threats-it's report scripts stop where they say they do, and the technical report lists what ran (E01-S3): not written on the bundle
+- what showed it:
+  > tests/test-threats-it-what-ran.sh, 52 checks pass (stand-in on 127.0.0.1): build.sh writes one table into technical.md with one row per search and its true result, including audit_sweep in ws-a FAILED (HTTP 500) and ws-b NOT ASSESSED (no access); check_pair.py fails when a search that ran is missing from the table and when a failed search is shown as found nothing.

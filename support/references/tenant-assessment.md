@@ -7,7 +7,10 @@ credentials, IOC on a device), stop, tell the user immediately in plain language
 evidence (export the rows), and do not remediate.
 
 ## Order of work
-1. `tenant_access.py <outdir>` — identity (token claims, roles), probes (Graph sign-in/audit APIs, Intune, Security
+1. `tenant_access.py <outdir>` — first the account: a directory role in the token that is not read-only stops
+   the script before it reads anything (exit 3, `STOP:`). The analyst picks "use a read-only account" or "go
+   ahead, recorded in the report" (`--privileged-go-ahead`, kept in `access.json` under `identity`); see the
+   skill's "An account that can change the tenant waits for the analyst". Then identity (token claims, roles), probes (Graph sign-in/audit APIs, Intune, Security
    API, Entra diagnostic settings — record status **and the reason code** (the scripts never keep the error text
    itself, which can repeat a token): the reason "missing scopes" is a client limitation of the Azure CLI app, not a
    role denial), licences, every Log Analytics workspace with retention,

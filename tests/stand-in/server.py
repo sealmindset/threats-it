@@ -17,7 +17,7 @@ A scenario is a list of rules; the first whose "when" strings are ALL in the req
   {"when": [...], "mode": "redirect"} HTTP 302 to /elsewhere; a request that arrives there with credentials is noted in <scenario>.seen
   {"when": [...], "mode": "blocked"}  HTTP 200 with a block page ("Access Denied") where the real page should be
   {"when": [...], "mode": "pass"}     the fixture, as if no rule matched (put it before a wider rule to exempt a call)
-No rule matches: HTTP 200 with the fixture below. tests/test-threats-it-failed-queries.sh drives every script with it.
+No rule matches: HTTP 200 with the fixture below (attack.mitre.org: T1190 is a technique, T1086 forwards to T1059.001, any other ID is 404). tests/test-threats-it-failed-queries.sh drives every script with it.
 """
 import json
 import os
@@ -139,6 +139,8 @@ class Handler(BaseHTTPRequestHandler):
         if "status" in rule:
             return self.answer(rule["status"], {"error": {"code": "StandIn", "message": f"stand-in answered {rule['status']}"}})
         if self.path.startswith("/attack/"):
+            if "T1086" in self.path:   # a renumbered ID: the real site answers 200 with a page that forwards to the new one
+                return self.answer(200, b'<meta http-equiv="refresh" content="0; url=/techniques/T1059/001"/>', "text/html")
             if "T1190" in self.path and not empty:
                 return self.answer(200, TITLE.encode(), "text/html")
             return self.answer(200, b"<html><body>nothing here</body></html>", "text/html") if empty else self.answer(404, b"not found", "text/html")

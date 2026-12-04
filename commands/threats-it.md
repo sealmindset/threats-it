@@ -68,8 +68,8 @@ and `weasyprint` for PDFs. No tenant access → run phases 0–4 and 6–9 as a 
 | `fetch_source.sh <url> <dir> <name>` | Archive a page raw (browser UA) + text; logs status/SHA-256; exit 2 on refusal (no page is kept, not even a partial one) |
 | `kev.py <dir> --cves … --since … --as-of …` | CISA KEV lookups (archives the feed) |
 | `msrc.py <dir> --cves … \| --window A B` | MSRC vulnerability + affected products, fixed builds, Preview-Pane FAQ, revisions |
-| `attack_ids.py <out.json> T… …` | Verify ATT&CK IDs/names and version on attack.mitre.org; "missing" only when the site answers 404, anything else is FAILED (not checked) |
-| `tenant_access.py <dir>` | Identity, roles, probes (with error text), licences, every workspace's retention / Sentinel / tables |
+| `attack_ids.py <out.json> T… …` | Verify ATT&CK IDs/names and version on attack.mitre.org (save as `data/curated/attack-ids.json`). "missing" only when the site answers 404; an ID the site forwards to another technique is "renumbered", with a WARNING; either one fails the check (exit 1). Anything else is FAILED (not checked, exit 3) |
+| `tenant_access.py <dir> [--privileged-go-ahead]` | Identity, roles, probes (with error text), licences, every workspace's retention / Sentinel / tables. First compares the token's directory roles with the read-only ones and stops (exit 3, nothing read) on any other |
 | `hunt.py <dir> ioc.json` | IOC + behaviour hunts in every readable workspace; audit sweep of every app-initiated op; owner classification |
 | `hunt_web.py <dir> ioc.json [--big-post-bytes N]` | Web-request tables (gateways, API Management, App Service, containers): IOC terms, large POSTs, crash signals; coverage denominator |
 | `exposure.py <dir> presence.json [--fixmap msrc.json --cve X --since D]` | Takeover/bulk permissions, foreign credentials, roles (SPs and groups), long-lived certs, product presence, server builds vs fix |
@@ -78,7 +78,8 @@ and `weasyprint` for PDFs. No tenant access → run phases 0–4 and 6–9 as a 
 | `findings_sources.py <dir> [--since D]` | Findings the organisation's tools already hold, every rating: Secure Score, Defender for Cloud assessments, Defender XDR alerts and incidents, AuditGitHub (`AUDITGITHUB_API_URL` / `AUDITGITHUB_API_KEY`); each source saved with its status |
 | `check_paths.py <project>` | Paths built from small findings: every link in evidence and confirmed, status "not exercised" unless a person's test record says otherwise, a break and a test plan per path |
 | `check_model.py <project>` | Threat model: every verdict rests on a check in evidence, "not assessed" otherwise; verified technique ids; examples with an archived source or none; every category covered; the last round added nothing |
-| `check_pair.py briefing.md technical.md [headline.json]` | Briefing figures/dates/CVEs ⊂ companion; headline values pinned |
+| `what_ran.py <project>` | Writes the one table of what ran into `technical.md`, from the run's own files: one row per search, where, and found something / found nothing / FAILED / NOT ASSESSED with the reason. No search, no judgement |
+| `check_pair.py briefing.md technical.md [headline.json]` | Briefing figures/dates/CVEs ⊂ companion; headline values pinned; the table of what ran is there once and matches the run's files |
 
 **A failed query is not a result.** `attack_ids.py`, `tenant_access.py`, `hunt.py`, `hunt_web.py`, `exposure.py`,
 `sentinel_coverage.py` and `findings_sources.py` follow one rule: a query that did not answer is named at the end of
@@ -112,6 +113,22 @@ In every case `assess.py` copies each `failed_queries` list into the derived JSO
 a VEX statement that rests on anything not assessed is `under_investigation` (its `evidence` says what could not be
 read, its `action_statement` and `owner` say who gets it read), never `not_affected`.
 
+**An account that can change the tenant waits for the analyst.** `tenant_access.py` runs before the first hunt, and
+before it reads anything it compares the directory roles in the signed-in token with the read-only ones (Global
+Reader, Security Reader, Directory Readers and the reports and message-centre readers). With any other role
+(Global Administrator, any administrator role, or one it does not know as read-only) it prints `STOP:` with the
+role and exits 3, with nothing read and nothing written. Run no other script. Ask once, as a select with these two answers, and
+do not choose for them:
+
+- **"use a read-only account"**: they sign in with one (`az login`), then run `tenant_access.py` again.
+- **"go ahead, recorded in the report"**: run `tenant_access.py` again with `--privileged-go-ahead`. Every request
+  is still a read. `access.json` then carries `identity.roles_not_read_only` and `identity.privileged_go_ahead`,
+  and both documents say, under what we are not claiming, that the run used an account holding that role on the
+  analyst's go-ahead. Without a go-ahead the documents say the token held no directory role beyond read-only ones.
+
+The check reads the token's active directory roles. It does not see Azure resource roles (Owner or Contributor on
+a subscription) or a role held but not activated: never write "the account cannot change anything".
+
 ## Phases
 
 **0 — Scaffold.** `scripts/new_project.sh <today> <slug>`. Exit 3 means the projects folder syncs to the cloud (iCloud, Dropbox, OneDrive, Google Drive), where tenant evidence must not go: nothing was created. Tell the user in plain words which folder and why, and offer `~/threat-briefs` or a folder they pick; then set it as the profile's Projects folder and run the script again. Earlier projects left in a synced folder are the user's to move: say they are there, don't move them. Read the organisation profile (leads to verify, not facts)
@@ -135,14 +152,14 @@ Re-derive every count from raw data.
 
 **4 — Attack chains.** For each attack: flow diagram + stage table + exposure/gap lines, exactly as
 `references/attack-chains.md` (the Spring4Shell diagram is the format reference). Verify every ATT&CK ID with
-`attack_ids.py`; mark the source's mappings vs this report's. Add each chain's "who can do this now" table
+`attack_ids.py`; an ID it lists as missing or renumbered is not cited: correct it and run again. Mark the source's mappings vs this report's. Add each chain's "who can do this now" table
 (section 5: a person alone against a person with AI help, per stage, and what still stands in the way) -- an
 assessment, never a claim that AI was used unless a source says so. Close with "what the chains have in common".
 The organisation's own security testing (AuditGitHub and its scanners, anything under "Own security tooling" in
 the profile) is never a chain, an indicator or a finding: `references/tenant-assessment.md`.
 
 **5 — Organisation assessment (read-only).** After each script follow "A failed query is not a result" above: exit 4
-names workspaces with no access and the run goes on; exit 3 stops and asks before the next one. Follow `references/tenant-assessment.md`: `tenant_access.py` →
+names workspaces with no access and the run goes on; exit 3 stops and asks before the next one (a `STOP:` line about the account's role has its own two answers, above). Follow `references/tenant-assessment.md`: `tenant_access.py` →
 `ioc.json` → `hunt.py` (+ `hunt_web.py` for web-borne threats) → `presence.json` + `exposure.py` (with the MSRC fix map for any exploited Windows CVE) →
 `chains.json` + `sentinel_coverage.py` → targeted follow-ups (a project `scripts/tenant/collect.py` for anything the
 standard scripts do not reach, such as runtime versions or web-server logs). Copy outputs to
@@ -174,8 +191,14 @@ the assess script; `openvex.py` renders and validates it.
 
 **7 — Reports.** Write `briefing.md` and `technical.md` together from the derived JSON
 (`references/report-standard.md`), generate `appendix.md` with `scripts/appendix.py`, generate
-`data/derived/headline.json`, then `./scripts/build.sh` (OpenVEX → pair check → PDFs). Read the PDFs back to check
-tables and diagrams render.
+`data/derived/headline.json`, then `./scripts/build.sh` (OpenVEX → table of what ran → pair check → PDFs). With
+tenant evidence or an ATT&CK check in `data/`, put these two lines in `technical.md` under S0, with nothing between
+them; `what_ran.py` writes the one table of what ran there on every build, and it is never typed or edited by hand:
+
+    <!-- what ran: written by what_ran.py from the run's files, do not edit -->
+    <!-- end of what ran -->
+
+Read the PDFs back to check tables and diagrams render.
 
 **8 — Independent fact-check.** Fresh `general-purpose` agent with the prompt in `references/fact-check.md`. Tell
 the user the severity counts and top issues; fix all of them (re-query for scope problems), rebuild, and run a second
@@ -191,6 +214,10 @@ environment.
 - Raw evidence archived with hashes; every figure traceable; `check_pair.py` passes.
 - Each attack has a diagram, a verified-ATT&CK stage table, organisation telemetry/result and rule state.
 - IOC verdict states exactly which tables, windows and workspaces were searched, and what could not be.
+- The technical companion holds the one table of what ran, written by `what_ran.py`: every search with where it ran
+  and its result, and nothing failed or not assessed reads as found nothing.
+- The hunt ran on an account whose token held only read-only directory roles, or the analyst's go-ahead is stated
+  in both documents.
 - Every failed query and every workspace with no access (`failed_queries` in any script's output) is in both
   documents as "not assessed", with its workspace or service and status; nothing it covers is reported as none or
   clean, and no VEX statement resting on it is `not_affected`.

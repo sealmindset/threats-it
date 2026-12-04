@@ -162,6 +162,9 @@ for product, pat in presence.items():
                 usage_partial.append(w["name"])
             usage += [dict(r, workspace=w["name"], in_directory=part(r["AppId"] in {s["appId"] for s in sps}, "graph_service_principals")) for r in res]
     products[product] = {"azure_resources": resources, "enterprise_apps": part(names, "graph_service_principals"),
+                         # which of this product's searches ran at all (what_ran.py): a search with no pattern did not, and is not "none"
+                         "searched": {"azure_resources": bool(conds), "enterprise_apps": bool(pat.get("app_names")),
+                                      "signins_in": [w["name"] for w in signin_ws] if pat.get("app_names") else []},
                          "signins": usage, "signins_failed_in": usage_failed, "signins_not_fully_assessed_in": usage_partial,
                          # workspaces tenant_access.py could not read were never asked: not assessed, not zero sign-ins
                          "signins_not_assessed_in": (unread() | ({"every workspace": "NOT ASSESSED (workspace list not read)"} if unread("workspace list") else {})) if pat.get("app_names") else {}}
