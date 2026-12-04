@@ -2,7 +2,7 @@
 id: E01-S3
 title: "/threats-it's report scripts stop where they say they do, and the technical report lists what ran"
 type: breakfix
-status: in-progress
+status: done
 stage: Fix ready
 category: threats-it
 priority: P1
@@ -10,11 +10,12 @@ size: L
 ground: same file
 parent: E01
 created: 2026-11-25
-updated: 2026-12-03
+updated: 2026-12-04
 bundles: [E01-S1, E01-S2]
 pr: [2]
 signal: A real run with an administrator account stops at tenant_access.py with a STOP line before any hunt, and technical.md holds one table with a row for every search and FAILED or NOT ASSESSED where a search did not answer
 files: [commands/threats-it.md, support/scripts/what_ran.py, support/scripts/check_pair.py, support/scripts/exposure.py, support/scripts/openvex.py, support/scripts/attack_ids.py, support/scripts/tenant_access.py, support/templates/build.sh, support/references/report-standard.md, support/references/tenant-assessment.md, support/references/fact-check.md, support/references/vex.md, tests/stand-in/az, tests/stand-in/server.py, tests/test-threats-it-failed-queries.sh, tests/test-threats-it-stops.sh, tests/test-threats-it-what-ran.sh, CHANGELOG.md, VERSION]
+closed_as: shipped-tests-pass
 ---
 
 ## Goal
@@ -39,3 +40,8 @@ Moved from make-it's board on 2026-11-27, where it was E02-S119, when /threats-i
 ## Dispatch (2026-12-03)
 - auto-dispatched by /backlog-it dispatch
 - verdict at dispatch: not reconciled; findings date from 2026-11-21 and are re-checked against main first
+
+## Shipped means done (2026-12-04)
+- closed on the rule "shipped means done": a fix counts as fixed unless a test proves otherwise
+- evidence: pull request #2 merged 2026-12-04; the merge is the release (the repo has no release tag); all 1 of the merge's checks passed
+- not confirmed by a real run. If use shows it is not fixed: `/backlog-it reopen E01-S3 <what you saw>`

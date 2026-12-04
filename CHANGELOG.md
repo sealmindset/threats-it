@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.2.0 -- 2026-12-04
+
+A threat model is written one card at a time, so a long answer that gets cut off no longer loses it.
+
+- A real `/threats-it model` run stopped with "The response stopped arriving": the skill had the model write every
+  card in one answer, twice (once as data, once as the document). Each card is now its own small file in
+  `data/derived/threats/`, with a small `data/derived/model-head.json` beside them.
+- New `model_build.py` puts `model.json` together from those files and writes `threat-model.md` from it, in the
+  fixed card layout. Nobody types the document any more, so it cannot disagree with the data. `build.sh` runs it.
+- A run that stopped goes on from the cards already on disk. A card file that was cut off mid-write is named, and
+  no model or document from an earlier run is left looking like the new one.
+- `check_model.py` is unchanged. A model project made with 1.1.x (a hand-written `model.json`, no
+  `model-head.json`) still builds as it did.
+
 ## 1.1.1 -- 2026-12-03
 
 The checks stop where the skill says they do, and the technical report lists what ran.

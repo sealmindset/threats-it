@@ -19,6 +19,9 @@ fi
 if [ -f data/derived/paths.json ]; then
   python3 -I "$SKILL/scripts/check_paths.py" .
 fi
+if [ -f data/derived/model-head.json ]; then  # the threat model and its document, from the small files it is kept in
+  python3 -I "$SKILL/scripts/model_build.py" .
+fi
 if [ -f data/derived/model.json ]; then
   python3 -I "$SKILL/scripts/check_model.py" .
 fi

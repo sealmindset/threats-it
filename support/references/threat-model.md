@@ -142,17 +142,30 @@ Where the checks come from (`source` on each check):
 
 ## 5. Where it goes
 
-- `data/derived/model.json`: `subject`, `kind`, `parts`, `instances` (each `{id, name, presence_evidence}`),
-  `attack_ids` (the `attack_ids.py` output), `rounds` (each `{round, lens, new}`), `categories` (each
-  `{category, threats}` or `{category, none_because}`) and `threats`. Each threat holds the card's fields
-  (`id`, `title`, `description`, `tactics`, `techniques` of `{id, evidence?}`, `procedure`, `risk`, `example` of
-  `{text, source}` or null, `impact`, `threat_actor`, `entry_point`, `detection_response`, `likelihood`,
-  `dependencies` of `{id, text}`, `mitigations`, `log_monitor`) and `verdicts`, each `{instance, verdict,
-  checks` of `{dependency, result, source, evidence}`, `reason`, `closes}`.
-  `scripts/check_model.py <project>` refuses a model that claims more than its evidence; `build.sh` runs it.
-- `threat-model.md` (and its PDF): a header (subject, kind, parts, instances and how each was found, snapshot
-  date, the count of threats by verdict, what was not assessed and who closes it), then every card, then
-  coverage (the rounds, and each category with its cards or why none applies), then section 6.
+**Write it in small files, one card per answer.** A whole model in one answer is long enough for the answer to
+be cut off, and then all of it is lost. So the model is kept as:
+- `data/derived/model-head.json`: `subject`, `kind`, `parts`, `snapshot` (the date of the evidence), `instances`
+  (each `{id, name, presence_evidence}`), `attack_ids` (the `attack_ids.py` output), `rounds` (each
+  `{round, lens, new}`) and `categories` (each `{category, threats}` or `{category, none_because}`). Write it
+  when the subject is settled, and again after each round.
+- `data/derived/threats/<id>.json`: one small file per threat, named by its id (`TM1.json`), written as soon as
+  that card is settled and never together with another card. It holds the card's fields (`id`, `title`,
+  `description`, `tactics`, `techniques` of `{id, evidence?}`, `procedure`, `risk` with `ease_basis`, `example`
+  of `{text, source}` or null, `impact`, `threat_actor`, `entry_point`, `detection_response`, `likelihood`,
+  `dependencies` of `{id, text}`, `mitigations`, `log_monitor`) and `verdicts`, each `{instance, verdict, checks`
+  of `{dependency, result, source, evidence}`, `reason`, `closes}`. A card that changes is written again whole;
+  a card merged into another has its file removed. Write a card first with no verdicts if its checks come
+  later, then again when they are settled.
+- `scripts/model_build.py <project>` puts `data/derived/model.json` together from those files and writes
+  `threat-model.md` from it. Both are never typed by hand, and never edited: change a card's file and run it
+  again. `scripts/check_model.py <project>` then refuses a model that claims more than its evidence. `build.sh`
+  runs both.
+- **A run that stopped** picks up from what is on disk: read `model-head.json` and the files in `threats/`, run
+  `model_build.py` to see what is there (it names a card file that was cut off: write that one again), and go on
+  from the round that was open. Never start the list again from nothing.
+- `threat-model.md` (and its PDF), as the script writes it: a header (subject, kind, parts, instances and how
+  each was found, snapshot date), one table of every threat with its verdict, then every card, then coverage
+  (the rounds, and each category with its cards or why none applies), then section 6.
 - In a threat-feed run, also: `technical.md` Part A, S12, with one line per product modelled or not modelled and
   why; `briefing.md`, one table, `Threat | Instance | Verdict | Decided by | Cheapest fix`, susceptible rows
   first, one threat per row, and the count not assessed. The briefing never carries the cards.
