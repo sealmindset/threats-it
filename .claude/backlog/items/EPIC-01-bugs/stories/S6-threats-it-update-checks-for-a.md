@@ -2,7 +2,7 @@
 id: E01-S6
 title: "/threats-it update checks for a newer version, shows what is new, and installs it"
 type: story
-status: in-progress
+status: done
 category: threats-it
 priority: P2
 size: S
@@ -37,3 +37,6 @@ None.
 ## Captured
 > Owner, 2026-12-04: "Can I update /threats-it the same way as we can with /make-it update" ... "yes, build it".
 _via /backlog-it · 2026-12-04_
+
+## Answers
+Seen on 2026-12-04: a real update on this Mac from 1.3.0 to 1.3.1 through the public installer. The check exited 2 and showed both versions and the 1.3.1 changelog entry; the install ran; the second check exited 0.

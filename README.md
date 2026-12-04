@@ -10,6 +10,9 @@ and a technical companion for engineers, as Markdown and PDF. An independent fac
 done. `/threats-it chains` looks at what your low and informational findings add up to, with no threat feed.
 `/threats-it model <subject>` lists every threat one of your systems, or a named technology, could face, and marks
 each one Susceptible, Not susceptible or Not assessed from read-only evidence in your tenant, AWS account and code.
+`/threats-it --tpra <vendor>` assesses the risk of depending on one vendor: its incidents, how it handles data and
+access, and who it depends on in turn, rated by area, with the questions to send the vendor and the conditions
+for using it. Nothing of the vendor's is scanned or tested.
 
 More detail: [docs/overview.md](docs/overview.md).
 

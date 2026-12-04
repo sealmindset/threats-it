@@ -1,6 +1,6 @@
 ---
 name: threats-it
-description: Turn any threat feed — a threat-brief or advisory URL, pasted article, CVE list, IOC list or incident write-up — into a verified, organisation-specific assessment. Archives sources raw, verifies every CVE against MSRC/CISA KEV/NVD/vendor advisories, maps each attack into ATT&CK-verified attack chains with stage-by-stage flow diagrams, hunts the IOCs and behaviours read-only in the Microsoft tenant (Graph, Log Analytics, Resource Graph), measures Sentinel detection coverage, writes VEX statements (plus OpenVEX), and ships the leadership briefing + technical companion + generated appendix as Markdown and PDF, closed by an independent fact-check. Also builds a threat model of a subject (`/threats-it model <subject>`): every threat it could face, and for each one whether the organisation's own copy is susceptible, decided only by read-only evidence. Only when the user asks -- they run /threats-it, or ask "does this threat affect us", "do we have IOCs for X", "VEX for this advisory", "attack chain for CVE-X", "threat model for X" -- never start it on your own.
+description: Turn any threat feed — a threat-brief or advisory URL, pasted article, CVE list, IOC list or incident write-up — into a verified, organisation-specific assessment. Archives sources raw, verifies every CVE against MSRC/CISA KEV/NVD/vendor advisories, maps each attack into ATT&CK-verified attack chains with stage-by-stage flow diagrams, hunts the IOCs and behaviours read-only in the Microsoft tenant (Graph, Log Analytics, Resource Graph), measures Sentinel detection coverage, writes VEX statements (plus OpenVEX), and ships the leadership briefing + technical companion + generated appendix as Markdown and PDF, closed by an independent fact-check. Also builds a threat model of a subject (`/threats-it model <subject>`): every threat it could face, and for each one whether the organisation's own copy is susceptible, decided only by read-only evidence. And a third-party risk assessment of one vendor (`/threats-it --tpra <vendor>`): its incidents, how it handles data and access, who it depends on, rated by area on evidence, with questions for the vendor and conditions for using it. Only when the user asks -- they run /threats-it, or ask "does this threat affect us", "do we have IOCs for X", "VEX for this advisory", "attack chain for CVE-X", "threat model for X", "vendor risk assessment for X" -- never start it on your own.
 allowed-tools:
   - Read
   - Write
@@ -30,8 +30,8 @@ every claim is no broader than what was measured. Support files live in `~/.clau
 **Input:** whatever the user gives after `/threats-it` — a URL, a file, pasted text, a CVE list, an IOC list, or
 "refresh <project>", or `chains` (no feed: what the organisation's low and informational findings add up to,
 `references/finding-chains.md`), or `model <subject>` (no feed: a threat model of one of the organisation's
-systems or of a named technology, `references/threat-model.md`), or `update` (no feed: update this skill, the
-step below). If nothing is given, ask for the threat source (one question).
+systems or of a named technology, `references/threat-model.md`), or `--tpra <vendor>` with optional links or notes (no feed: a third-party risk
+assessment of one vendor, `references/tpra.md`), or `update` (no feed: update this skill, the step below). If nothing is given, ask for the threat source (one question).
 
 <step name="update">
 
@@ -63,7 +63,7 @@ The update downloads and runs the installer from the repository's main branch, a
 </step>
 
 **Output (in `${THREATS_IT_HOME:-~/threat-briefs}/<YYYY-MM-DD>-<slug>/`, a local git repo, never pushed and never in a folder that syncs to the cloud):**
-`briefing.md` + `technical.md` + generated `appendix.md`, `threat-model.md` when a subject was modelled,
+`briefing.md` + `technical.md` + generated `appendix.md`, `threat-model.md` when a subject was modelled, `tpra.md` + `vendor-questions.md` + `conditions.md` in a `--tpra` run,
 `dist/*.pdf` for each, `dist/openvex.json`, all evidence in `data/`, build scripts in `scripts/`. Optionally a covering-email draft in the reply.
 
 **Organisation profile:** `${THREATS_IT_PROFILE:-~/.claude/threats-it/environment.md}` — tenant, workspaces, known
@@ -107,6 +107,9 @@ and `weasyprint` for PDFs. No tenant access → run phases 0–4 and 6–9 as a 
 | `findings_sources.py <dir> [--since D]` | Findings the organisation's tools already hold, every rating: Secure Score, Defender for Cloud assessments, Defender XDR alerts and incidents, AuditGitHub (`AUDITGITHUB_API_URL` / `AUDITGITHUB_API_KEY`); each source saved with its status |
 | `check_paths.py <project>` | Paths built from small findings: every link in evidence and confirmed, status "not exercised" unless a person's test record says otherwise, a break and a test plan per path |
 | `model_build.py <project>` | Threat model: puts `model.json` together from `model-head.json` and one small file per card in `data/derived/threats/`, and writes `threat-model.md` from it; a card file that was cut off is named and nothing is left from the earlier run |
+| `vendor_lookup.py <domain> <outdir>` | Vendor assessment: the passive lookups allowed against a vendor's own domain, once each (DNS, TLS certificate, home page headers, `security.txt`); no redirect followed, nothing retried; a lookup that did not answer is named and the script exits 3 |
+| `tpra_build.py <project>` | Vendor assessment: puts `tpra.json` together from `tpra-head.json` and one small file per incident and per area in `data/derived/tpra/`, and writes `tpra.md`, `vendor-questions.md` and `conditions.md` from it |
+| `check_tpra.py <project>` | Vendor assessment: "confirmed" needs a primary source, a reported incident alone never makes an area high, an exposure of ours needs tenant, AWS or code evidence, every rating has a finding, and the three documents are exactly what the script wrote |
 | `check_model.py <project>` | Threat model: every verdict rests on a check in evidence, "not assessed" otherwise; verified technique ids; examples with an archived source or none; every category covered; the last round added nothing |
 | `what_ran.py <project>` | Writes the one table of what ran into `technical.md`, from the run's own files: one row per search, where, and found something / found nothing / FAILED / NOT ASSESSED with the reason. No search, no judgement |
 | `check_pair.py briefing.md technical.md [headline.json]` | Briefing figures/dates/CVEs ⊂ companion; headline values pinned; the table of what ran is there once and matches the run's files |
@@ -218,6 +221,18 @@ one card per answer, never the whole model at once; `model_build.py` then writes
 `threat-model.md`, and `check_model.py` must pass. A run that stopped goes on from the cards on disk. Never test
 a threat, and never publish the model anywhere without the ask in that reference.
 
+**5d — Third-party risk assessment.** Only in a `--tpra <vendor>` run, where it is the run. Follow
+`references/tpra.md`. Settle the vendor's domains; archive the owner's links as leads and search for more; look
+for the vendor read-only in the tenant, the AWS account and the code (a name match alone is not presence); make
+the passive lookups with `vendor_lookup.py` and nothing beyond them. Grade each incident Confirmed (a primary
+source: the vendor, a regulator, a breach notice) or Reported, not confirmed. Rate the seven areas High, Medium,
+Low or Not assessed, each on its findings, with the conditions that would lower it and the questions public
+evidence could not settle. Write `data/derived/tpra-head.json` and one small file per incident and per area in
+`data/derived/tpra/`, one item per answer, never the whole report at once; `tpra_build.py` then writes
+`tpra.json`, `tpra.md`, `vendor-questions.md` and `conditions.md`, and `check_tpra.py` must pass. A run that
+stopped goes on from the files on disk. Never scan or test anything of the vendor's, never send the questions to
+the vendor, never say whether to use the vendor, and never publish without the ask in that reference.
+
 **6 — VEX.** One statement per product × item, following `references/vex.md`; write `data/derived/vex.json` from
 the assess script; `openvex.py` renders and validates it.
 
@@ -256,6 +271,8 @@ environment.
 - Paths built from small findings pass `check_paths.py`; each is marked not exercised and has a break and a test plan.
 - A threat model passes `check_model.py`: every verdict names its evidence, everything else reads not assessed, and
   its last round added nothing.
+- A vendor assessment passes `check_tpra.py`: every rating rests on a finding in evidence, an unconfirmed incident
+  keeps its label, and the three documents are the script's.
 - VEX validates; OpenVEX written; briefing VEX table matches it.
 - Markdown and PDFs for briefing, technical companion and appendix in `dist/`.
 - Fact-check findings applied; commit made; the user told what is time-sensitive (retention clocks, KEV deadlines).

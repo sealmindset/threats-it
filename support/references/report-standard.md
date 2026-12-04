@@ -78,6 +78,12 @@ commands marked "NOT TESTED" unless run; licensing and cost; coverage limits wit
 `finding-chains.md`, section 4. Its own file and PDF, never attached to the briefing: it is a how-to for attacking
 the organisation. Each path with its status, what must be in place before anyone starts, the steps, and the undo.
 
+## Vendor assessment (`tpra.md`, `vendor-questions.md`, `conditions.md`) — a `--tpra` run
+`references/tpra.md`. Its own three files and PDFs, written by `tpra_build.py` from the assessment's small files
+and never by hand: the ratings for the seven areas, the incidents with their status, each area with its findings,
+conditions and open questions, the re-check date, and what it does not show. No briefing, technical companion or
+VEX is written in a `--tpra` run.
+
 ## Threat model (`threat-model.md`) — when a subject was modelled
 `references/threat-model.md`. Its own file and PDF, written by `model_build.py` from the model's small files and
 never by hand: header, one table of every threat with its verdict, every card with its Susceptibility table,

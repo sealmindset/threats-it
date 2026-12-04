@@ -56,6 +56,14 @@ Check claim by claim. Flag:
    code. Also flag: a real-world example whose archived source does not describe that technique, that victim or
    that date; a technique name that differs from the verified one; two cards that are one weakness and one fix;
    a generic model that reads as a finding about <Org>.
+12. Vendor assessments: read `data/derived/tpra.json`. Flag as high: an incident called confirmed whose primary
+   source is not the vendor, a regulator or a breach notice, or does not describe that incident; a reported
+   incident worded as fact; an area rated high on reported incidents alone; an exposure of the organisation's own
+   that rests on a name match, a failed query or anything but tenant, AWS or code evidence; "not found" in the
+   environment where a search failed; a vendor's claim (a certification, a control) worded as verified when only
+   the vendor's page says it; any sign that something of the vendor's was scanned, signed in to or tested. Also
+   flag: an incident in an archived source that the assessment leaves out; a finding whose evidence file does not
+   say what the finding says; a condition that would not lower the rating it sits under.
 Be adversarial and specific; skip style. Output a severity-ordered list (high/medium/low): file:line, quoted claim,
 problem, evidence. End with "checked N claims, flagged M".
 ```

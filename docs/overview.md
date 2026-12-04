@@ -54,6 +54,7 @@ the file paths and anything time-sensitive (fix deadlines, log retention running
 | `briefing.md` / `.pdf` | Leaders: the verdict, what attackers do and where you stand, the status table, six plain questions |
 | `technical.md` / `.pdf` | Engineers: method, attack chains, every query and result, exposure, detection coverage, gaps |
 | `appendix.md` / `.pdf` | Generated lists of names and identifiers behind every count |
+| `tpra.md`, `vendor-questions.md`, `conditions.md` / `.pdf` | A `--tpra <vendor>` run: a third-party risk assessment of one vendor. Seven areas rated High, Medium, Low or Not assessed on evidence, incidents marked Confirmed or Reported, the questions to send the vendor, and the contract terms and settings behind the ratings. |
 | `threat-model.md` / `.pdf` | A card per threat the subject could face, each with a verdict from evidence: Susceptible, Not susceptible or Not assessed. Every feed run makes one for each named product you run |
 | `dist/openvex.json` | Machine-readable status for tooling |
 
