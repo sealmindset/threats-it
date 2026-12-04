@@ -77,6 +77,7 @@ and `weasyprint` for PDFs. No tenant access → run phases 0–4 and 6–9 as a 
 | `openvex.py vex.json out.json --author … --id-base …` | Validate VEX statements and render OpenVEX v0.2.0 |
 | `findings_sources.py <dir> [--since D]` | Findings the organisation's tools already hold, every rating: Secure Score, Defender for Cloud assessments, Defender XDR alerts and incidents, AuditGitHub (`AUDITGITHUB_API_URL` / `AUDITGITHUB_API_KEY`); each source saved with its status |
 | `check_paths.py <project>` | Paths built from small findings: every link in evidence and confirmed, status "not exercised" unless a person's test record says otherwise, a break and a test plan per path |
+| `model_build.py <project>` | Threat model: puts `model.json` together from `model-head.json` and one small file per card in `data/derived/threats/`, and writes `threat-model.md` from it; a card file that was cut off is named and nothing is left from the earlier run |
 | `check_model.py <project>` | Threat model: every verdict rests on a check in evidence, "not assessed" otherwise; verified technique ids; examples with an archived source or none; every category covered; the last round added nothing |
 | `what_ran.py <project>` | Writes the one table of what ran into `technical.md`, from the run's own files: one row per search, where, and found something / found nothing / FAILED / NOT ASSESSED with the reason. No search, no judgement |
 | `check_pair.py briefing.md technical.md [headline.json]` | Briefing figures/dates/CVEs ⊂ companion; headline values pinned; the table of what ran is there once and matches the run's files |
@@ -183,7 +184,9 @@ round adds none, merge duplicates, verify each technique id with `attack_ids.py`
 against an archived source (none → "no verified example"), then settle each card's dependencies read-only in the
 tenant, the AWS account and the code. Verdicts are Susceptible, Not susceptible or Not assessed, from evidence
 only. In a threat-feed run, model each named product that phase 5 confirmed present, and list the rest as not
-modelled with why. Write `data/derived/model.json` and `threat-model.md`; `check_model.py` must pass. Never test
+modelled with why. Write `data/derived/model-head.json` and one small file per card in `data/derived/threats/`,
+one card per answer, never the whole model at once; `model_build.py` then writes `model.json` and
+`threat-model.md`, and `check_model.py` must pass. A run that stopped goes on from the cards on disk. Never test
 a threat, and never publish the model anywhere without the ask in that reference.
 
 **6 — VEX.** One statement per product × item, following `references/vex.md`; write `data/derived/vex.json` from

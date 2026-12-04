@@ -1,0 +1,143 @@
+"""Put a threat model together from its small files, and write the document from it.
+
+  python3 -I model_build.py <project dir>
+
+A threat model is written one small file at a time, so no single answer has to carry every card and a run that
+stops loses at most the card it was writing (references/threat-model.md, section 5):
+  data/derived/model-head.json     subject, kind, parts, snapshot, instances, attack_ids, rounds, categories
+  data/derived/threats/<id>.json   one threat card each; the file name is the card's id
+This script writes two files from them, and nothing in either is typed by hand:
+  data/derived/model.json          the head plus every card, in id order: what check_model.py checks
+  threat-model.md                  the header, every card in the fixed layout, coverage, and what it does not show
+A card file that is not valid JSON, is not one card, or whose id is not its file name stops the script (exit 1)
+with the file named; model.json and threat-model.md from an earlier run are removed first, so neither is left
+looking like this run's result. It judges nothing: check_model.py still decides whether the model holds.
+"""
+import glob
+import json
+import os
+import re
+import sys
+
+NOT_SHOWN = ("The list of threats is reasoned, not measured: a threat nobody thought of is not on it. Likelihood is an "
+             "assessment for the unprotected case. Verdicts cover only the instances found, and only what this run could "
+             "read on the snapshot date. Nothing was tested: \"susceptible\" means the conditions are in place, not that an "
+             "attack was proven, and \"not susceptible\" means one dependency was shown absent, not a guarantee. A generic "
+             "model says nothing about any system.")
+WORDS = {"susceptible": "Susceptible", "not susceptible": "Not susceptible", "not assessed": "Not assessed"}
+GENERIC = "generic model, not assessed against any system"
+
+
+def order(tid):
+    """TM2 before TM10."""
+    return [int(p) if p.isdigit() else p for p in re.split(r"(\d+)", tid)]
+
+
+def load(root):
+    """The model as one dict; exits 1, naming the file, on a card that cannot be used."""
+    d = os.path.join(root, "data", "derived")
+    with open(os.path.join(d, "model-head.json"), encoding="utf-8") as f:
+        model = json.load(f)
+    model["threats"] = []
+    for path in sorted(glob.glob(os.path.join(d, "threats", "*.json")), key=lambda p: order(os.path.basename(p)[:-5])):
+        name = os.path.relpath(path, root)
+        try:
+            with open(path, encoding="utf-8") as f:
+                card = json.load(f)
+        except ValueError as e:
+            sys.exit(f"model_build: {name} is not valid JSON ({e}): write that card again")
+        if not isinstance(card, dict) or card.get("id") != os.path.basename(path)[:-5]:
+            sys.exit(f"model_build: {name} must hold one card whose id is its file name")
+        model["threats"].append(card)
+    return model
+
+
+def cell(s):
+    return " ".join(str(s).replace("|", "\\|").split())
+
+
+def rows(threat, names):
+    """One (instance, verdict word, decided by, evidence) per verdict of this card."""
+    for v in threat.get("verdicts") or []:
+        checks = v.get("checks") or []
+        if v.get("verdict") == "not assessed":
+            decided, proof = v.get("reason", ""), "closes it: " + str(v.get("closes", ""))
+        else:
+            decided = "; ".join(f"{c.get('dependency')} {c.get('result')} ({c.get('source')})" for c in checks)
+            proof = ", ".join(dict.fromkeys(f"`{c.get('evidence')}`" for c in checks))  # each file once
+        yield names.get(v.get("instance"), v.get("instance")), WORDS.get(v.get("verdict"), v.get("verdict")), decided, proof
+
+
+def render(root, m):
+    names = {i.get("id"): i.get("name") for i in m.get("instances") or []}
+    verified = {}
+    if m.get("attack_ids") and os.path.isfile(os.path.join(root, m["attack_ids"])):
+        with open(os.path.join(root, m["attack_ids"]), encoding="utf-8") as f:
+            verified = json.load(f).get("techniques") or {}
+    snap, threats = m.get("snapshot", "not recorded"), m.get("threats") or []
+    out = ["<!-- written by model_build.py from data/derived/model-head.json and data/derived/threats/: do not edit -->",
+           f"# Threat model: {m.get('subject')}", "",
+           f"Kind: {m.get('kind')}. Snapshot: {snap}. Read-only: nothing was tested.", ""]
+    if m.get("parts"):
+        out += ["**Parts:** " + "; ".join(map(str, m["parts"])), ""]
+    if names:
+        out += ["| Instance | Found by |", "|---|---|"]
+        out += [f"| {cell(i.get('name'))} | `{i.get('presence_evidence')}` |" for i in m["instances"]]
+    else:
+        out += [f"No instance of the subject was found in the environment: this is a {GENERIC}."]
+    out += ["", "## Threats and verdicts", "", "| Threat | Title | Instance | Verdict |", "|---|---|---|---|"]
+    for t in threats:
+        found = list(rows(t, names))
+        out += [f"| {t.get('id')} | {cell(t.get('title'))} | {cell(inst)} | {word} |" for inst, word, _, _ in found] or \
+               [f"| {t.get('id')} | {cell(t.get('title'))} | none | {GENERIC} |"]
+    for t in threats:
+        risk, ex = t.get("risk") or {}, t.get("example")
+        techs = ", ".join(f"{x.get('id')} {verified.get(x.get('id'), '')}".strip() for x in t.get("techniques") or [])
+        out += ["", f"## Threat: {t.get('id')} {t.get('title')}", "",
+                f"**Description:** {t.get('description')}", "",
+                "**Tactics, Techniques, and Procedures (TTPs):**",
+                f"- **Tactic(s):** {', '.join(t.get('tactics') or [])}",
+                f"- **Technique(s):** {techs}",
+                f"- **Procedure(s):** {t.get('procedure')}", "",
+                "**Risk:**",
+                f"- **Attack Vector:** {risk.get('attack_vector')}",
+                f"- **Attack Complexity:** {risk.get('attack_complexity')}",
+                f"- **Privileges Required:** {risk.get('privileges_required')}",
+                f"- **User Interaction:** {risk.get('user_interaction')}",
+                f"- **Ease of exploitation:** {risk.get('ease_of_exploitation')} ({risk.get('ease_basis')})", "",
+                "**Real-World Example:** " + (f"{ex.get('text')} (source: `{ex.get('source')}`)" if ex else "no verified example"), "",
+                f"**Impact if Exploited:** {t.get('impact')}", "",
+                f"**Threat Actor:** {t.get('threat_actor')}", "",
+                f"**Attack Vector:** {t.get('entry_point')}", "",
+                f"**Detection and Response:** {t.get('detection_response')}", "",
+                f"**Likelihood:** {t.get('likelihood')} (an assessment, for the unprotected case)", "",
+                "**Dependencies:**", *[f"- {d.get('id')}: {d.get('text')}" for d in t.get("dependencies") or []], "",
+                "**Mitigation(s):**", *[f"- {x}" for x in t.get("mitigations") or []], "",
+                "**Log & Monitor:**", *[f"- {x}" for x in t.get("log_monitor") or []], "",
+                "**Susceptibility:**", ""]
+        found = list(rows(t, names))
+        if found:
+            out += ["| Instance | Verdict | Decided by | Evidence | Checked |", "|---|---|---|---|---|"]
+            out += [f"| {cell(inst)} | {word} | {cell(decided)} | {cell(proof)} | {snap} |" for inst, word, decided, proof in found]
+        else:
+            out += [f"A {GENERIC}."]
+    out += ["", "## Coverage", "",
+            "Rounds: " + "; ".join(f"round {r.get('round')}" + (f" ({r.get('lens')})" if r.get("lens") else "") + f" added {r.get('new')}"
+                                   for r in m.get("rounds") or []) + ".", "", "| Category | Cards, or why none applies |", "|---|---|"]
+    out += [f"| {cell(c.get('category'))} | {cell(', '.join(c.get('threats') or []) or c.get('none_because'))} |" for c in m.get("categories") or []]
+    out += ["", "## What this does not show", "", NOT_SHOWN, ""]
+    return "\n".join(out)
+
+
+if __name__ == "__main__":
+    root = sys.argv[1]
+    made = [os.path.join(root, "data", "derived", "model.json"), os.path.join(root, "threat-model.md")]
+    for path in made:  # an earlier run's files: whatever happens below, they are not this run's result
+        if os.path.exists(path):
+            os.remove(path)
+    model = load(root)
+    with open(made[0], "w", encoding="utf-8") as f:
+        json.dump(model, f, indent=1, ensure_ascii=False)
+    with open(made[1], "w", encoding="utf-8") as f:
+        f.write(render(root, model))
+    print(f"model_build: {len(model['threats'])} cards in data/derived/model.json and threat-model.md")

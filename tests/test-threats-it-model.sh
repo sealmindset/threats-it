@@ -118,6 +118,55 @@ if out="$(PATH="$proj/bin:$PATH" THREATS_IT="$PWD/$T" sh "$proj/scripts/build.sh
 echo "# Briefing" > "$proj/briefing.md"
 if PATH="$proj/bin:$PATH" THREATS_IT="$PWD/$T" sh "$proj/scripts/build.sh" >/dev/null 2>&1; then
   echo "FAIL a briefing with no technical companion still fails the build"; fail=1; else echo "ok   a briefing with no technical companion still fails the build"; fi
+# One small file per card (E01-S5): model_build.py puts model.json together from the head and the card files and
+# writes threat-model.md from it, so no answer has to carry every card and a stopped run keeps the cards it wrote.
+split="$proj/split-run"; mkdir -p "$split"
+python3 -I - "$proj" "$split" <<'PY' || fail=1
+import json, os, shutil, sys
+proj, split = sys.argv[1:]
+m = json.load(open(os.path.join(proj, "data/derived/model.json")))
+shutil.copytree(os.path.join(proj, "data/raw"), os.path.join(split, "data/raw"))
+os.makedirs(os.path.join(split, "data/derived/threats"))
+head = dict({k: v for k, v in m.items() if k != "threats"}, snapshot="2026-12-04", parts=["the listener", "the sign-in"])
+json.dump(head, open(os.path.join(split, "data/derived/model-head.json"), "w"))
+for t in m["threats"]:
+    json.dump(t, open(os.path.join(split, "data/derived/threats", t["id"] + ".json"), "w"))
+json.dump(dict(head, threats=m["threats"]), open(os.path.join(split, "want.json"), "w"))
+PY
+B=$T/scripts/model_build.py
+say() { if "${@:2}"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi; }
+same() { python3 -I -c 'import json,sys; sys.exit(json.load(open(sys.argv[1])) != json.load(open(sys.argv[2])))' "$1" "$2"; }
+say "model_build puts the head and the card files together" python3 -I "$B" "$split"
+say "the model it writes is the head plus every card, nothing added or dropped" same "$split/data/derived/model.json" "$split/want.json"
+say "the model and the document it writes pass check_model.py" python3 -I "$T/scripts/check_model.py" "$split"
+M="$split/threat-model.md"
+say "the document carries each card in the fixed layout" grep -qF "## Threat: TM1 Flooding the API" "$M"
+say "the document names a technique as the verified check gave it" grep -qF "T1190 Exploit Public-Facing Application" "$M"
+say "a card with no example reads 'no verified example'" grep -qF "**Real-World Example:** no verified example" "$M"
+say "a verdict is a row for its instance" grep -qF "| TM3 | Guessing passwords | prod API | Not assessed |" "$M"
+say "a not-assessed row says why and who closes it" grep -qF "closes it: Log Analytics Reader on the workspace" "$M"
+say "the document says what it does not show" grep -qF "## What this does not show" "$M"
+# a run that stopped: the cards already on disk are kept, and the next card is added to them
+mv "$split/data/derived/threats/TM3.json" "$split/TM3.later"
+python3 -I "$B" "$split" >/dev/null 2>&1
+say "with one card not written yet, the model holds the cards that are on disk" [ "$(grep -c '^## Threat: ' "$M")" = 2 ]
+say "and check_model.py does not pass it as finished" sh -c "! python3 -I '$T/scripts/check_model.py' '$split' >/dev/null 2>&1"
+mv "$split/TM3.later" "$split/data/derived/threats/TM3.json"
+python3 -I "$B" "$split" >/dev/null 2>&1
+say "when the missing card is written, the model is whole again" same "$split/data/derived/model.json" "$split/want.json"
+# a card that was cut off mid-write
+cp "$split/data/derived/threats/TM2.json" "$split/TM2.good"; head -c 40 "$split/TM2.good" > "$split/data/derived/threats/TM2.json"
+out="$(python3 -I "$B" "$split" 2>&1)" && rc=0 || rc=$?
+say "a card file cut off mid-write stops the script (exit 1)" [ "$rc" = 1 ]
+say "it names the file to write again" sh -c "printf '%s' \"\$1\" | grep -qF 'data/derived/threats/TM2.json is not valid JSON'" _ "$out"
+say "no model or document from the earlier run is left behind" sh -c "[ ! -e '$split/data/derived/model.json' ] && [ ! -e '$M' ]"
+sed 's/"id": "TM2"/"id": "TM9"/' "$split/TM2.good" > "$split/data/derived/threats/TM2.json"
+out="$(python3 -I "$B" "$split" 2>&1)" && rc=0 || rc=$?
+say "a card whose id is not its file name is refused" sh -c "[ '$rc' = 1 ] && printf '%s' \"\$1\" | grep -qF 'id is its file name'" _ "$out"
+cp "$split/TM2.good" "$split/data/derived/threats/TM2.json"
+# the build runs it first, so the PDF is made from the card files
+mkdir -p "$split/scripts"; cp "$T/templates/build.sh" "$split/scripts/build.sh"; rm -f "$split/data/derived/model.json" "$M"
+say "the build puts the model together from the card files and makes the PDF" sh -c "PATH='$proj/bin':\"\$PATH\" THREATS_IT='$PWD/$T' sh '$split/scripts/build.sh' >/dev/null 2>&1 && [ -s '$split/dist/threat-model.pdf' ] && [ -s '$M' ]"
 R=$T/references
 flat() { tr '\n' ' ' | tr -s ' '; }
 has() { if [ "$(flat < "$2" | grep -cF -- "$1")" -gt 0 ]; then echo "ok   $3"; else echo "FAIL $3"; fail=1; fi; }
@@ -142,7 +191,13 @@ has 'in the code at' "$F" "a verdict from code says it is about the code"
 has 'No working exploit code, payloads or credentials' "$F" "no exploit code in a card"
 has 'asked every time' "$F" "publishing to Confluence is asked each time"
 has 'What this does not show' "$F" "the model says what it does not show"
+has 'one small file per threat' "$F" "each card is its own file"
+has 'never typed by hand' "$F" "the model and the document are written by the script"
+has 'A run that stopped' "$F" "a stopped run picks up from the cards on disk"
+has 'one card per answer' "$F" "no answer carries more than one card"
 S=commands/threats-it.md
+has 'model_build.py' "$S" "the skill lists the script that puts the model together"
+has 'model_build.py' "$T/templates/build.sh" "the build runs it"
 has '**5c — Threat model.**' "$S" "the skill has the threat model step"
 has '`model <subject>`' "$S" "the skill takes the model input"
 has 'check_model.py' "$S" "the skill lists the checker"
