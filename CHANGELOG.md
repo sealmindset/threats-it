@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0 -- 2026-12-04
+
+`/threats-it update` updates the skill from inside Claude Code.
+
+- New `update` input: it checks first, shows the installed and latest versions with what is new, installs with the
+  same installer, checks again, and stops. It never goes on into a threat run.
+- New `--check` for `install.sh` and `install.ps1`: it changes nothing and compares every installed file with the
+  latest by content. Exit 0 is up to date, 2 an update is there, 1 the check could not be made.
+- The update never replaces a file you changed by hand without asking: the installer names it and you pick.
+
 ## 1.2.0 -- 2026-12-04
 
 A threat model is written one card at a time, so a long answer that gets cut off no longer loses it.

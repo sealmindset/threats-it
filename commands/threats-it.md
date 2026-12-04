@@ -30,8 +30,37 @@ every claim is no broader than what was measured. Support files live in `~/.clau
 **Input:** whatever the user gives after `/threats-it` — a URL, a file, pasted text, a CVE list, an IOC list, or
 "refresh <project>", or `chains` (no feed: what the organisation's low and informational findings add up to,
 `references/finding-chains.md`), or `model <subject>` (no feed: a threat model of one of the organisation's
-systems or of a named technology, `references/threat-model.md`). If nothing is given, ask for the threat source
-(one question).
+systems or of a named technology, `references/threat-model.md`), or `update` (no feed: update this skill, the
+step below). If nothing is given, ask for the threat source (one question).
+
+<step name="update">
+
+**Before anything else: when the input is exactly `update` (any case), update the skill and do nothing else.** No
+profile is read, no project is made, no phase runs. Any other input skips this step.
+
+1. Check. It changes nothing, and it compares every installed file with the latest by content, not only the
+   version number. Run it from a scratch folder:
+   - macOS, Linux: `cd /tmp && curl -fsSL https://raw.githubusercontent.com/sealmindset/threats-it/main/install.sh | bash -s -- --check; echo "check_exit=$?"`
+   - Windows (there is no bash to pipe into): `powershell -NoProfile -Command '$env:THREATS_IT_CHECK = 1; irm https://raw.githubusercontent.com/sealmindset/threats-it/main/install.ps1 | iex'`
+     and `check_exit` is that command's exit code. It runs in its own process because the installer ends the
+     process it runs in, and so the setting is gone when it ends.
+2. Act on `check_exit`, never on your own reading of version numbers:
+   - **0** -- up to date. Give the line it printed, then stop.
+   - **1** -- the check could not be made. Say so with the line it printed (usually no internet). Never say "up to
+     date" here. Stop.
+   - **2** -- an update is there. Show the user what it printed: the installed and latest versions, the files that
+     differ, and what is new. Then install, with the same installer and no arguments (drop `-s -- --check`; on
+     Windows, drop `$env:THREATS_IT_CHECK = 1;`).
+3. If the installer refuses because an installed file was changed by hand, show the files it named and ask (one
+   select): keep them and stay on this version, or replace them. Never pass `--overwrite` or set
+   `THREATS_IT_OVERWRITE` without that pick.
+4. After an install, run the check again. Only exit 0 is success; if it still reports a difference, say so.
+5. Tell the user which version is now installed and to restart Claude Code. Stop: an update never goes on into a
+   threat run.
+
+The update downloads and runs the installer from the repository's main branch, as the first install did.
+
+</step>
 
 **Output (in `${THREATS_IT_HOME:-~/threat-briefs}/<YYYY-MM-DD>-<slug>/`, a local git repo, never pushed and never in a folder that syncs to the cloud):**
 `briefing.md` + `technical.md` + generated `appendix.md`, `threat-model.md` when a subject was modelled,
