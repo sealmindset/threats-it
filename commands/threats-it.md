@@ -33,9 +33,14 @@ every claim is no broader than what was measured. Support files live in `~/.clau
 systems or of a named technology, `references/threat-model.md`), or `--tpra <vendor>` with optional links or notes (no feed: a third-party risk
 assessment of one vendor, `references/tpra.md`), or `update` (no feed: update this skill, the step below). If nothing is given, ask for the threat source (one question).
 
-**`--model <subject>` after a threat feed** (`/threats-it <feed> --model <subject>`): one run does both. It is the full threat-feed run, every phase, and in phase 5c the model is of the subject named, whether or not the feed names it.
-Everything after `--model` is the subject. `--model` with no subject: ask which subject (one question). `--model <subject>` with no feed is `model <subject>`.
-`--model` does not go with `chains`, `--tpra`, `refresh` or `update`: say so and stop, nothing started.
+**A threat feed runs all three parts by default:** the analysis of the feed, a threat model (phase 5c) and a vendor assessment (phase 5d), in one project. Flags only name a part's target or switch a part off.
+- **What is modelled and who is assessed comes from the feed:** the model is of the product the feed is mainly about, and the assessment is of that product's vendor. Every other product and vendor the feed names is listed, not dropped, with the command that covers it.
+- **Unclear means ask, once, before anything starts:** the feed is about several products equally, names none, or the product has no vendor to assess (the organisation's own system, a community project). One question, with what was found; never a guess.
+- **Say what was chosen before starting,** in one line: the subject, the vendor and its domains, that the vendor's public systems get passive lookups only, and that `--no-model` or `--no-tpra` skips a part.
+- `--model <subject>` names the subject yourself, whether or not the feed names it. `--tpra <vendor>` names the vendor yourself. A flag's value runs to the next flag.
+- `--no-model` skips the threat model. `--no-tpra` skips the vendor assessment and every lookup of the vendor. A part that was skipped is said to be skipped, with the flag, where its result would be.
+- With no feed: `model <subject>`, `--tpra <vendor>`, or both together (`--model <subject> --tpra <vendor>`, one project, no analysis). A bare name that is neither a feed nor after a flag: ask what it is (one question).
+- The flags do not go with `chains`, `refresh` or `update`, and `--no-model` does not go with `--model` (nor `--no-tpra` with `--tpra`): say so and stop, nothing started.
 
 <step name="update">
 
@@ -67,7 +72,7 @@ The update downloads and runs the installer from the repository's main branch, a
 </step>
 
 **Output (in `${THREATS_IT_HOME:-~/threat-briefs}/<YYYY-MM-DD>-<slug>/`, a local git repo, never pushed and never in a folder that syncs to the cloud):**
-`briefing.md` + `technical.md` + generated `appendix.md`, `threat-model.md` when a subject was modelled, `tpra.md` + `vendor-questions.md` + `conditions.md` in a `--tpra` run,
+`briefing.md` + `technical.md` + generated `appendix.md`, `threat-model.md` when a subject was modelled, `tpra.md` + `vendor-questions.md` + `conditions.md` when a vendor was assessed,
 `dist/*.pdf` for each, `dist/openvex.json`, all evidence in `data/`, build scripts in `scripts/`. Optionally a covering-email draft in the reply.
 
 **Organisation profile:** `${THREATS_IT_PROFILE:-~/.claude/threats-it/environment.md}` — tenant, workspaces, known
@@ -222,11 +227,13 @@ subject's instances in the environment (a name match alone is not presence), lis
 round adds none, merge duplicates, verify each technique id with `attack_ids.py` and each real-world example
 against an archived source (none → "no verified example"), then settle each card's dependencies read-only in the
 tenant, the AWS account and the code. Verdicts are Susceptible, Not susceptible or Not assessed, from evidence
-only. In a threat-feed run, model each named product that phase 5 confirmed present, and list the rest as not
-modelled with why. With `--model <subject>` the model is of that subject and no other (a project holds one model):
-find its instances as in a `model` run, and a subject not found gets a generic model with no verdict. Each product
-the feed names that is present but is not the subject gets a line in S12: "present, not modelled in this run",
-with the command that models it (`/threats-it model <product>`). Write `data/derived/model-head.json` and one small file per card in `data/derived/threats/`,
+only. In a threat-feed run this phase runs unless `--no-model` was given, and a project holds one model. Without
+`--model`, the subject is the product the feed is mainly about, modelled only when phase 5 confirmed it present;
+not present, or presence not assessed, means not modelled, with why. With `--model <subject>` the model is of that
+subject and no other: find its instances as in a `model` run, and a subject not found gets a generic model with no
+verdict. Every other product the feed names gets a line in S12: "present, not modelled in this run" or "not
+present, not modelled", with the command that models it (`/threats-it model <product>`).
+Write `data/derived/model-head.json` and one small file per card in `data/derived/threats/`,
 one card per answer, never the whole model at once; `model_build.py` then writes `model.json` and
 `threat-model.md`, and `check_model.py` must pass. A model with an instance also gets its mitigation map
 (`data/derived/mitigation-map/`, section 7 of that reference): every mitigation of every card mapped to a
@@ -235,8 +242,9 @@ Where to start, Mitigation leverage and `leverage-appendix.md`, and no figure in
 stopped goes on from the cards on disk. Never test
 a threat, and never publish the model anywhere without the ask in that reference.
 
-**5d — Third-party risk assessment.** Only in a `--tpra <vendor>` run, where it is the run. Follow
-`references/tpra.md`. Settle the vendor's domains; archive the owner's links as leads and search for more; look
+**5d — Third-party risk assessment.** In every threat-feed run unless `--no-tpra` was given, of the vendor settled
+at the start; in a `--tpra <vendor>` run with no feed it is the run. One vendor per project: every other vendor the
+feed names is listed in S13 with `/threats-it --tpra <vendor>`. Follow `references/tpra.md`. Settle the vendor's domains; archive the owner's links as leads and search for more; look
 for the vendor read-only in the tenant, the AWS account and the code (a name match alone is not presence); make
 the passive lookups with `vendor_lookup.py` and nothing beyond them. Grade each incident Confirmed (a primary
 source: the vendor, a regulator, a breach notice) or Reported, not confirmed. Rate the seven areas High, Medium,
