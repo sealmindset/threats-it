@@ -2,7 +2,7 @@
 id: E01-S5
 title: "Write threat cards one file at a time and assemble model.json and threat-model.md with a script"
 type: breakfix
-status: in-progress
+status: done
 stage: Fix ready
 category: threats-it
 priority: P1
@@ -14,6 +14,7 @@ updated: 2026-12-04
 pr: [3]
 signal: a real /threats-it model run finishes, with one file per card in data/derived/threats/ and threat-model.md written by model_build.py
 files: [support/scripts/model_build.py, support/templates/build.sh, support/references/threat-model.md, commands/threats-it.md]
+closed_as: shipped-tests-pass
 ---
 
 ## Goal
@@ -48,3 +49,8 @@ _via /backlog-it capture · 2026-12-04_
 ## Scrum Master triage
 - type: breakfix · size: L · placement: E01 (confidence 0.9)
 - reasoning: A real /threats-it model run failed, so this is a defect, and defects always go under Bugs.
+
+## Shipped means done (2026-12-04)
+- closed on the rule "shipped means done": a fix counts as fixed unless a test proves otherwise
+- evidence: pull request #3 merged 2026-12-04; the merge is the release (the repo has no release tag); all 1 of the merge's checks passed
+- not confirmed by a real run. If use shows it is not fixed: `/backlog-it reopen E01-S5 <what you saw>`

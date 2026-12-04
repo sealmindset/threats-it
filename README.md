@@ -29,8 +29,9 @@ Windows (PowerShell):
 irm https://raw.githubusercontent.com/sealmindset/threats-it/main/install.ps1 | iex
 ```
 
-It installs `~/.claude/commands/threats-it.md` and the support files in `~/.claude/threats-it-support/`. Run it again
-to update. If you changed an installed file, it stops and names the file instead of overwriting it
+It installs `~/.claude/commands/threats-it.md` and the support files in `~/.claude/threats-it-support/`. To update,
+type `/threats-it update` in Claude Code (it checks, shows what is new, then runs this installer), or run the
+installer again. If you changed an installed file, it stops and names the file instead of overwriting it
 (`--overwrite` replaces it). Restart Claude Code afterwards. make-it is not needed.
 
 If you also have make-it: a make-it older than its release that drops /threats-it puts its own old copy of the command back when it updates. Update make-it, then run this installer again; it says when it has replaced make-it's copy.

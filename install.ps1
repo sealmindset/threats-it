@@ -4,6 +4,9 @@
 #   Without a clone:  irm https://raw.githubusercontent.com/sealmindset/threats-it/main/install.ps1 | iex
 #   Replace files you changed after installing:  .\install.ps1 --overwrite
 #     (under irm | iex there are no arguments: set $env:THREATS_IT_OVERWRITE = "1" first)
+#   Only check (what `/threats-it update` runs first; changes nothing):  .\install.ps1 --check
+#     (under irm | iex: set $env:THREATS_IT_CHECK = "1" first, and remove it afterwards)
+#     exit 0 every installed file matches the latest, 2 an update is there, 1 the check could not be made
 #
 # Installs ~\.claude\commands\threats-it.md and ~\.claude\threats-it-support\ (scripts, references, templates).
 # Your organisation profile in ~\.claude\threats-it\ is never read, written, moved or removed here.
@@ -18,6 +21,7 @@ $Cmd     = Join-Path $CmdDir "threats-it.md"
 $Sup     = Join-Path $Claude "threats-it-support"
 $Rec     = Join-Path $Sup "INSTALLED"   # sha256 and path (relative to ~/.claude) of every file this installer wrote
 $Overwrite = ($args -contains "--overwrite") -or ($env:THREATS_IT_OVERWRITE -eq "1")
+$CheckOnly = ($args -contains "--check") -or ($env:THREATS_IT_CHECK -eq "1")
 
 function Sha($p) { (Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash.ToLowerInvariant() }
 function Rel($root, $p) { $p.Substring($root.Length + 1).Replace('\', '/') }
@@ -39,6 +43,40 @@ try {
         $src = Join-Path $tmp "threats-it-main"
     }
     $ver = (Get-Content -LiteralPath (Join-Path $src "VERSION") -Raw).Trim()
+
+    # --- --check: compare what is installed with the latest, file by file, and change nothing -------
+    # By content, not only by version number: a file edited after installing, or a release that changed a file
+    # without a new number, is still a difference.
+    if ($CheckOnly) {
+        $supVer = Join-Path $Sup "VERSION"
+        $have = if (Test-Path -LiteralPath $supVer -PathType Leaf) { (Get-Content -LiteralPath $supVer -Raw).Trim() } else { "none" }
+        function Same($a, $b) { (Test-Path -LiteralPath $b -PathType Leaf) -and ((Sha $a) -eq (Sha $b)) }
+        $differ = @()
+        if (-not (Same (Join-Path $src "commands/threats-it.md") $Cmd)) { $differ += "commands/threats-it.md" }
+        if (-not (Same (Join-Path $src "VERSION") $supVer)) { $differ += "threats-it-support/VERSION" }
+        $srcSup = Join-Path $src "support"
+        foreach ($f in Get-ChildItem -LiteralPath $srcSup -Recurse -File -Force) {
+            $rel = Rel $srcSup $f.FullName
+            if ("/$rel" -match '/__pycache__/|\.pyc$|/\.DS_Store$') { continue }
+            if (-not (Same $f.FullName (Join-Path $Sup $rel))) { $differ += "threats-it-support/$rel" }
+        }
+        if ($differ.Count -eq 0) {
+            Write-Host "/threats-it $have is up to date: every installed file matches the latest."
+            exit 0
+        }
+        Write-Host "Update available: installed $have, latest $ver. $($differ.Count) installed files are missing or differ from the latest:"
+        $differ | Sort-Object -CaseSensitive | ForEach-Object { Write-Host "  $_" }
+        $log = Join-Path $src "CHANGELOG.md"
+        if ($have -ne "none" -and $have -ne $ver -and (Test-Path -LiteralPath $log -PathType Leaf)) {
+            Write-Host "What is new since ${have}:"
+            $on = $false
+            foreach ($l in Get-Content -LiteralPath $log) {
+                if ($l -match '^## (\S+)') { if ($Matches[1] -eq $have) { break }; $on = $true }
+                if ($on) { Write-Host $l }
+            }
+        }
+        exit 2
+    }
 
     # --- refuse to overwrite an installed file someone changed ----------------------------------------
     # A file is ours to replace when it is what we installed last time (INSTALLED), make-it's unchanged copy

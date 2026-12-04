@@ -4,6 +4,8 @@
 #   From a clone:     bash install.sh
 #   Without a clone:  curl -fsSL https://raw.githubusercontent.com/sealmindset/threats-it/main/install.sh | bash
 #   Replace files you changed after installing:  bash install.sh --overwrite
+#   Only check (what `/threats-it update` runs first; changes nothing):  bash install.sh --check
+#     exit 0 every installed file matches the latest, 2 an update is there, 1 the check could not be made
 #
 # Installs ~/.claude/commands/threats-it.md and ~/.claude/threats-it-support/ (scripts, references, templates).
 # Your organisation profile in ~/.claude/threats-it/ is never read, written, moved or removed here.
@@ -17,6 +19,8 @@ REC="$SUP/INSTALLED"   # sha256 and path (relative to ~/.claude) of every file t
 
 overwrite=0
 [ "${1:-}" = "--overwrite" ] && overwrite=1
+check_only=0
+[ "${1:-}" = "--check" ] && check_only=1
 
 die() { echo "threats-it: $*" >&2; exit 1; }
 sha() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi; }
@@ -38,6 +42,31 @@ if [ -z "$src" ]; then
   src="$tmp/r"
 fi
 ver="$(tr -d '[:space:]' < "$src/VERSION")"
+
+# --- --check: compare what is installed with the latest, file by file, and change nothing -----------
+# By content, not only by version number: a file edited after installing, or a release that changed a file
+# without a new number, is still a difference.
+if [ "$check_only" -eq 1 ]; then
+  have="none"; [ -f "$SUP/VERSION" ] && have="$(tr -d '[:space:]' < "$SUP/VERSION")"
+  differ=()
+  cmp -s "$src/commands/threats-it.md" "$CMD" || differ+=("commands/threats-it.md")
+  cmp -s "$src/VERSION" "$SUP/VERSION" || differ+=("threats-it-support/VERSION")
+  while IFS= read -r f; do
+    rel="${f#"$src/support"/}"
+    cmp -s "$f" "$SUP/$rel" || differ+=("threats-it-support/$rel")
+  done < <(find "$src/support" -type f ! -name '*.pyc' ! -name .DS_Store ! -path '*/__pycache__/*' | LC_ALL=C sort)
+  if [ "${#differ[@]}" -eq 0 ]; then
+    echo "/threats-it $have is up to date: every installed file matches the latest."
+    exit 0
+  fi
+  echo "Update available: installed $have, latest $ver. ${#differ[@]} installed files are missing or differ from the latest:"
+  printf '  %s\n' "${differ[@]}"
+  if [ "$have" != "none" ] && [ "$have" != "$ver" ] && [ -f "$src/CHANGELOG.md" ]; then
+    echo "What is new since $have:"
+    awk -v have="$have" '/^## / { if ($2 == have) exit; on = 1 } on' "$src/CHANGELOG.md"
+  fi
+  exit 2
+fi
 
 # --- refuse to overwrite an installed file someone changed --------------------------------------------
 # A file is ours to replace when it is what we installed last time (INSTALLED), make-it's unchanged copy
