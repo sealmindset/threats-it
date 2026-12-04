@@ -3,12 +3,12 @@
 ## E01 · Bugs  _[backlog]_
 _in-progress 1 · backlog 1 · done 2_
 
-**Now fixing:** S5
-**Shipping:** —
+**Now fixing:** —
+**Shipping:** S5
 **Next up:** S4
 
 ### in-progress (1)
-- ⚡E01-S5 · "Write threat cards one file at a time and assemble model.json and threat-model.md with a script" — **Cause found**  _[threats-it] P1_ [L] →solo
+- ⚡E01-S5 · "Write threat cards one file at a time and assemble model.json and threat-model.md with a script" — **Fix ready**  _[threats-it] P1_ [L] →solo
 
 ### backlog (1)
 - ⚡E01-S4 · "Run the first real threat model with /threats-it model <subject> (v1.1.0…" — **Reported**  _[] P2_

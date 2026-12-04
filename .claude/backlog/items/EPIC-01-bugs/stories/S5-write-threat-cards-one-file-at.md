@@ -3,7 +3,7 @@ id: E01-S5
 title: "Write threat cards one file at a time and assemble model.json and threat-model.md with a script"
 type: breakfix
 status: in-progress
-stage: Cause found
+stage: Fix ready
 category: threats-it
 priority: P1
 size: L
@@ -11,6 +11,9 @@ mode: solo
 parent: E01
 created: 2026-12-04
 updated: 2026-12-04
+pr: [3]
+signal: a real /threats-it model run finishes, with one file per card in data/derived/threats/ and threat-model.md written by model_build.py
+files: [support/scripts/model_build.py, support/templates/build.sh, support/references/threat-model.md, commands/threats-it.md]
 ---
 
 ## Goal
