@@ -1,6 +1,6 @@
 #!/bin/sh
 # Rebuild the report pair from archived data. Markdown is the source of truth; dist/*.pdf are build products.
-#   raw data -> derived JSON (project scripts) -> appendix.md -> pair check -> PDFs
+#   raw data -> derived JSON (project scripts) -> appendix.md -> table of what ran -> pair check -> PDFs
 # Tenant evidence is collected separately (online, read-only) with the threats-it scripts.
 set -eu
 cd "$(dirname "$0")/.."
@@ -22,6 +22,8 @@ fi
 if [ -f data/derived/model.json ]; then
   python3 -I "$SKILL/scripts/check_model.py" .
 fi
+# The one table of what ran, written into technical.md from the run's own files; check_pair.py then holds it to them.
+python3 -I "$SKILL/scripts/what_ran.py" .
 if [ -f data/derived/headline.json ]; then
   python3 -I "$SKILL/scripts/check_pair.py" briefing.md technical.md data/derived/headline.json
 else

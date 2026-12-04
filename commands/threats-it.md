@@ -78,7 +78,8 @@ and `weasyprint` for PDFs. No tenant access → run phases 0–4 and 6–9 as a 
 | `findings_sources.py <dir> [--since D]` | Findings the organisation's tools already hold, every rating: Secure Score, Defender for Cloud assessments, Defender XDR alerts and incidents, AuditGitHub (`AUDITGITHUB_API_URL` / `AUDITGITHUB_API_KEY`); each source saved with its status |
 | `check_paths.py <project>` | Paths built from small findings: every link in evidence and confirmed, status "not exercised" unless a person's test record says otherwise, a break and a test plan per path |
 | `check_model.py <project>` | Threat model: every verdict rests on a check in evidence, "not assessed" otherwise; verified technique ids; examples with an archived source or none; every category covered; the last round added nothing |
-| `check_pair.py briefing.md technical.md [headline.json]` | Briefing figures/dates/CVEs ⊂ companion; headline values pinned |
+| `what_ran.py <project>` | Writes the one table of what ran into `technical.md`, from the run's own files: one row per search, where, and found something / found nothing / FAILED / NOT ASSESSED with the reason. No search, no judgement |
+| `check_pair.py briefing.md technical.md [headline.json]` | Briefing figures/dates/CVEs ⊂ companion; headline values pinned; the table of what ran is there once and matches the run's files |
 
 **A failed query is not a result.** `attack_ids.py`, `tenant_access.py`, `hunt.py`, `hunt_web.py`, `exposure.py`,
 `sentinel_coverage.py` and `findings_sources.py` follow one rule: a query that did not answer is named at the end of
@@ -190,8 +191,14 @@ the assess script; `openvex.py` renders and validates it.
 
 **7 — Reports.** Write `briefing.md` and `technical.md` together from the derived JSON
 (`references/report-standard.md`), generate `appendix.md` with `scripts/appendix.py`, generate
-`data/derived/headline.json`, then `./scripts/build.sh` (OpenVEX → pair check → PDFs). Read the PDFs back to check
-tables and diagrams render.
+`data/derived/headline.json`, then `./scripts/build.sh` (OpenVEX → table of what ran → pair check → PDFs). With
+tenant evidence or an ATT&CK check in `data/`, put these two lines in `technical.md` under S0, with nothing between
+them; `what_ran.py` writes the one table of what ran there on every build, and it is never typed or edited by hand:
+
+    <!-- what ran: written by what_ran.py from the run's files, do not edit -->
+    <!-- end of what ran -->
+
+Read the PDFs back to check tables and diagrams render.
 
 **8 — Independent fact-check.** Fresh `general-purpose` agent with the prompt in `references/fact-check.md`. Tell
 the user the severity counts and top issues; fix all of them (re-query for scope problems), rebuild, and run a second
@@ -207,6 +214,8 @@ environment.
 - Raw evidence archived with hashes; every figure traceable; `check_pair.py` passes.
 - Each attack has a diagram, a verified-ATT&CK stage table, organisation telemetry/result and rule state.
 - IOC verdict states exactly which tables, windows and workspaces were searched, and what could not be.
+- The technical companion holds the one table of what ran, written by `what_ran.py`: every search with where it ran
+  and its result, and nothing failed or not assessed reads as found nothing.
 - The hunt ran on an account whose token held only read-only directory roles, or the analyst's go-ahead is stated
   in both documents.
 - Every failed query and every workspace with no access (`failed_queries` in any script's output) is in both

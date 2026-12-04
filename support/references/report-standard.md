@@ -49,7 +49,11 @@ Minimum jargon; define any term in place. No product deep-dives — those live i
 ## Technical companion (`technical.md`)
 **Part A — <Org>** (when tenant evidence was collected):
 - S0 Method, identity and access (collector, snapshot, token claims, probe results with error text, workspaces with
-  retention and Sentinel onboarding, licences).
+  retention and Sentinel onboarding, licences). Then **What ran**: the one table of every search, where it ran
+  and its result (found something / found nothing / FAILED / NOT ASSESSED with the reason), written by
+  `what_ran.py` from the run's files between its two marker lines. It is in the companion, not the briefing, and
+  carries no time, account or version. Never typed or edited: `check_pair.py` fails a table that is missing or
+  differs from the files.
 - S1 Attack chains, behaviours and <Org> visibility (references/attack-chains.md: diagram + stage table per chain,
   rule-state method, workspace-wide rule counts, "what the chains have in common").
 - S2 IOC verdict (table: indicator | query name | scope (tables, window, workspace) | result; then notes on any hits,
@@ -87,7 +91,7 @@ statements, machines below fix, repositories, directory exposure tables, audit s
 product presence); raw-file SHA-256 manifest; a "deliberately omitted" list.
 
 ## Build and checks
-`scripts/build.sh`: project derivation scripts → OpenVEX → `check_pair.py` → pandoc/WeasyPrint PDFs into `dist/`.
+`scripts/build.sh`: project derivation scripts → OpenVEX → `what_ran.py` → `check_pair.py` → pandoc/WeasyPrint PDFs into `dist/`.
 A step that fails stops the build; no PDF or OpenVEX file from an earlier run is left, and an empty PDF is a failure.
 Tune pipe-table column widths with dash counts in the separator row; continued numbered lists need the
 `ol[start]` CSS already in `templates/pdf.css`.

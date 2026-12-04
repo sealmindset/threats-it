@@ -7,11 +7,16 @@ Rule 2 (optional): headline.json is a list of {"label", "value", "in_brief": boo
 whole token) in the companion, and in the briefing when in_brief is true. Generate headline.json from the
 derived data so a change in the evidence cannot leave the prose stale.
 Also checks that the briefing names the companion file.
+Rule 3: when the project beside the companion holds run files (what_ran.py), the companion carries the one table of
+what ran, exactly as those files give it: a row missing, added or changed fails.
 """
 import json
 import os
 import re
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import what_ran  # noqa: E402
 
 brief_p, tech_p = sys.argv[1], sys.argv[2]
 brief, tech = open(brief_p, encoding="utf-8").read(), open(tech_p, encoding="utf-8").read()
@@ -57,6 +62,11 @@ if len(sys.argv) > 3:
             fail.append(f"{h['label']} '{v}' missing from {os.path.basename(tech_p)}")
         if h.get("in_brief") and not has(brief, v):
             fail.append(f"{h['label']} '{v}' missing from {os.path.basename(brief_p)}")
+ran = what_ran.block(os.path.dirname(os.path.abspath(tech_p)))
+if ran and (ran not in tech or tech.count(what_ran.HEAD) != 1):
+    gone = [r for r in ran.splitlines() if r not in tech.splitlines()]
+    fail.append(f"the table of what ran in {os.path.basename(tech_p)} is missing, is there twice, or differs from the run's files "
+                f"(run what_ran.py); {len(gone)} of its rows are not there as the files give them" + (f", the first: {gone[0]}" if gone else ""))
 if os.path.basename(tech_p) not in brief:
     fail.append(f"briefing does not name the companion file {os.path.basename(tech_p)}")
 if fail:
