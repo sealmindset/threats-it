@@ -10,6 +10,8 @@ mode: solo
 parent: E01
 created: 2026-12-04
 updated: 2026-12-04
+pr: [4]
+signal: /threats-it update on a computer with an older version ends on the new version, with what is new shown first
 ---
 
 ## Goal
