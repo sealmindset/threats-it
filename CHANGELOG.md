@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.5.0 -- 2026-12-04
+
+A threat model now says which few mitigations remove the most threats, and in what order to fund them.
+
+- New mitigation map next to the cards (`data/derived/mitigation-map/`): every mitigation of every card is mapped
+  to a deployable project as resolves (naming the dependency it breaks), reduces or detects.
+- New `model_leverage.py`, used by `model_build.py`: per project, the threat and instance pairs it resolves, split
+  by verdict; a greedy funding order with cumulative figures; overlaps; and the pairs no project resolves.
+- `threat-model.md` gains "Where to start" at the top and "Mitigation leverage" lower down, and the run writes
+  `leverage-appendix.md`. Every figure comes from `data/derived/leverage.json`; none is typed.
+- `check_model.py` Rule 8 fails the build on a mitigation missing from the map, an id that does not exist, a
+  `resolves` with no dependency, a project with no owner role, or a document that differs from the derived data.
+- A model written from `model-head.json` that has an instance must now have a map. A model with no instance, and
+  a 1.1.x project with a hand-written `model.json`, build as before.
+
 ## 1.4.0 -- 2026-12-04
 
 `/threats-it --tpra <vendor>` writes a third-party risk assessment of one vendor.

@@ -55,7 +55,10 @@ Check claim by claim. Flag:
    or proven; "not susceptible" worded as safe or secure; a verdict from code alone not worded as about the
    code. Also flag: a real-world example whose archived source does not describe that technique, that victim or
    that date; a technique name that differs from the verified one; two cards that are one weakness and one fix;
-   a generic model that reads as a finding about <Org>.
+   a generic model that reads as a finding about <Org>. For the
+   mitigation map, work from the cards and `data/derived/mitigation-map/` only, not the conclusions: check that each
+   `resolves` really breaks the named dependency for that instance, and flag as high one that does not (it only
+   lowers likelihood or impact, it applies to another platform, or the dependency would still hold); a cost or effort with no evidence.
 12. Vendor assessments: read `data/derived/tpra.json`. Flag as high: an incident called confirmed whose primary
    source is not the vendor, a regulator or a breach notice, or does not describe that incident; a reported
    incident worded as fact; an area rated high on reported incidents alone; an exposure of the organisation's own
