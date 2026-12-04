@@ -6,7 +6,7 @@ set -eu
 cd "$(dirname "$0")/.."
 SKILL="${THREATS_IT:-$HOME/.claude/threats-it-support}"
 # Whatever step fails below, no PDF or OpenVEX file from an earlier run may be left looking like this run's result.
-rm -f dist/briefing.pdf dist/technical.pdf dist/appendix.pdf dist/test-plan.pdf dist/threat-model.pdf dist/openvex.json
+rm -f dist/briefing.pdf dist/technical.pdf dist/appendix.pdf dist/test-plan.pdf dist/threat-model.pdf dist/tpra.pdf dist/vendor-questions.pdf dist/conditions.pdf dist/openvex.json
 
 # Project-specific derivation steps (create these per threat; each reads data/raw and writes data/derived)
 for step in scripts/extract.py scripts/assess.py scripts/appendix.py; do
@@ -25,9 +25,13 @@ fi
 if [ -f data/derived/model.json ]; then
   python3 -I "$SKILL/scripts/check_model.py" .
 fi
-if [ -f data/derived/model.json ] && [ ! -f briefing.md ] && [ ! -f technical.md ]; then
-  # A `model` run writes threat-model.md and no report pair (references/report-standard.md): there is no pair to check.
-  echo "no briefing.md or technical.md: a threat model on its own, no report pair to check"
+if [ -f data/derived/tpra-head.json ]; then  # a vendor assessment and its three documents, from its small files
+  python3 -I "$SKILL/scripts/tpra_build.py" .
+  python3 -I "$SKILL/scripts/check_tpra.py" .
+fi
+if { [ -f data/derived/model.json ] || [ -f data/derived/tpra-head.json ]; } && [ ! -f briefing.md ] && [ ! -f technical.md ]; then
+  # A `model` or `--tpra` run writes its own documents and no report pair (references/report-standard.md): there is no pair to check.
+  echo "no briefing.md or technical.md: a threat model or a vendor assessment on its own, no report pair to check"
 else
   # The one table of what ran, written into technical.md from the run's own files; check_pair.py then holds it to them.
   python3 -I "$SKILL/scripts/what_ran.py" .
@@ -39,7 +43,7 @@ else
 fi
 
 mkdir -p dist
-for doc in briefing technical appendix test-plan threat-model; do
+for doc in briefing technical appendix test-plan threat-model tpra vendor-questions conditions; do
   [ -f "$doc.md" ] || continue
   log=$(mktemp)
   if ! pandoc "$doc.md" --from markdown+pipe_tables+yaml_metadata_block --standalone \

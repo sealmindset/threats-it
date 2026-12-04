@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.4.0 -- 2026-12-04
+
+`/threats-it --tpra <vendor>` writes a third-party risk assessment of one vendor.
+
+- It takes a vendor and, optionally, links or notes as leads, then searches for more. It looks for the vendor
+  read-only in the tenant, the AWS account and the code: found means an existing-vendor report that can show the
+  organisation's own exposure, not found means a pre-contract report.
+- Seven areas (incident history, data handling, access and integration, fourth parties, platform exposure,
+  resilience, compliance claims), each rated High, Medium, Low or Not assessed on its findings, with the
+  conditions that would lower it.
+- An incident is Confirmed only with a primary source (the vendor, a regulator, a breach notice). Otherwise it is
+  "Reported, not confirmed", stays in the report, and never makes an area high by itself.
+- Three documents and PDFs: `tpra.md`, `vendor-questions.md` (what public evidence could not settle) and
+  `conditions.md` (contract terms to ask for, settings to change). A re-check date. Confluence is offered after
+  the fact-check, asked every time.
+- New `vendor_lookup.py`: the only lookups made against a vendor's own domain (DNS, TLS certificate, home page
+  headers, `security.txt`), once each, no redirect followed. Nothing of the vendor's is scanned or tested.
+- Written in small files, one per incident and per area; new `tpra_build.py` assembles them and writes the
+  documents, and new `check_tpra.py` refuses an assessment that claims more than its evidence. `build.sh` runs both.
+
 ## 1.3.1 -- 2026-12-04
 
 - `install.sh` and `install.ps1` refuse an argument they do not know (exit 1, the argument named, nothing changed).
