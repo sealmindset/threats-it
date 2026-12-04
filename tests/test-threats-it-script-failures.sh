@@ -51,6 +51,7 @@ while [ $# -gt 0 ]; do [ "$1" = -o ] && { out="$2"; shift; }; shift; done
 echo partial > "$out"; echo "Error producing PDF." >&2; exit 43
 SH
 chmod +x "$t/bin/pandoc"
+python3 -I "$root/tests/stand-in/add_references.py" "$proj"  # every report carries its references (tests/stand-in/add_references.py)
 set +e; PATH="$t/bin:$PATH" THREATS_IT="$TI" sh "$proj/scripts/build.sh" >/dev/null 2>"$t/build.err"; rc=$?; set -e
 check "a pandoc failure stops the build with exit 1" [ "$rc" = 1 ]
 check "it says which PDF was not built" grep -q "FAILED: dist/briefing.pdf was not built" "$t/build.err"
@@ -60,6 +61,7 @@ cat > "$t/bin/pandoc" <<'SH'
 while [ $# -gt 0 ]; do [ "$1" = -o ] && { out="$2"; shift; }; shift; done
 echo "WARNING: a font fell back" >&2; echo pdf > "$out"
 SH
+python3 -I "$root/tests/stand-in/add_references.py" "$proj"  # every report carries its references (tests/stand-in/add_references.py)
 set +e; PATH="$t/bin:$PATH" THREATS_IT="$TI" sh "$proj/scripts/build.sh" >"$t/build.out" 2>&1; rc=$?; set -e
 built() { [ "$rc" = 0 ] && [ -s "$proj/dist/briefing.pdf" ] && [ -s "$proj/dist/technical.pdf" ]; }
 check "a pandoc that succeeds builds both PDFs (exit 0)" built

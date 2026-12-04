@@ -25,6 +25,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import model_leverage  # noqa: E402
+import refs_build  # noqa: E402
 
 NOT_SHOWN = ("The list of threats is reasoned, not measured: a threat nobody thought of is not on it. Likelihood is an "
              "assessment for the unprotected case. Verdicts cover only the instances found, and only what this run could "
@@ -75,7 +76,7 @@ def rows(threat, names):
         yield names.get(v.get("instance"), v.get("instance")), WORDS.get(v.get("verdict"), v.get("verdict")), decided, proof
 
 
-def render(root, m, leverage=None):
+def render(root, m, leverage=None, refs=None):
     """threat-model.md. leverage: model_leverage.render()'s texts, when the run has a mitigation map."""
     names = {i.get("id"): i.get("name") for i in m.get("instances") or []}
     verified = {}
@@ -93,6 +94,8 @@ def render(root, m, leverage=None):
         out += [f"| {cell(i.get('name'))} | `{i.get('presence_evidence')}` |" for i in m["instances"]]
     else:
         out += [f"No instance of the subject was found in the environment: this is a {GENERIC}."]
+    if refs:  # what the ids mean and which frameworks this relates to (refs_build.py), before anything uses an id
+        out += ["", refs["block"]]
     if leverage:
         out += ["", leverage["start"]]
     out += ["", "## Threats and verdicts", "", "| Threat | Title | Instance | Verdict |", "|---|---|---|---|"]
@@ -149,19 +152,20 @@ if __name__ == "__main__":
         if os.path.exists(path):
             os.remove(path)
     model = load(root)
+    with open(made[0], "w", encoding="utf-8") as f:
+        json.dump(model, f, indent=1, ensure_ascii=False)
+    refs = refs_build.build(root)  # reads the model.json just written; None when the run has no references-head.json
     texts, mapped = None, model_leverage.load(root)
     if mapped:
         faults = model_leverage.problems(model, *mapped)
         if faults:
             sys.exit("\n".join(f"model_build: mitigation map: {x}" for x in faults))
         lev = model_leverage.compute(model, *mapped)
-        texts = model_leverage.render(model, mapped[0], lev)
+        texts = model_leverage.render(model, mapped[0], lev, refs["id_lines"] if refs else ())
         with open(made[2], "w", encoding="utf-8") as f:
             json.dump(lev, f, indent=1, ensure_ascii=False)
         with open(made[3], "w", encoding="utf-8") as f:
             f.write(texts["appendix"])
-    with open(made[0], "w", encoding="utf-8") as f:
-        json.dump(model, f, indent=1, ensure_ascii=False)
     with open(made[1], "w", encoding="utf-8") as f:
-        f.write(render(root, model, texts))
+        f.write(render(root, model, texts, refs))
     print(f"model_build: {len(model['threats'])} cards in data/derived/model.json and threat-model.md")

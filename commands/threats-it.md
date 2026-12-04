@@ -112,6 +112,8 @@ and `weasyprint` for PDFs. No tenant access → run phases 0–4 and 6–9 as a 
 | `check_tpra.py <project>` | Vendor assessment: "confirmed" needs a primary source, a reported incident alone never makes an area high, an exposure of ours needs tenant, AWS or code evidence, every rating has a finding, and the three documents are exactly what the script wrote |
 | `model_leverage.py` | Threat model: not run by hand. Used by `model_build.py` and `check_model.py` to work out, from the mitigation map, which projects resolve the most threat and instance pairs and in what order to fund them |
 | `check_model.py <project>` | Threat model: every verdict rests on a check in evidence, "not assessed" otherwise; verified technique ids; examples with an archived source or none; every category covered; the last round added nothing |
+| `refs_build.py <project>` | Writes `data/derived/references.json` and, into the documents, what the run's own ids mean and the Frameworks table, from the derived data and `references-head.json`. Never typed |
+| `check_refs.py <project>` | Every run: the run's own ids are defined wherever they appear and use no published prefix; each framework is used, same shape, comparable or not used, with its archived source, lines and a word-for-word quote; no "based on" for a framework that was not used |
 | `what_ran.py <project>` | Writes the one table of what ran into `technical.md`, from the run's own files: one row per search, where, and found something / found nothing / FAILED / NOT ASSESSED with the reason. No search, no judgement |
 | `check_pair.py briefing.md technical.md [headline.json]` | Briefing figures/dates/CVEs ⊂ companion; headline values pinned; the table of what ran is there once and matches the run's files |
 
@@ -243,7 +245,11 @@ the assess script; `openvex.py` renders and validates it.
 
 **7 — Reports.** Write `briefing.md` and `technical.md` together from the derived JSON
 (`references/report-standard.md`), generate `appendix.md` with `scripts/appendix.py`, generate
-`data/derived/headline.json`, then `./scripts/build.sh` (OpenVEX → table of what ran → pair check → PDFs). With
+`data/derived/headline.json`, then `./scripts/build.sh` (OpenVEX → identifiers and frameworks → table of what ran →
+pair check → `check_refs.py` → PDFs). Before the build, in every kind of run: `scripts/fetch_frameworks.sh`
+archives the framework sources, and `data/derived/references-head.json` says how the report relates to each
+(`references/frameworks.md`: the four relations, the wording rules, the usual rows per kind of run). `technical.md`
+carries the two marker lines from that file under S0; the briefing carries the generated id and method lines. With
 tenant evidence or an ATT&CK check in `data/`, put these two lines in `technical.md` under S0, with nothing between
 them; `what_ran.py` writes the one table of what ran there on every build, and it is never typed or edited by hand:
 
@@ -278,6 +284,9 @@ environment.
   its last round added nothing.
 - A vendor assessment passes `check_tpra.py`: every rating rests on a finding in evidence, an unconfirmed incident
   keeps its label, and the three documents are the script's.
+- `check_refs.py` passes: every id the run made up is defined where it appears, and every framework is named with
+  its relation (used, same shape, comparable, not used), its archived source and its lines. Nothing is "based on" a
+  framework that was only compared.
 - VEX validates; OpenVEX written; briefing VEX table matches it.
 - Markdown and PDFs for briefing, technical companion and appendix in `dist/`.
 - Fact-check findings applied; commit made; the user told what is time-sensitive (retention clocks, KEV deadlines).

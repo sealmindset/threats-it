@@ -84,11 +84,12 @@ try:
     open(proj + "/technical.md", "w").write(TECH)
 
     # ---- Part 1: the build writes the table, from the run's files only ---------------------------------------------
+    subprocess.run([sys.executable, "-I", TI + "/../tests/stand-in/add_references.py", proj], check=True)  # every report carries its references
     rc, out = tool("sh", "scripts/build.sh")
     check("build.sh: builds with the table written and the pair check passing (exit 0)", rc == 0 and "pair check passed" in out)
     tech = open(proj + "/technical.md").read()
     check("the table is in technical.md, once, between its two lines, and the rest of the document is untouched",
-          tech.count("| What ran | Where | Result |") == 1 and tech.startswith(TECH[:TECH.index(START)]) and tech.endswith(TECH[TECH.index(END):]))
+          tech.count("| What ran | Where | Result |") == 1 and tech.startswith(TECH[:TECH.index(START)]) and tech.split("\n<!-- identifiers and frameworks")[0].endswith(TECH[TECH.index(END):]))  # the references text follows, in its own two lines
     body = tech[tech.index(START):tech.index(END)].splitlines()[3:]
     cells = [tuple(c.strip() for c in re.split(r"(?<!\\)\|", r)[1:-1]) for r in body]
     table = {(c[0], c[1]): c[2] for c in cells}
@@ -125,6 +126,7 @@ try:
     check("no time, no account and no version in the table", not re.search(r"\d{4}-\d\d-\d\dT|analyst@|Stand-in CLI|v18\.0", block))
     check("no tenant id in the table", "00000000-aaaa-4bbb-8ccc-00000000dddd" not in block)
     check("the PDF is built from the companion that holds the table", "| audit_sweep | ws-a | FAILED (HTTP 500) |" in open(proj + "/dist/technical.pdf").read())
+    subprocess.run([sys.executable, "-I", TI + "/../tests/stand-in/add_references.py", proj], check=True)  # every report carries its references
     rc, out = tool("sh", "scripts/build.sh")
     check("a second build leaves the same table (nothing is added twice)", rc == 0 and open(proj + "/technical.md").read() == tech)
 

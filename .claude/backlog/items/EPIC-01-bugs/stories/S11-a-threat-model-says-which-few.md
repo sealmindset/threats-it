@@ -10,6 +10,8 @@ mode: solo
 parent: E01
 created: 2026-12-04
 updated: 2026-12-04
+pr: [7]
+signal: a real model with instances builds with its mitigation map and passes check_model.py and the fact-check
 ---
 
 ## Goal

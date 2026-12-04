@@ -29,6 +29,9 @@ if [ -f data/derived/tpra-head.json ]; then  # a vendor assessment and its three
   python3 -I "$SKILL/scripts/tpra_build.py" .
   python3 -I "$SKILL/scripts/check_tpra.py" .
 fi
+# What the run's own ids mean and which published frameworks it relates to: written from the derived data into
+# data/derived/references.json and technical.md (the model and the vendor assessment got theirs above).
+python3 -I "$SKILL/scripts/refs_build.py" .
 if { [ -f data/derived/model.json ] || [ -f data/derived/tpra-head.json ]; } && [ ! -f briefing.md ] && [ ! -f technical.md ]; then
   # A `model` or `--tpra` run writes its own documents and no report pair (references/report-standard.md): there is no pair to check.
   echo "no briefing.md or technical.md: a threat model or a vendor assessment on its own, no report pair to check"
@@ -41,6 +44,8 @@ else
     python3 -I "$SKILL/scripts/check_pair.py" briefing.md technical.md
   fi
 fi
+
+python3 -I "$SKILL/scripts/check_refs.py" .
 
 mkdir -p dist
 for doc in briefing technical appendix test-plan threat-model leverage-appendix tpra vendor-questions conditions; do

@@ -44,12 +44,19 @@ It must not read like a newspaper. Order:
    inference vs evidence, staleness, retention clocks, read-only, and the account: its token held no directory
    role beyond read-only ones, or, when `access.json` has `identity.privileged_go_ahead` true, it held the roles
    in `identity.roles_not_read_only` and the analyst gave the go-ahead).
+Any id of the run's own that the briefing names (a threat, a VEX statement, an incident) is defined by its
+generated line, on a line of its own, with no verdict on it. Under "what we are not claiming" goes the one
+generated line that says the method is the skill's own, names only the frameworks that were **used**, and points
+to `technical.md`, under Frameworks (`frameworks.md`, section 7). Neither is reworded.
 Minimum jargon; define any term in place. No product deep-dives — those live in the companion.
 
 ## Technical companion (`technical.md`)
 **Part A — <Org>** (when tenant evidence was collected):
 - S0 Method, identity and access (collector, snapshot, token claims, probe results with error text, workspaces with
-  retention and Sentinel onboarding, licences). Then **What ran**: the one table of every search, where it ran
+  retention and Sentinel onboarding, licences). Then **Identifiers** and **Frameworks**: what each of
+  the run's own ids means, the published ids cited with their version and counts, and the table `Framework |
+  Relation | In this report | Source and lines`, written by `refs_build.py` between its two marker lines and never
+  typed (`frameworks.md`). Then **What ran**: the one table of every search, where it ran
   and its result (found something / found nothing / FAILED / NOT ASSESSED with the reason), written by
   `what_ran.py` from the run's files between its two marker lines. It is in the companion, not the briefing, and
   carries no time, account or version. Never typed or edited: `check_pair.py` fails a table that is missing or
@@ -80,13 +87,13 @@ the organisation. Each path with its status, what must be in place before anyone
 
 ## Vendor assessment (`tpra.md`, `vendor-questions.md`, `conditions.md`) — a `--tpra` run
 `references/tpra.md`. Its own three files and PDFs, written by `tpra_build.py` from the assessment's small files
-and never by hand: the ratings for the seven areas, the incidents with their status, each area with its findings,
+and never by hand: the Identifiers paragraph and the Frameworks table, the ratings for the seven areas, the incidents with their status, each area with its findings,
 conditions and open questions, the re-check date, and what it does not show. No briefing, technical companion or
 VEX is written in a `--tpra` run.
 
 ## Threat model (`threat-model.md`) — when a subject was modelled
 `references/threat-model.md`. Its own file and PDF, written by `model_build.py` from the model's small files and
-never by hand: header, Where to start (the projects to fund first, `references/threat-model.md` section 7), one
+never by hand: header, the Identifiers paragraph and the Frameworks table (`frameworks.md`), Where to start (the projects to fund first, `references/threat-model.md` section 7), one
 table of every threat with its verdict, every card with its Susceptibility table,
 coverage, and what it does not show. In a `model` run it is the main document, and the briefing and companion are written
 only if the user asks for them (then `check_pair.py` applies as usual). In a threat-feed run the briefing carries
@@ -96,10 +103,23 @@ threat carries its verdict.
 ## Appendix (`appendix.md`) — generated only
 CVE table with applicability; IOC tables; MSRC batch tables and fixed builds; KEV context; org sections (full VEX
 statements, machines below fix, repositories, directory exposure tables, audit sweep, rule states by chain,
-product presence); raw-file SHA-256 manifest; a "deliberately omitted" list.
+product presence); a SHA-256 manifest of every file under `data/raw/` and `data/curated/` (a transcription is
+evidence too, and a framework row may rest on one); a "deliberately omitted" list.
+
+## Identifiers and frameworks (`data/derived/references.json`) — every run
+Written by `refs_build.py` from the derived data and `data/derived/references-head.json` (`frameworks.md`); every
+count in it is computed, none is typed. `check_refs.py` fails the build when it is missing, stale or wrong.
+- `method`: the skill's reference file the run followed.
+- `identifiers`: one entry per id scheme the run made up: `prefix`, `stands_for`, `kind` (threat, dependency,
+  instance, project, incident, VEX statement, finding, path), `first`, `last`, `count`, `own` (always true).
+- `published_ids`: one entry per published scheme the derived data cites: `scheme`, `version`, `ids` (distinct
+  ids), `items_carrying` (threats that carry one; null when the run has no threat model).
+- `frameworks`: one row per framework: `name`, `version`, `relation` (`used`, `same_shape`, `comparable` or
+  `not_used`), `in_this_report`, `limits` (required for same shape and comparable), `source` (a file under
+  `data/raw/` or `data/curated/`), `lines`, `quote`; or, with no source, `not_assessed` and the reason.
 
 ## Build and checks
-`scripts/build.sh`: project derivation scripts → OpenVEX → `what_ran.py` → `check_pair.py` → pandoc/WeasyPrint PDFs into `dist/`.
+`scripts/build.sh`: project derivation scripts → OpenVEX → `refs_build.py` → `what_ran.py` → `check_pair.py` → `check_refs.py` → pandoc/WeasyPrint PDFs into `dist/`.
 A step that fails stops the build; no PDF or OpenVEX file from an earlier run is left, and an empty PDF is a failure.
 Tune pipe-table column widths with dash counts in the separator row; continued numbered lists need the
 `ol[start]` CSS already in `templates/pdf.css`.

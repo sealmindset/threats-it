@@ -39,8 +39,9 @@ dir="$base/$1-$2"
 mkdir -p "$dir"/data/raw "$dir"/data/curated "$dir"/data/derived "$dir"/scripts "$dir"/dist
 cp "$here/templates/build.sh" "$dir/scripts/build.sh"
 cp "$here/templates/pdf.css" "$dir/scripts/pdf.css"
+cp "$here/templates/fetch_frameworks.sh" "$dir/scripts/fetch_frameworks.sh"
 cp "$here/scripts/html2text.py" "$dir/scripts/html2text.py"
-chmod +x "$dir/scripts/build.sh"
+chmod +x "$dir/scripts/build.sh" "$dir/scripts/fetch_frameworks.sh"
 printf '__pycache__/\n*.pyc\n.DS_Store\n' > "$dir/.gitignore"
 cat > "$dir/README.md" <<EOF
 # $1 $2 — threats-it assessment

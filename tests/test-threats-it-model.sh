@@ -113,6 +113,7 @@ PY
 # stop for a briefing or a technical companion that the run never writes. A pair that is half there is still checked.
 mkdir -p "$proj/scripts" "$proj/bin"; cp "$T/templates/build.sh" "$proj/scripts/build.sh"
 printf '%s\n' '#!/bin/sh' 'while [ $# -gt 1 ]; do [ "$1" = "-o" ] && out="$2"; shift; done; echo pdf > "$out"' > "$proj/bin/pandoc"; chmod +x "$proj/bin/pandoc"
+python3 -I "tests/stand-in/add_references.py" "$proj"  # every report carries its references (tests/stand-in/add_references.py)
 if out="$(PATH="$proj/bin:$PATH" THREATS_IT="$PWD/$T" sh "$proj/scripts/build.sh" 2>&1)" && [ -s "$proj/dist/threat-model.pdf" ]; then
   echo "ok   a project with only a threat model builds its PDF"; else echo "FAIL a project with only a threat model builds its PDF: $(printf '%s' "$out" | tail -2)"; fail=1; fi
 echo "# Briefing" > "$proj/briefing.md"
@@ -175,6 +176,7 @@ say "a card whose id is not its file name is refused" sh -c "[ '$rc' = 1 ] && pr
 cp "$split/TM2.good" "$split/data/derived/threats/TM2.json"
 # the build runs it first, so the PDF is made from the card files
 mkdir -p "$split/scripts"; cp "$T/templates/build.sh" "$split/scripts/build.sh"; rm -f "$split/data/derived/model.json" "$M"
+python3 -I "tests/stand-in/add_references.py" "$split"  # every report carries its references (tests/stand-in/add_references.py)
 say "the build puts the model together from the card files and makes the PDF" sh -c "PATH='$proj/bin':\"\$PATH\" THREATS_IT='$PWD/$T' sh '$split/scripts/build.sh' >/dev/null 2>&1 && [ -s '$split/dist/threat-model.pdf' ] && [ -s '$M' ]"
 R=$T/references
 flat() { tr '\n' ' ' | tr -s ' '; }

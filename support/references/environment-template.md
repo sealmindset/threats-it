@@ -42,5 +42,8 @@ Owners named in reports by role, not by person: <server team, endpoint team, net
 
 Email style (optional, for covering-email drafts): <length, bullets or not, sign-off>.
 
+Own threat-modeling method pages (links, optional): <the organization's own method or standard for threat
+models; read read-only and listed in each report's Frameworks table, usually as "not used">.
+
 Reference implementation of a full run: <path to a previous threats-it project, for shape and depth>.
 ```

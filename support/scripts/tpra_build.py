@@ -21,6 +21,9 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import refs_build  # noqa: E402
+
 AREAS = {"incident-history": "Incident history", "data-handling": "Data handling",
          "access-integration": "Access and integration", "fourth-parties": "Fourth parties",
          "platform-exposure": "Platform exposure", "resilience": "Resilience", "compliance-claims": "Compliance claims"}
@@ -83,8 +86,8 @@ def finding(f, incidents):
     return f"- {f.get('text')} ({f.get('kind')}) Evidence: `{f.get('evidence')}`"
 
 
-def render(t):
-    """The three documents, as {file name: text}."""
+def render(t, refs=None):
+    """The three documents, as {file name: text}. refs: refs_build.render()'s texts, for the header of tpra.md."""
     env, snap, areas = t.get("environment") or {}, t.get("snapshot"), t.get("areas") or []
     incidents = {i.get("id"): i for i in t.get("incidents") or []}
     out = [NOTE, f"# Third-party risk assessment: {t.get('vendor')}", "",
@@ -97,6 +100,8 @@ def render(t):
                 "No exposure of the organisation's own is claimed anywhere below."]
     else:
         out += [f"The environment was not checked: {env.get('reason')} No exposure of the organisation's own is claimed anywhere below."]
+    if refs:
+        out += ["", refs["block"]]
     out += ["", "## Ratings", "", "| Area | Rating | Why |", "|---|---|---|"]
     out += [f"| {AREAS.get(a.get('area'), a.get('area'))} | {WORDS.get(a.get('rating'), a.get('rating'))} | "
             f"{cell(a.get('reason') if a.get('rating') == 'not assessed' else a.get('basis'))} |" for a in areas]
@@ -148,7 +153,7 @@ if __name__ == "__main__":
     t = load(root)
     with open(os.path.join(root, MADE[0]), "w", encoding="utf-8") as f:
         json.dump(t, f, indent=1, ensure_ascii=False)
-    for name, text in render(t).items():
+    for name, text in render(t, refs_build.build(root)).items():  # build() reads the tpra.json just written
         with open(os.path.join(root, name), "w", encoding="utf-8") as f:
             f.write(text)
     print(f"tpra_build: {len(t['areas'])} areas and {len(t['incidents'])} incidents in data/derived/tpra.json, tpra.md, vendor-questions.md and conditions.md")

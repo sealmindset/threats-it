@@ -91,6 +91,12 @@ carry at least one condition that would lower the rating: a `contract` term to a
 - **A run that stopped** picks up from what is on disk: run `tpra_build.py` to see what is there (it names a
   file that was cut off: write that one again), and go on with the areas not yet written.
 
+- `data/derived/references-head.json`: the method (`references/tpra.md`) and one row per published framework the
+  assessment really cites, each with its archived source (`frameworks.md`). The seven areas are the skill's own
+  list, not a published standard's, and the report says so. `tpra_build.py` puts the Identifiers paragraph (the
+  incident ids `I1`… are this run's own numbering) and the Frameworks table in the header of `tpra.md`;
+  `check_refs.py` fails the build without them.
+
 ## 7. The re-check, and publishing
 
 - The report names a re-check date (a year at most; sooner for a High area) and what would bring it forward: a

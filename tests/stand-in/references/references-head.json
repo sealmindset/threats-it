@@ -1,0 +1,12 @@
+{
+ "method": "references/threat-model.md",
+ "prefixes": {"I": "instance", "U": "use", "A": "agent", "B": "agent"},
+ "published_versions": {"MITRE ATT&CK": "v20.1", "MITRE ATLAS": "5.6.0", "CWE": "4.18", "OWASP list item": "2026"},
+ "frameworks": [
+  {"name": "MITRE ATT&CK", "version": "v20.1", "relation": "used", "in_this_report": "Technique ids on each item come from it.",
+   "source": "data/raw/frameworks-2026-12-04/sources.txt", "lines": [2], "quote": "ATT&CK v20.1"},
+  {"name": "Attack trees (Schneier, 1999)", "version": null, "relation": "same_shape",
+   "in_this_report": "A verdict works like an AND node: every condition must hold.", "limits": "No tree was drawn and no values were propagated.",
+   "source": "data/raw/frameworks-2026-12-04/sources.txt", "lines": [3], "quote": "possible only if all children are possible"}
+ ]
+}

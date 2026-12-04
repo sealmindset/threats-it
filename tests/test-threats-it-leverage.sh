@@ -3,16 +3,16 @@
 # them (owner, 2026-12-04). A synthetic model, 4 threats on 3 instances, with the answers worked out by hand:
 #
 #   verdicts        A1  A2  B1      S = susceptible, U = not assessed, N = not susceptible
-#   T1              S   S   S       12 pairs: 7 S, 3 U, 2 N
-#   T2              S   U   N
-#   T3              S   S   U
-#   T4              U   N   S
-#   P1 (platform A only)  T1 m1 breaks D1 on A1 A2; T2 m1 breaks D1 on A1 A2      -> S 3, U 1, N 0
-#   P2                    T1 m2 breaks D2 on A1 A2 B1; T3 m1 breaks D1 on all     -> S 5, U 1, N 0
-#   P3 (reduces only)     T2 m2, T4 m2                                            -> nothing
-#   P4                    T4 m1 breaks D2 on A2 B1 (A2 is N: no gain)             -> S 1, U 0, N 1
+#   TM1              S   S   S       12 pairs: 7 S, 3 U, 2 N
+#   TM2              S   U   N
+#   TM3              S   S   U
+#   TM4              U   N   S
+#   P1 (platform A only)  TM1 m1 breaks D1 on A1 A2; TM2 m1 breaks D1 on A1 A2      -> S 3, U 1, N 0
+#   P2                    TM1 m2 breaks D2 on A1 A2 B1; TM3 m1 breaks D1 on all     -> S 5, U 1, N 0
+#   P3 (reduces only)     TM2 m2, TM4 m2                                            -> nothing
+#   P4                    TM4 m1 breaks D2 on A2 B1 (A2 is N: no gain)             -> S 1, U 0, N 1
 #   greedy: P2 (5 S, 1 U) -> P1 (1 S, 1 U; beats P4's 1 S, 0 U on the tie) -> P4 (1 S). P3 is never funded.
-#   overlap: P1 and P2 share T1 on A1 and A2 (2 S). Unresolved: T4 on A1 (U).
+#   overlap: P1 and P2 share TM1 on A1 and A2 (2 S). Unresolved: TM4 on A1 (U).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 fail=0
@@ -37,13 +37,13 @@ def card(tid, vs, mitigations):
             "example": None, "impact": "i", "threat_actor": "a", "entry_point": "e", "detection_response": "r", "likelihood": "High",
             "dependencies": [{"id": k, "text": v} for k, v in D.items()], "mitigations": mitigations, "log_monitor": ["watch " + tid],
             "verdicts": [verdict(i, v) for i, v in zip(("A1", "A2", "B1"), vs)]}
-CARDS = [card("T1", "SSS", ["lock settings", "route calls"]), card("T2", "SUN", ["lock settings again", "train people"]),
-         card("T3", "SSU", ["policy on calls"]), card("T4", "UNS", ["sponsor every agent", "remind owners"])]
+CARDS = [card("TM1", "SSS", ["lock settings", "route calls"]), card("TM2", "SUN", ["lock settings again", "train people"]),
+         card("TM3", "SSU", ["policy on calls"]), card("TM4", "UNS", ["sponsor every agent", "remind owners"])]
 HEAD = {"subject": "agents", "kind": "own system", "attack_ids": "data/raw/attack-ids.json", "snapshot": "2026-12-04",
         "instances": [{"id": i, "name": n, "presence_evidence": "data/raw/code/x.json"} for i, n in (("A1", "agent one"), ("A2", "agent two"), ("B1", "other agent"))],
         "rounds": [{"round": 1, "new": 4}, {"round": 2, "new": 0}],
         "categories": [{"category": c, "none_because": "no such part"} for c in CATS]}
-HEAD["categories"][7] = {"category": "Configuration", "threats": ["T1", "T2", "T3", "T4"]}
+HEAD["categories"][7] = {"category": "Configuration", "threats": ["TM1", "TM2", "TM3", "TM4"]}
 def proj_(pid, name, tag, **more):
     return dict({"id": pid, "name": name, "owner_role": "the platform owner", "tag": tag, "involves": "what is involved",
                  "purchase": "nothing to buy", "effort": "not estimated", "settles": "a pilot on one device"}, **more)
@@ -55,10 +55,10 @@ def m(n, text, project, effect, instances, breaks=None):
          "reason": f"It makes this false: {D[breaks]}" if breaks else "It lowers likelihood only."}
     return dict(e, breaks=breaks) if breaks else e
 ALL = ["A1", "A2", "B1"]
-MAP = {"T1": [m(1, "lock settings", "P1", "resolves", ["A1", "A2"], "D1"), m(2, "route calls", "P2", "resolves", ALL, "D2")],
-       "T2": [m(1, "lock settings again", "P1", "resolves", ["A1", "A2"], "D1"), m(2, "train people", "P3", "reduces", ALL)],
-       "T3": [m(1, "policy on calls", "P2", "resolves", ALL, "D1")],
-       "T4": [m(1, "sponsor every agent", "P4", "resolves", ["A2", "B1"], "D2"), m(2, "remind owners", "P3", "reduces", ALL)]}
+MAP = {"TM1": [m(1, "lock settings", "P1", "resolves", ["A1", "A2"], "D1"), m(2, "route calls", "P2", "resolves", ALL, "D2")],
+       "TM2": [m(1, "lock settings again", "P1", "resolves", ["A1", "A2"], "D1"), m(2, "train people", "P3", "reduces", ALL)],
+       "TM3": [m(1, "policy on calls", "P2", "resolves", ALL, "D1")],
+       "TM4": [m(1, "sponsor every agent", "P4", "resolves", ["A2", "B1"], "D2"), m(2, "remind owners", "P3", "reduces", ALL)]}
 def write(d, projects, mp, with_map=True):
     shutil.rmtree(d, ignore_errors=True)
     for rel, text in {"data/raw/attack-ids.json": json.dumps({"techniques": {"T1190": "Exploit Public-Facing Application"}}),
@@ -93,8 +93,8 @@ say("the greedy order is P2, P1, P4 with the hand-computed cumulative figures; n
     order == [("P2", 5, 1, 5, 1), ("P1", 1, 1, 6, 2), ("P4", 1, 0, 7, 2)], str(order))
 say("the reduces-only project is never in the funding order", L["not_funded"] == ["P3"], str(L["not_funded"]))
 say("the overlap of P1 and P2 is 2 susceptible pairs", L["overlaps"] == [{"a": "P1", "b": "P2", "susceptible": 2, "not_assessed": 0}], str(L["overlaps"]))
-say("the one pair no project resolves is T4 on A1, not assessed; a not-susceptible pair is not listed",
-    L["unresolved"] == [{"threat": "T4", "instance": "A1", "verdict": "not assessed"}], str(L["unresolved"]))
+say("the one pair no project resolves is TM4 on A1, not assessed; a not-susceptible pair is not listed",
+    L["unresolved"] == [{"threat": "TM4", "instance": "A1", "verdict": "not assessed"}], str(L["unresolved"]))
 say("2 mitigations reduce and 4 log_monitor items detect; none resolves", (len(L["reduces"]), len(L["detects"])) == (2, 4), "")
 doc = open(os.path.join(d, "threat-model.md")).read(); app = open(os.path.join(d, "leverage-appendix.md")).read()
 for name, text in [("the model opens with Where to start, in funding order", "### 1. Gateway policies"),
@@ -106,12 +106,12 @@ for name, text in [("the model opens with Where to start, in funding order", "##
                    ("the full table splits each project by verdict", "| P1 Managed settings | Technology | the platform owner | 3/12 (25.0%) | 1/12 (8.3%) | 0/12 (0.0%) | 2/4 | 2/3 |"),
                    ("the funding order shows the cumulative figures", "| 3 | P4 Sponsor process | 1/12 (8.3%) | 0/12 (0.0%) | 7/12 (58.3%) | 2/12 (16.7%) |"),
                    ("the overlap is listed", "- P1 and P2 both resolve 2/12 (16.7%) susceptible"),
-                   ("a reduces item is listed apart", "- T2 mitigation 2 (P3): train people."),
-                   ("a detects item is listed apart", "- T1 log and monitor: watch T1."),
-                   ("the unresolved pair is listed with its verdict", "- T4 on agent one: Not assessed")]:
+                   ("a reduces item is listed apart", "- TM2 mitigation 2 (P3): train people."),
+                   ("a detects item is listed apart", "- TM1 log and monitor: watch TM1."),
+                   ("the unresolved pair is listed with its verdict", "- TM4 on agent one: Not assessed")]:
     say(name, text in doc, text)
 say("the appendix lists each pair a project resolves, with the dependency it breaks",
-    "| T4 Threat T4 | other agent | Susceptible | D2 | 1: sponsor every agent |" in app and "| T4 Threat T4 | agent two | Not susceptible | D2 |" in app, "")
+    "| TM4 Threat TM4 | other agent | Susceptible | D2 | 1: sponsor every agent |" in app and "| TM4 Threat TM4 | agent two | Not susceptible | D2 |" in app, "")
 say("the appendix says what it leaves out", "What this leaves out:" in app, "")
 
 # a figure changed by hand, in the model or in the appendix, fails the check
@@ -128,12 +128,12 @@ def case(name, want, change, with_map=True):
     rc, out = py("model_build.py", c)
     if rc == 0: rc, out = py("check_model.py", c)
     say(name, rc != 0 and want in out, f"exit {rc}: {out.strip()[-300:]}")
-case("a mitigation missing from the map fails", "T1: mitigation 2 is missing from the map", lambda ps, mp: mp["T1"].pop())
-case("a dependency that does not exist fails", "dependency 'D9' does not exist on that card", lambda ps, mp: mp["T3"][0].update(breaks="D9"))
-case("an instance that does not exist fails", "names an instance that does not exist", lambda ps, mp: mp["T3"][0].update(instances=["A1", "Z9"]))
-case("a 'resolves' entry with no dependency fails", "'resolves' with no dependency", lambda ps, mp: mp["T3"][0].pop("breaks"))
-case("a 'resolves' reason that does not quote the dependency fails", "must quote the dependency it breaks", lambda ps, mp: mp["T3"][0].update(reason="It helps."))
-case("a 'reduces' entry that names a dependency fails", "only 'resolves' names a dependency", lambda ps, mp: mp["T2"][1].update(breaks="D1"))
+case("a mitigation missing from the map fails", "TM1: mitigation 2 is missing from the map", lambda ps, mp: mp["TM1"].pop())
+case("a dependency that does not exist fails", "dependency 'D9' does not exist on that card", lambda ps, mp: mp["TM3"][0].update(breaks="D9"))
+case("an instance that does not exist fails", "names an instance that does not exist", lambda ps, mp: mp["TM3"][0].update(instances=["A1", "Z9"]))
+case("a 'resolves' entry with no dependency fails", "'resolves' with no dependency", lambda ps, mp: mp["TM3"][0].pop("breaks"))
+case("a 'resolves' reason that does not quote the dependency fails", "must quote the dependency it breaks", lambda ps, mp: mp["TM3"][0].update(reason="It helps."))
+case("a 'reduces' entry that names a dependency fails", "only 'resolves' names a dependency", lambda ps, mp: mp["TM2"][1].update(breaks="D1"))
 case("a project with no owner role fails", "project P2: has no owner role", lambda ps, mp: ps[2].update(owner_role=""))
 case("an effort with no evidence fails", "an effort needs its evidence", lambda ps, mp: ps[1].update(effort="two weeks"))
 case("a project the map names but the list lacks fails", "is not in the project list", lambda ps, mp: ps.pop())
@@ -143,6 +143,7 @@ PY
 say() { if "${@:2}"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi; }
 g="$proj/good"; mkdir -p "$g/scripts" "$proj/bin"; cp "$T/templates/build.sh" "$g/scripts/build.sh"
 printf '%s\n' '#!/bin/sh' 'while [ $# -gt 1 ]; do [ "$1" = "-o" ] && out="$2"; shift; done; echo pdf > "$out"' > "$proj/bin/pandoc"; chmod +x "$proj/bin/pandoc"
+python3 -I "tests/stand-in/add_references.py" "$g"  # every report carries its references (tests/stand-in/add_references.py)
 say "the build makes the model's PDF and the leverage appendix's" sh -c "PATH='$proj/bin':\"\$PATH\" THREATS_IT='$PWD/$T' sh '$g/scripts/build.sh' >/dev/null 2>&1 && [ -s '$g/dist/threat-model.pdf' ] && [ -s '$g/dist/leverage-appendix.pdf' ]"
 
 has() { if grep -qF -- "$1" "$2"; then echo "ok   $3"; else echo "FAIL $3"; fail=1; fi; }
