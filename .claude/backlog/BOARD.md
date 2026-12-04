@@ -1,14 +1,15 @@
 # BACKLOG BOARD — threats-it
 
 ## E01 · Bugs  _[backlog]_
-_in-progress 1 · backlog 1 · done 3_
+_in-progress 2 · backlog 1 · done 3_
 
-**Now fixing:** —
+**Now fixing:** S7
 **Shipping:** —
 **Next up:** S4
 
-### in-progress (1)
+### in-progress (2)
 - E01-S6 · "/threats-it update checks for a newer version, shows what is new, and installs it"  _[threats-it] P2_ [S] →solo
+- ⚡E01-S7 · "The installers refuse an argument they do not know instead of installing" — **Cause found**  _[threats-it] P2_ [XS] →solo
 
 ### backlog (1)
 - ⚡E01-S4 · "Run the first real threat model with /threats-it model <subject> (v1.1.0…" — **Reported**  _[] P2_
