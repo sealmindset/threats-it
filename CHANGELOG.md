@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.9.0 -- 2026-12-04
+
+How to run it is now written down in one list, in three places.
+
+- New `/threats-it help` (also `--help`, `-h`): shows every way to run the skill and does nothing else.
+- README and `docs/overview.md` gain the same list, with examples and what a default run decides for you.
+- The command now shows its arguments as a hint in Claude Code.
+- README and overview corrected: a vendor assessment reads the vendor's public pages, DNS records and
+  certificate, so "contacts no vendor" now says what is and is not done.
+
 ## 1.8.0 -- 2026-12-04
 
 A threat-feed run now does all three parts by default: the analysis, a threat model and a vendor assessment.
