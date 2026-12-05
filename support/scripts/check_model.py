@@ -15,12 +15,13 @@ Rule 5: every category either lists a threat or says why none applies, and every
 Rule 6: one verdict per instance. "susceptible": every dependency checked present, each check in evidence.
         "not susceptible": a dependency checked absent, in evidence. Anything else is "not assessed" and says why
         and who closes it. A model with no instance carries no verdict at all (a generic model).
-Rule 7: threat-model.md, briefing.md and technical.md never give a threat a verdict the model does not hold, and
+Rule 7: threat-model.md, threats-and-verdicts.md, briefing.md and technical.md never give a threat a verdict the model does not hold, and
         never mention one without a verdict (or "generic model") on some line.
+Rule 9: threats-and-verdicts.md, for a model written from model-head.json, is exactly what the model gives.
 Rule 8: a model with an instance, written from model-head.json, has a mitigation map (model_leverage.py): every
         mitigation of every card is in it, each "resolves" names a dependency of that card and quotes it, every
         instance and project id exists, every project has an owner role. data/derived/leverage.json, the two
-        leverage sections of threat-model.md and leverage-appendix.md are exactly what the map and the model give.
+        leverage sections of threat-model.md and leverage-and-coverage.md, and leverage-appendix.md, are exactly what the map and the model give.
 """
 import json
 import os
@@ -41,7 +42,7 @@ RISK = {"attack_vector": ("Network", "Adjacent", "Local", "Physical"), "attack_c
         "ease_of_exploitation": ("Low", "Moderate", "High"), "ease_basis": ("real-world", "PoC", "theoretical")}
 VERDICTS = ("susceptible", "not susceptible", "not assessed")
 SOURCES = ("tenant", "aws", "code")
-DOCS = ("threat-model.md", "briefing.md", "technical.md")
+DOCS = ("threat-model.md", "threats-and-verdicts.md", "briefing.md", "technical.md")
 
 
 def evidence(root, rel, under=("data/raw", "data/curated")):
@@ -175,6 +176,15 @@ def check(root):
                 fail.append(f"{tid}: {name} says '{sorted(said - verdicts)[0]}', which the model does not hold for it")
             if lines and not said and not (not verdicts and any("generic model" in ln for ln in lines)):
                 fail.append(f"{tid}: {name} mentions it without its verdict")
+    # Rule 9: the verdict table's own document is the script's, row for row (Rule 7 alone reads a threat's verdicts
+    # across all its instances, so one changed row could pass it).
+    if os.path.isfile(os.path.join(root, "data/derived/model-head.json")):
+        import model_build  # here, not at the top: model_build is a script that is also run on its own
+        refs = refs_build.compute(root)
+        want = model_build.render(root, doc, None, refs_build.render(refs) if refs else None)[model_build.VERDICTS]
+        path = os.path.join(root, model_build.VERDICTS)
+        if not os.path.isfile(path) or open(path, encoding="utf-8").read() != want:
+            fail.append(f"{model_build.VERDICTS} is missing or is not what the model gives: run model_build.py, never edit it by hand")
     fail += leverage_problems(root, doc, bool(fail))
     return fail
 
@@ -198,10 +208,9 @@ def leverage_problems(root, doc, broken):
         return open(path, encoding="utf-8").read() if os.path.isfile(path) else ""
     if read("data/derived/leverage.json") != json.dumps(lev, indent=1, ensure_ascii=False):
         out.append("data/derived/leverage.json is not what the map and the model give: run model_build.py")
-    model_md = read("threat-model.md")
-    for key, name in (("start", "Where to start"), ("full", "Mitigation leverage")):
-        if texts[key] not in model_md:
-            out.append(f"threat-model.md: the '{name}' section is missing or a figure in it does not match the derived data: run model_build.py, never edit it by hand")
+    for key, name, where in (("start", "Where to start", "threat-model.md"), ("full", "Mitigation leverage", "leverage-and-coverage.md")):
+        if texts[key] not in read(where):
+            out.append(f"{where}: the '{name}' section is missing or a figure in it does not match the derived data: run model_build.py, never edit it by hand")
     if read("leverage-appendix.md") != texts["appendix"]:
         out.append("leverage-appendix.md is not what the map and the model give: run model_build.py, never edit it by hand")
     return out

@@ -96,7 +96,14 @@ say("the overlap of P1 and P2 is 2 susceptible pairs", L["overlaps"] == [{"a": "
 say("the one pair no project resolves is TM4 on A1, not assessed; a not-susceptible pair is not listed",
     L["unresolved"] == [{"threat": "TM4", "instance": "A1", "verdict": "not assessed"}], str(L["unresolved"]))
 say("2 mitigations reduce and 4 log_monitor items detect; none resolves", (len(L["reduces"]), len(L["detects"])) == (2, 4), "")
-doc = open(os.path.join(d, "threat-model.md")).read(); app = open(os.path.join(d, "leverage-appendix.md")).read()
+main = open(os.path.join(d, "threat-model.md")).read(); cov = open(os.path.join(d, "leverage-and-coverage.md")).read()
+tab = open(os.path.join(d, "threats-and-verdicts.md")).read(); doc = main + cov   # the model's documents; the table is on its own
+say("Where to start stays in the main document, and Mitigation leverage is in its own", "## Where to start" in main and "## Mitigation leverage" in cov and "## Mitigation leverage" not in main, "")
+say("the verdict table is in its own document and not in the main one", "| Threat | Title | Instance | Verdict |" in tab and "| Threat | Title | Instance | Verdict |" not in main, "")
+say("coverage and what it does not show follow the leverage", cov.index("## Mitigation leverage") < cov.index("## Coverage") < cov.index("## What this does not show") and "## Coverage" not in main, "")
+say("each card carries its own verdict", "**Verdict:** TM4: " in main, "")
+say("the main document says where the other two are", "`threats-and-verdicts.md`" in main and "`leverage-and-coverage.md`" in main, "")
+app = open(os.path.join(d, "leverage-appendix.md")).read()
 for name, text in [("the model opens with Where to start, in funding order", "### 1. Gateway policies"),
                    ("a figure is numerator/denominator and a percentage to one decimal", "5/12 (41.7%) more susceptible pairs; 5/12 (41.7%) removed in total"),
                    ("the limit on not-assessed pairs is stated", "3/12 (25.0%) of the pairs are not assessed"),
@@ -115,9 +122,12 @@ say("the appendix lists each pair a project resolves, with the dependency it bre
 say("the appendix says what it leaves out", "What this leaves out:" in app, "")
 
 # a figure changed by hand, in the model or in the appendix, fails the check
-open(os.path.join(d, "threat-model.md"), "w").write(doc.replace("7/12 (58.3%) | 2/12 (16.7%) |", "8/12 (66.7%) | 2/12 (16.7%) |"))
+open(os.path.join(d, "leverage-and-coverage.md"), "w").write(cov.replace("7/12 (58.3%) | 2/12 (16.7%) |", "8/12 (66.7%) | 2/12 (16.7%) |"))
 rc, out = py("check_model.py", d); say("a figure in the model that does not match the derived data fails", rc != 0 and "does not match the derived data" in out, out)
-open(os.path.join(d, "threat-model.md"), "w").write(doc)
+open(os.path.join(d, "leverage-and-coverage.md"), "w").write(cov)
+open(os.path.join(d, "threats-and-verdicts.md"), "w").write(tab.replace("| Not assessed |", "| Susceptible |", 1))
+rc, out = py("check_model.py", d); say("a verdict changed by hand in the verdict table fails", rc != 0 and "threats-and-verdicts.md is missing or is not what the model gives" in out, out)
+open(os.path.join(d, "threats-and-verdicts.md"), "w").write(tab)
 open(os.path.join(d, "leverage-appendix.md"), "w").write(app.replace("Susceptible 5/12", "Susceptible 6/12"))
 rc, out = py("check_model.py", d); say("a figure in the appendix that does not match fails", rc != 0 and "leverage-appendix.md is not what the map and the model give" in out, out)
 
@@ -144,7 +154,7 @@ say() { if "${@:2}"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi; }
 g="$proj/good"; mkdir -p "$g/scripts" "$proj/bin"; cp "$T/templates/build.sh" "$g/scripts/build.sh"
 printf '%s\n' '#!/bin/sh' 'while [ $# -gt 1 ]; do [ "$1" = "-o" ] && out="$2"; shift; done; echo pdf > "$out"' > "$proj/bin/pandoc"; chmod +x "$proj/bin/pandoc"
 python3 -I "tests/stand-in/add_references.py" "$g"  # every report carries its references (tests/stand-in/add_references.py)
-say "the build makes the model's PDF and the leverage appendix's" sh -c "PATH='$proj/bin':\"\$PATH\" THREATS_IT='$PWD/$T' sh '$g/scripts/build.sh' >/dev/null 2>&1 && [ -s '$g/dist/threat-model.pdf' ] && [ -s '$g/dist/leverage-appendix.pdf' ]"
+say "the build makes the model's PDF and the leverage appendix's" sh -c "PATH='$proj/bin':\"\$PATH\" THREATS_IT='$PWD/$T' sh '$g/scripts/build.sh' >/dev/null 2>&1 && [ -s '$g/dist/threat-model.pdf' ] && [ -s '$g/dist/leverage-appendix.pdf' ] && [ -s '$g/dist/threats-and-verdicts.pdf' ] && [ -s '$g/dist/leverage-and-coverage.pdf' ]"
 
 has() { if grep -qF -- "$1" "$2"; then echo "ok   $3"; else echo "FAIL $3"; fail=1; fi; }
 F=$T/references/threat-model.md

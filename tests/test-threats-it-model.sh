@@ -153,9 +153,10 @@ M="$split/threat-model.md"
 say "the document carries each card in the fixed layout" grep -qF "## Threat: TM1 Flooding the API" "$M"
 say "the document names a technique as the verified check gave it" grep -qF "T1190 Exploit Public-Facing Application" "$M"
 say "a card with no example reads 'no verified example'" grep -qF "**Real-World Example:** no verified example" "$M"
-say "a verdict is a row for its instance" grep -qF "| TM3 | Guessing passwords | prod API | Not assessed |" "$M"
+say "a verdict is a row for its instance, in the verdict table's own document" grep -qF "| TM3 | Guessing passwords | prod API | Not assessed |" "$split/threats-and-verdicts.md"
+say "the card says its verdict too" grep -qF "**Verdict:** TM3: Not assessed on prod API." "$M"
 say "a not-assessed row says why and who closes it" grep -qF "closes it: Log Analytics Reader on the workspace" "$M"
-say "the document says what it does not show" grep -qF "## What this does not show" "$M"
+say "the model says what it does not show, with its coverage" grep -qF "## What this does not show" "$split/leverage-and-coverage.md"
 # a run that stopped: the cards already on disk are kept, and the next card is added to them
 mv "$split/data/derived/threats/TM3.json" "$split/TM3.later"; mv "$split/data/derived/mitigation-map/TM3.json" "$split/TM3.map"  # its map is not written yet either
 python3 -I "$B" "$split" >/dev/null 2>&1

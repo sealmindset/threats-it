@@ -6,7 +6,7 @@ set -eu
 cd "$(dirname "$0")/.."
 SKILL="${THREATS_IT:-$HOME/.claude/threats-it-support}"
 # Whatever step fails below, no PDF or OpenVEX file from an earlier run may be left looking like this run's result.
-rm -f dist/briefing.pdf dist/technical.pdf dist/appendix.pdf dist/test-plan.pdf dist/threat-model.pdf dist/leverage-appendix.pdf dist/tpra.pdf dist/vendor-questions.pdf dist/conditions.pdf dist/openvex.json
+rm -f dist/briefing.pdf dist/technical.pdf dist/appendix.pdf dist/test-plan.pdf dist/threat-model.pdf dist/threats-and-verdicts.pdf dist/leverage-and-coverage.pdf dist/leverage-appendix.pdf dist/tpra.pdf dist/vendor-questions.pdf dist/conditions.pdf dist/openvex.json
 
 # Project-specific derivation steps (create these per threat; each reads data/raw and writes data/derived)
 for step in scripts/extract.py scripts/assess.py scripts/appendix.py; do
@@ -48,7 +48,7 @@ fi
 python3 -I "$SKILL/scripts/check_refs.py" .
 
 mkdir -p dist
-for doc in briefing technical appendix test-plan threat-model leverage-appendix tpra vendor-questions conditions; do
+for doc in briefing technical appendix test-plan threat-model threats-and-verdicts leverage-and-coverage leverage-appendix tpra vendor-questions conditions; do
   [ -f "$doc.md" ] || continue
   log=$(mktemp)
   if ! pandoc "$doc.md" --from markdown+pipe_tables+yaml_metadata_block --standalone \

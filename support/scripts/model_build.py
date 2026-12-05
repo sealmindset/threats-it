@@ -8,13 +8,15 @@ stops loses at most the card it was writing (references/threat-model.md, section
   data/derived/threats/<id>.json   one threat card each; the file name is the card's id
 This script writes two files from them, and nothing in either is typed by hand:
   data/derived/model.json          the head plus every card, in id order: what check_model.py checks
-  threat-model.md                  the header, every card in the fixed layout, coverage, and what it does not show
+  threat-model.md                  the header and every card in the fixed layout
+  threats-and-verdicts.md          the one table of every threat with its verdict
+  leverage-and-coverage.md         mitigation leverage (with a map), coverage, and what it does not show
 A card file that is not valid JSON, is not one card, or whose id is not its file name stops the script (exit 1)
 with the file named; model.json and threat-model.md from an earlier run are removed first, so neither is left
 looking like this run's result. It judges nothing: check_model.py still decides whether the model holds.
 
 When the run has a mitigation map (data/derived/mitigation-map/, references/threat-model.md section 7), it also
-writes data/derived/leverage.json, the "Where to start" and "Mitigation leverage" sections of threat-model.md, and
+writes data/derived/leverage.json, the "Where to start" section of threat-model.md, "Mitigation leverage" in leverage-and-coverage.md, and
 leverage-appendix.md, all from model_leverage.py. A map that is wrong stops the script (exit 1), each fault named.
 """
 import glob
@@ -76,16 +78,22 @@ def rows(threat, names):
         yield names.get(v.get("instance"), v.get("instance")), WORDS.get(v.get("verdict"), v.get("verdict")), decided, proof
 
 
+VERDICTS, COVERAGE = "threats-and-verdicts.md", "leverage-and-coverage.md"
+WRITTEN = "<!-- written by model_build.py from data/derived/model-head.json and data/derived/threats/: do not edit -->"
+
+
 def render(root, m, leverage=None, refs=None):
-    """threat-model.md. leverage: model_leverage.render()'s texts, when the run has a mitigation map."""
+    """The model's three documents, as {file name: text}: threat-model.md (header, where to start, every card),
+    threats-and-verdicts.md (the one table) and leverage-and-coverage.md (mitigation leverage, coverage, what it
+    does not show). leverage: model_leverage.render()'s texts, when the run has a mitigation map."""
+    id_lines = [x for ln in (refs["id_lines"] if refs else ()) for x in (ln, "")]  # what each id used below means
     names = {i.get("id"): i.get("name") for i in m.get("instances") or []}
     verified = {}
     if m.get("attack_ids") and os.path.isfile(os.path.join(root, m["attack_ids"])):
         with open(os.path.join(root, m["attack_ids"]), encoding="utf-8") as f:
             verified = json.load(f).get("techniques") or {}
     snap, threats = m.get("snapshot", "not recorded"), m.get("threats") or []
-    out = ["<!-- written by model_build.py from data/derived/model-head.json and data/derived/threats/: do not edit -->",
-           f"# Threat model: {m.get('subject')}", "",
+    out = [WRITTEN, f"# Threat model: {m.get('subject')}", "",
            f"Kind: {m.get('kind')}. Snapshot: {snap}. Read-only: nothing was tested.", ""]
     if m.get("parts"):
         out += ["**Parts:** " + "; ".join(map(str, m["parts"])), ""]
@@ -98,15 +106,21 @@ def render(root, m, leverage=None, refs=None):
         out += ["", refs["block"]]
     if leverage:
         out += ["", leverage["start"]]
-    out += ["", "## Threats and verdicts", "", "| Threat | Title | Instance | Verdict |", "|---|---|---|---|"]
+    out += ["", f"This document holds every threat card. The one table of every threat with its verdict is in `{VERDICTS}`. "
+            + ("Mitigation leverage, coverage" if leverage else "Coverage") + f" and what this model does not show are in `{COVERAGE}`."]
+    table = [WRITTEN, f"# Threats and verdicts: {m.get('subject')}", "",
+             f"Snapshot: {snap}. Read-only: nothing was tested. Every card is in `threat-model.md`.", "", *id_lines,
+             "| Threat | Title | Instance | Verdict |", "|---|---|---|---|"]
     for t in threats:
         found = list(rows(t, names))
-        out += [f"| {t.get('id')} | {cell(t.get('title'))} | {cell(inst)} | {word} |" for inst, word, _, _ in found] or \
-               [f"| {t.get('id')} | {cell(t.get('title'))} | none | {GENERIC} |"]
+        table += [f"| {t.get('id')} | {cell(t.get('title'))} | {cell(inst)} | {word} |" for inst, word, _, _ in found] or \
+                 [f"| {t.get('id')} | {cell(t.get('title'))} | none | {GENERIC} |"]
     for t in threats:
         risk, ex = t.get("risk") or {}, t.get("example")
         techs = ", ".join(f"{x.get('id')} {verified.get(x.get('id'), '')}".strip() for x in t.get("techniques") or [])
+        said = "; ".join(f"{word} on {inst}" for inst, word, _, _ in rows(t, names)) or GENERIC
         out += ["", f"## Threat: {t.get('id')} {t.get('title')}", "",
+                f"**Verdict:** {t.get('id')}: {said}.", "",  # the table is in another document: the card says it too
                 f"**Description:** {t.get('description')}", "",
                 "**Tactics, Techniques, and Procedures (TTPs):**",
                 f"- **Tactic(s):** {', '.join(t.get('tactics') or [])}",
@@ -134,20 +148,23 @@ def render(root, m, leverage=None, refs=None):
             out += [f"| {cell(inst)} | {word} | {cell(decided)} | {cell(proof)} | {snap} |" for inst, word, decided, proof in found]
         else:
             out += [f"A {GENERIC}."]
+    cov = [WRITTEN, f"# {'Mitigation leverage and coverage' if leverage else 'Coverage'}: {m.get('subject')}", "",
+           f"Snapshot: {snap}. Read-only: nothing was tested. Every card is in `threat-model.md`.", "", *id_lines]
     if leverage:
-        out += ["", leverage["full"]]
-    out += ["", "## Coverage", "",
+        cov += [leverage["full"], ""]
+    cov += ["## Coverage", "",
             "Rounds: " + "; ".join(f"round {r.get('round')}" + (f" ({r.get('lens')})" if r.get("lens") else "") + f" added {r.get('new')}"
                                    for r in m.get("rounds") or []) + ".", "", "| Category | Cards, or why none applies |", "|---|---|"]
-    out += [f"| {cell(c.get('category'))} | {cell(', '.join(c.get('threats') or []) or c.get('none_because'))} |" for c in m.get("categories") or []]
-    out += ["", "## What this does not show", "", NOT_SHOWN, ""]
-    return "\n".join(out)
+    cov += [f"| {cell(c.get('category'))} | {cell(', '.join(c.get('threats') or []) or c.get('none_because'))} |" for c in m.get("categories") or []]
+    cov += ["", "## What this does not show", "", NOT_SHOWN, ""]
+    return {"threat-model.md": "\n".join(out + [""]), VERDICTS: "\n".join(table + [""]), COVERAGE: "\n".join(cov)}
 
 
 if __name__ == "__main__":
     root = sys.argv[1]
     made = [os.path.join(root, "data", "derived", "model.json"), os.path.join(root, "threat-model.md"),
-            os.path.join(root, "data", "derived", "leverage.json"), os.path.join(root, "leverage-appendix.md")]
+            os.path.join(root, "data", "derived", "leverage.json"), os.path.join(root, "leverage-appendix.md"),
+            os.path.join(root, VERDICTS), os.path.join(root, COVERAGE)]
     for path in made:  # an earlier run's files: whatever happens below, they are not this run's result
         if os.path.exists(path):
             os.remove(path)
@@ -166,6 +183,7 @@ if __name__ == "__main__":
             json.dump(lev, f, indent=1, ensure_ascii=False)
         with open(made[3], "w", encoding="utf-8") as f:
             f.write(texts["appendix"])
-    with open(made[1], "w", encoding="utf-8") as f:
-        f.write(render(root, model, texts, refs))
-    print(f"model_build: {len(model['threats'])} cards in data/derived/model.json and threat-model.md")
+    for name, text in render(root, model, texts, refs).items():
+        with open(os.path.join(root, name), "w", encoding="utf-8") as f:
+            f.write(text)
+    print(f"model_build: {len(model['threats'])} cards in data/derived/model.json, threat-model.md, {VERDICTS} and {COVERAGE}")

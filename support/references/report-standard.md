@@ -94,10 +94,11 @@ conditions and open questions, the re-check date, and what it does not show. No 
 VEX is written in a `--tpra` run with no feed. In a threat-feed run the three files sit beside the report pair.
 
 ## Threat model (`threat-model.md`) — when a subject was modelled
-`references/threat-model.md`. Its own file and PDF, written by `model_build.py` from the model's small files and
-never by hand: header, the Identifiers paragraph and the Frameworks table (`frameworks.md`), Where to start (the projects to fund first, `references/threat-model.md` section 7), one
-table of every threat with its verdict, every card with its Susceptibility table,
-coverage, and what it does not show. In a `model` run it is the main document, and the briefing and companion are written
+`references/threat-model.md`. Three files, each with its PDF, written by `model_build.py` from the model's small
+files and never by hand. `threat-model.md`: header, the Identifiers paragraph and the Frameworks table
+(`frameworks.md`), Where to start (the projects to fund first, `references/threat-model.md` section 7), then every
+card with its verdict and its Susceptibility table. `threats-and-verdicts.md`: the one table of every threat with
+its verdict. `leverage-and-coverage.md`: Mitigation leverage, coverage, and what the model does not show. In a `model` run it is the main document, and the briefing and companion are written
 only if the user asks for them (then `check_pair.py` applies as usual). In a threat-feed run the briefing carries
 one table, `Threat | Instance | Verdict | Decided by | Cheapest fix`, and never the cards. Every mention of a
 threat carries its verdict.

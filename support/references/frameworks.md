@@ -34,9 +34,8 @@ Wording rules, which `check_refs.py` holds every document to:
 
 ## 2. Identifiers the run makes up
 
-- **A threat model's ids** use a prefix of 2 to 4 capital letters that names the subject, then a number:
-  `AGT-01` for a model of agents. State what the letters stand for. The default is `TM` (threat model). Record
-  both in `model-head.json` as `id_prefix` and `id_prefix_meaning`; every threat id in the model uses it.
+- **Every threat id is `TM` and a number** (`TM1`, or `TM-01`). TM stands for threat model, whatever the
+  subject: a prefix named after the subject reads as someone else's scheme. `check_refs.py` fails any other.
 - **Never a prefix a published scheme uses**: `T`, `TA`, `M`, `S`, `G`, `C`, `DS` (MITRE ATT&CK), `AML` (MITRE
   ATLAS), `CVE`, `GHSA`, `CWE`, `CAPEC`, `ASI`, `LLM` (OWASP lists), `D3` (MITRE D3FEND), `RHSA`, `OSV`, `KEV`.
   A threat labelled `T12` reads as an ATT&CK technique to anyone who knows ATT&CK.
@@ -45,7 +44,7 @@ Wording rules, which `check_refs.py` holds every document to:
   `V` for a VEX statement. Instance, finding and path ids are the analyst's choice: give the meaning of any
   other prefix under `prefixes` in `references-head.json`.
 - Every document that names one of these ids carries the line that defines it, on a line of its own, before or
-  near the first use: "Each threat has a label, AGT-01 to AGT-31. 'AGT' stands for agent; the labels are this
+  near the first use: "Each threat has a label, TM-01 to TM-31. 'TM' stands for threat model; the labels are this
   run's own numbering, not a published standard's." The line ends with the marker `<!-- id definition -->`,
   which is why `check_model.py` does not ask it for a verdict. `model_build.py` and `tpra_build.py` write it
   into their documents. In `briefing.md` paste it from the build's output, unchanged.

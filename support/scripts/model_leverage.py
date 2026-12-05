@@ -13,7 +13,7 @@ Input, next to the cards (small files, one per threat):
                                                purchase, effort, effort_evidence? | settles}]}
   data/derived/mitigation-map/<threat id>.json {"id", "mitigations": [{n, text, project, effect, breaks?,
                                                instances, reason}]}  one entry per mitigation of that card
-Output: data/derived/leverage.json, two sections of threat-model.md, and leverage-appendix.md.
+Output: data/derived/leverage.json, a section of threat-model.md and one of leverage-and-coverage.md, and leverage-appendix.md.
 """
 import glob
 import json
