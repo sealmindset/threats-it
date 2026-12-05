@@ -191,7 +191,7 @@ def render(model, projects, lev, id_lines=()):
         if not lev["order"]:
             s += ["No project in the map removes a susceptible or a not-assessed pair."]
         elif len(lev["order"]) > TOP:
-            s += [f"The full order of {len(lev['order'])} projects is under Mitigation leverage."]
+            s += [f"The full order of {len(lev['order'])} projects is under Mitigation leverage, in `leverage-and-coverage.md`."]
     s += [END]
 
     f = [FULL, "## Mitigation leverage", "",

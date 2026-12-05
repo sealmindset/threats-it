@@ -102,6 +102,7 @@ say("Where to start stays in the main document, and Mitigation leverage is in it
 say("the verdict table is in its own document and not in the main one", "| Threat | Title | Instance | Verdict |" in tab and "| Threat | Title | Instance | Verdict |" not in main, "")
 say("coverage and what it does not show follow the leverage", cov.index("## Mitigation leverage") < cov.index("## Coverage") < cov.index("## What this does not show") and "## Coverage" not in main, "")
 say("each card carries its own verdict", "**Verdict:** TM4: " in main, "")
+say("Where to start points to the document that holds the full order", "is under Mitigation leverage, in `leverage-and-coverage.md`." in main, "")
 say("the main document says where the other two are", "`threats-and-verdicts.md`" in main and "`leverage-and-coverage.md`" in main, "")
 app = open(os.path.join(d, "leverage-appendix.md")).read()
 for name, text in [("the model opens with Where to start, in funding order", "### 1. Gateway policies"),

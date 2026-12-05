@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.10.1 -- 2026-12-05
+
+- Fixed: "Where to start" said the full funding order "is under Mitigation leverage", a section that moved to
+  `leverage-and-coverage.md` in 1.10.0. It now names that document.
+
 ## 1.10.0 -- 2026-12-05
 
 A threat model is now three documents, and its threats are always labelled TM.
