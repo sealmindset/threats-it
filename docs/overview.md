@@ -89,6 +89,7 @@ the file paths and anything time-sensitive (fix deadlines, log retention running
 | `tpra.md`, `vendor-questions.md`, `conditions.md` / `.pdf` | Every feed run, and a `--tpra <vendor>` run: a third-party risk assessment of one vendor. Seven areas rated High, Medium, Low or Not assessed on evidence, incidents marked Confirmed or Reported, the questions to send the vendor, and the contract terms and settings behind the ratings. |
 | `threats-and-verdicts.md` / `.pdf` | The one table of every threat with its verdict, per system. Threats are labelled `TM1`, `TM2`…: this run's own numbering |
 | `leverage-and-coverage.md` / `.pdf` | Which projects remove the most threats and in what order, what was covered, and what the model does not show |
+| `what-the-model-revealed.md` / `.pdf` | For readers who are not technical: each belief about the subject you asked the model to test, the model's answer (supported, not supported, partly, cannot say) and the threats it rests on. `/story-it` can tell it as a story |
 | `threat-model.md` / `.pdf` | A card per threat the subject could face, each with a verdict from evidence: Susceptible, Not susceptible or Not assessed. It opens with "Where to start": the few projects that remove the most threats. Every feed run makes one, of the product the feed is mainly about when you run it, or of the subject named with `--model` |
 | `dist/openvex.json` | Machine-readable status for tooling |
 

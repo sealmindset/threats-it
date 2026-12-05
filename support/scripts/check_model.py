@@ -18,6 +18,9 @@ Rule 6: one verdict per instance. "susceptible": every dependency checked presen
 Rule 7: threat-model.md, threats-and-verdicts.md, briefing.md and technical.md never give a threat a verdict the model does not hold, and
         never mention one without a verdict (or "generic model") on some line.
 Rule 9: threats-and-verdicts.md, for a model written from model-head.json, is exactly what the model gives.
+Rule 10: each belief put to the model (data/derived/beliefs/) has its belief, why and a verdict of supported, not
+        supported, partly or cannot say; every card it names is in the model; any verdict but "cannot say" names a
+        card; and what-the-model-revealed.md is exactly what the model gives.
 Rule 8: a model with an instance, written from model-head.json, has a mitigation map (model_leverage.py): every
         mitigation of every card is in it, each "resolves" names a dependency of that card and quotes it, every
         instance and project id exists, every project has an owner role. data/derived/leverage.json, the two
@@ -185,6 +188,21 @@ def check(root):
         path = os.path.join(root, model_build.VERDICTS)
         if not os.path.isfile(path) or open(path, encoding="utf-8").read() != want:
             fail.append(f"{model_build.VERDICTS} is missing or is not what the model gives: run model_build.py, never edit it by hand")
+        # Rule 10: beliefs put to the model
+        held = model_build.beliefs(root)
+        for n, b in enumerate(held, 1):
+            if not b.get("belief") or not b.get("why") or b.get("verdict") not in model_build.ANSWERS:
+                fail.append(f"belief {n}: needs the belief, why, and a verdict from {', '.join(model_build.ANSWERS)}")
+            gone = [t for t in b.get("threats") or [] if t not in seen_ids]
+            if gone:
+                fail.append(f"belief {n}: rests on {', '.join(gone)}, which is not in the model")
+            if b.get("verdict") in ("supported", "not supported", "partly") and not [t for t in b.get("threats") or [] if t in seen_ids]:
+                fail.append(f"belief {n}: '{b.get('verdict')}' rests on no card: name the cards, or the answer is 'cannot say'")
+        path = os.path.join(root, model_build.REVEALED)
+        if held and (not os.path.isfile(path) or open(path, encoding="utf-8").read() != model_build.render_revealed(doc, held, refs_build.render(refs) if refs else None)):
+            fail.append(f"{model_build.REVEALED} is missing or is not what the model gives: run model_build.py, never edit it by hand")
+        if not held and os.path.isfile(path):
+            fail.append(f"{model_build.REVEALED} is there with no belief in data/derived/beliefs/: run model_build.py")
     fail += leverage_problems(root, doc, bool(fail))
     return fail
 

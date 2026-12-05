@@ -110,7 +110,7 @@ The update downloads and runs the installer from the repository's main branch, a
 </step>
 
 **Output (in `${THREATS_IT_HOME:-~/threat-briefs}/<YYYY-MM-DD>-<slug>/`, a local git repo, never pushed and never in a folder that syncs to the cloud):**
-`briefing.md` + `technical.md` + generated `appendix.md`, `threat-model.md` + `threats-and-verdicts.md` + `leverage-and-coverage.md` when a subject was modelled, `tpra.md` + `vendor-questions.md` + `conditions.md` when a vendor was assessed,
+`briefing.md` + `technical.md` + generated `appendix.md`, `threat-model.md` + `threats-and-verdicts.md` + `leverage-and-coverage.md` (and `what-the-model-revealed.md` when beliefs were put to it) when a subject was modelled, `tpra.md` + `vendor-questions.md` + `conditions.md` when a vendor was assessed,
 `dist/*.pdf` for each, `dist/openvex.json`, all evidence in `data/`, build scripts in `scripts/`. Optionally a covering-email draft in the reply.
 
 **Organisation profile:** `${THREATS_IT_PROFILE:-~/.claude/threats-it/environment.md}` — tenant, workspaces, known
@@ -277,7 +277,12 @@ one card per answer, never the whole model at once; `model_build.py` then writes
 (`data/derived/mitigation-map/`, section 7 of that reference): every mitigation of every card mapped to a
 deployable project, as resolves (naming the dependency it breaks), reduces or detects; the scripts then write
 Where to start (in `threat-model.md`), Mitigation leverage (in `leverage-and-coverage.md`) and `leverage-appendix.md`, and no figure in them is typed. A run that
-stopped goes on from the cards on disk. Never test
+stopped goes on from the cards on disk. **Beliefs put to the test** (section 8 of that reference): at the start, with any
+other question, ask once as a multi-select which beliefs about the subject the model should answer (three or four
+that people commonly hold, their own always possible); after the cards are settled, write one small file per belief in
+`data/derived/beliefs/` with the model's answer (supported, not supported, partly, cannot say) and the cards it rests
+on, and `model_build.py` writes `what-the-model-revealed.md` for readers who are not technical. No pick means no such
+document, said in one line. Never bend a card to fit a belief. Never test
 a threat, and never publish the model anywhere without the ask in that reference.
 
 **5d — Third-party risk assessment.** In every threat-feed run unless `--no-tpra` was given, of the vendor settled

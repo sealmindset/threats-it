@@ -148,6 +148,35 @@ say() { if "${@:2}"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi; }
 same() { python3 -I -c 'import json,sys; sys.exit(json.load(open(sys.argv[1])) != json.load(open(sys.argv[2])))' "$1" "$2"; }
 say "model_build puts the head and the card files together" python3 -I "$B" "$split"
 say "the model it writes is the head plus every card, nothing added or dropped" same "$split/data/derived/model.json" "$split/want.json"
+
+# What the model revealed (owner, 2026-12-05): beliefs put to the model, answered from its cards, in a fourth document.
+rev="$proj/revealed"; cp -R "$split" "$rev"; K=$T/scripts/check_model.py
+say "with no belief, there is no fourth document" test ! -e "$rev/what-the-model-revealed.md"
+mkdir -p "$rev/data/derived/beliefs"
+belief() { python3 -I -c 'import json,sys; json.dump(dict(belief=sys.argv[2], held_by="people", verdict=sys.argv[3], why="The cards are about who can reach it.", means="Start with who can reach it.", threats=[t for t in sys.argv[4].split(",") if t]), open(sys.argv[1], "w"))' "$@"; }
+belief "$rev/data/derived/beliefs/1.json" "It thinks for itself" "not supported" "TM1,TM2"
+belief "$rev/data/derived/beliefs/2.json" "It costs a fortune to fix" "cannot say" ""
+python3 -I "$B" "$rev" >/dev/null
+W="$rev/what-the-model-revealed.md"
+say "a belief gives the fourth document, with the model's answer" grep -qF '**The model'"'"'s answer:** Not supported.' "$W"
+say "the belief is in the person's words" grep -qF '## 1. "It thinks for itself"' "$W"
+say "each card it rests on is named with its verdict" grep -qF -- '- TM1 Flooding the API: Susceptible on prod API.' "$W"
+say "an answer the cards do not bear on reads as the model cannot say" grep -qF '**The model'"'"'s answer:** The model cannot say.' "$W"
+say "it says who it is for and that it is not a measurement" grep -qF 'For readers who are not technical.' "$W"
+say "a model with its beliefs answered passes the check" python3 -I "$K" "$rev"
+refuse() { local out; out="$(python3 -I "$K" "$rev" 2>&1)" && { echo "FAIL $1 (passed)"; fail=1; return; }; if printf '%s' "$out" | grep -qF "$2"; then echo "ok   $1"; else echo "FAIL $1: $out"; fail=1; fi; }
+echo "edited by hand" >> "$W"
+refuse "the fourth document changed by hand is refused" "what-the-model-revealed.md is missing or is not what the model gives"
+belief "$rev/data/derived/beliefs/1.json" "It thinks for itself" "supported" ""; python3 -I "$B" "$rev" >/dev/null
+refuse "an answer with no card behind it is refused" "belief 1: 'supported' rests on no card"
+belief "$rev/data/derived/beliefs/1.json" "It thinks for itself" "partly" "TM1,TM99"; python3 -I "$B" "$rev" >/dev/null
+refuse "a card that is not in the model is refused" "belief 1: rests on TM99, which is not in the model"
+belief "$rev/data/derived/beliefs/1.json" "It thinks for itself" "true" "TM1"; python3 -I "$B" "$rev" >/dev/null
+refuse "an answer outside the four is refused" "belief 1: needs the belief, why, and a verdict from"
+printf '{"belief": "cut o' > "$rev/data/derived/beliefs/1.json"
+out="$(python3 -I "$B" "$rev" 2>&1)" && { echo "FAIL a belief file that was cut off is named"; fail=1; } || { printf '%s' "$out" | grep -q "beliefs/1.json is not valid JSON" && [ ! -e "$W" ] && echo "ok   a belief file that was cut off is named, and no document from before is left" || { echo "FAIL cut-off belief: $out"; fail=1; }; }
+rm -r "$rev/data/derived/beliefs"; python3 -I "$B" "$rev" >/dev/null
+say "taking the beliefs away takes the document away, and the model still passes" sh -c "[ ! -e '$W' ] && python3 -I '$K' '$rev' >/dev/null"
 say "the model and the document it writes pass check_model.py" python3 -I "$T/scripts/check_model.py" "$split"
 M="$split/threat-model.md"
 say "the document carries each card in the fixed layout" grep -qF "## Threat: TM1 Flooding the API" "$M"
@@ -209,6 +238,13 @@ has 'A run that stopped' "$F" "a stopped run picks up from the cards on disk"
 has 'one card per answer' "$F" "no answer carries more than one card"
 S=commands/threats-it.md
 has 'model_build.py' "$S" "the skill lists the script that puts the model together"
+has 'Beliefs put to the test' "$S" "the skill puts beliefs to the model"
+has 'No pick means no such' "$S" "no belief picked means no fourth document"
+has 'Never bend a card to fit a belief' "$S" "a card is never bent to fit a belief"
+has 'The beliefs come from the person, never from the model' "$F" "the reference says where beliefs come from"
+has 'Not assessed is not exposed' "$F" "the reference keeps not assessed apart from exposed"
+has 'what-the-model-revealed' "$T/templates/build.sh" "the build makes the fourth PDF"
+has 'what-the-model-revealed.md' docs/overview.md "the overview lists the fourth document"
 has 'model_build.py' "$T/templates/build.sh" "the build runs it"
 has '**5c — Threat model.**' "$S" "the skill has the threat model step"
 has '`model <subject>`' "$S" "the skill takes the model input"
