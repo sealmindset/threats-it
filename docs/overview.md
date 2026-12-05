@@ -85,7 +85,7 @@ the file paths and anything time-sensitive (fix deadlines, log retention running
 |---|---|
 | `briefing.md` / `.pdf` | Leaders: the verdict, what attackers do and where you stand, the status table, six plain questions |
 | `technical.md` / `.pdf` | Engineers: method, attack chains, every query and result, exposure, detection coverage, gaps |
-| `appendix.md` / `.pdf` | Generated lists of names and identifiers behind every count |
+| `appendix.md` / `.pdf` | Generated lists of names and identifiers behind every count. For AI agent identities: where each came from (a person, a product, a platform, unknown), and the person's name where one is on record |
 | `tpra.md`, `vendor-questions.md`, `conditions.md` / `.pdf` | Every feed run, and a `--tpra <vendor>` run: a third-party risk assessment of one vendor. Seven areas rated High, Medium, Low or Not assessed on evidence, incidents marked Confirmed or Reported, the questions to send the vendor, and the contract terms and settings behind the ratings. |
 | `threats-and-verdicts.md` / `.pdf` | The one table of every threat with its verdict, per system. Threats are labelled `TM1`, `TM2`…: this run's own numbering |
 | `leverage-and-coverage.md` / `.pdf` | Which projects remove the most threats and in what order, what was covered, and what the model does not show |

@@ -151,6 +151,7 @@ and `weasyprint` for PDFs. No tenant access → run phases 0–4 and 6–9 as a 
 | `exposure.py <dir> presence.json [--fixmap msrc.json --cve X --since D]` | Takeover/bulk permissions, foreign credentials, roles (SPs and groups), long-lived certs, product presence, server builds vs fix |
 | `sentinel_coverage.py <dir> [chains.json]` | Rule states live/partial/blind/disabled per chain; workspaces not in Sentinel |
 | `openvex.py vex.json out.json --author … --id-base …` | Validate VEX statements and render OpenVEX v0.2.0 |
+| `agent_origins.py <dir> [--days N]` | Where each AI agent identity came from: a person, a product, a platform or unknown, on a record and never on a name; what would settle the rest. People's names go in `appendix.md` only (`--names-outside <project>` checks) |
 | `findings_sources.py <dir> [--since D]` | Findings the organisation's tools already hold, every rating: Secure Score, Defender for Cloud assessments, Defender XDR alerts and incidents, AuditGitHub (`AUDITGITHUB_API_URL` / `AUDITGITHUB_API_KEY`); each source saved with its status |
 | `check_paths.py <project>` | Paths built from small findings: every link in evidence and confirmed, status "not exercised" unless a person's test record says otherwise, a break and a test plan per path |
 | `model_build.py <project>` | Threat model: puts `model.json` together from `model-head.json` and one small file per card in `data/derived/threats/`, and writes `threat-model.md` (the cards), `threats-and-verdicts.md` (the table) and `leverage-and-coverage.md` from it; a card file that was cut off is named and nothing is left from the earlier run |
@@ -164,7 +165,7 @@ and `weasyprint` for PDFs. No tenant access → run phases 0–4 and 6–9 as a 
 | `what_ran.py <project>` | Writes the one table of what ran into `technical.md`, from the run's own files: one row per search, where, and found something / found nothing / FAILED / NOT ASSESSED with the reason. No search, no judgement |
 | `check_pair.py briefing.md technical.md [headline.json]` | Briefing figures/dates/CVEs ⊂ companion; headline values pinned; the table of what ran is there once and matches the run's files |
 
-**A failed query is not a result.** `attack_ids.py`, `tenant_access.py`, `hunt.py`, `hunt_web.py`, `exposure.py`,
+**A failed query is not a result.** `attack_ids.py`, `tenant_access.py`, `hunt.py`, `hunt_web.py`, `exposure.py`, `agent_origins.py`,
 `sentinel_coverage.py` and `findings_sources.py` follow one rule: a query that did not answer is named at the end of
 the output and listed in the script's summary JSON as `failed_queries`, and whatever was built on it reads
 `NOT ASSESSED` or `FAILED` there, never an empty list, a zero or "false". A query that answered with nothing in it
@@ -260,7 +261,7 @@ system, agent, plugin, skill or MCP server, also follow `references/ai-systems.m
 systems (`exposure.py` with `templates/presence-ai.json`), what each can reach, what it reads that outsiders can
 write, and what it can do with nobody approving. Never prompt one, and never plant content for one to read.
 
-**5c — Threat model.** Follow `references/threat-model.md`. In a `model <subject>` run this is the run: find the
+**5c — Threat model.** Follow `references/threat-model.md`. When the subject is AI agents or includes agent identities, run `agent_origins.py` first (`references/ai-systems.md`, section 1a) and give every count of agents by origin, never as one number. In a `model <subject>` run this is the run: find the
 subject's instances in the environment (a name match alone is not presence), list every threat in rounds until a
 round adds none (every threat id is `TM` and a number), merge duplicates, verify each technique id with `attack_ids.py` and each real-world example
 against an archived source (none → "no verified example"), then settle each card's dependencies read-only in the

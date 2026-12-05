@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.12.0 -- 2026-12-05
+
+It can now say where each AI agent identity came from.
+
+- New script `agent_origins.py`: every Microsoft Entra agent identity is sorted as made by a person, come with
+  a product, made by a platform with nobody on record, or unknown. The answer rests on a record (the Copilot
+  Studio inventory, the directory audit log, the blueprint), never on the identity's name.
+- Identities it cannot place say which read would settle them, so you know what access to ask for.
+- How many identities share a name is reported as a pattern, never as proof.
+- A person's name appears in `appendix.md` only. Every other document gives counts, and the build fails if a
+  name turns up elsewhere.
+- A threat model of AI agents gives its counts by origin, not as one number.
+- Not yet run against a real tenant: the reads follow Microsoft's documentation as of 2026-12-05.
+
 ## 1.11.0 -- 2026-12-05
 
 A threat model can now say what it revealed, for readers who are not technical.

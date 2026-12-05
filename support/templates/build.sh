@@ -46,6 +46,7 @@ else
 fi
 
 python3 -I "$SKILL/scripts/check_refs.py" .
+python3 -I "$SKILL/scripts/agent_origins.py" --names-outside .   # a person's name from the agent trace: appendix.md only
 
 mkdir -p dist
 for doc in briefing technical appendix test-plan threat-model threats-and-verdicts leverage-and-coverage what-the-model-revealed leverage-appendix tpra vendor-questions conditions; do
