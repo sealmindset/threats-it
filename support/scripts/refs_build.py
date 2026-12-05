@@ -83,10 +83,7 @@ def compute(root):
     head = read(root, "data/derived/references-head.json")
     if head is None:
         return None
-    model_head = read(root, "data/derived/model-head.json") or {}
-    meaning = dict(DEFAULT_MEANING)
-    if model_head.get("id_prefix"):
-        meaning[(model_head["id_prefix"], "threat")] = model_head.get("id_prefix_meaning")
+    meaning = DEFAULT_MEANING
     identifiers = []
     for kind, found in own_ids(root):
         groups = {}

@@ -87,6 +87,8 @@ the file paths and anything time-sensitive (fix deadlines, log retention running
 | `technical.md` / `.pdf` | Engineers: method, attack chains, every query and result, exposure, detection coverage, gaps |
 | `appendix.md` / `.pdf` | Generated lists of names and identifiers behind every count |
 | `tpra.md`, `vendor-questions.md`, `conditions.md` / `.pdf` | Every feed run, and a `--tpra <vendor>` run: a third-party risk assessment of one vendor. Seven areas rated High, Medium, Low or Not assessed on evidence, incidents marked Confirmed or Reported, the questions to send the vendor, and the contract terms and settings behind the ratings. |
+| `threats-and-verdicts.md` / `.pdf` | The one table of every threat with its verdict, per system. Threats are labelled `TM1`, `TM2`…: this run's own numbering |
+| `leverage-and-coverage.md` / `.pdf` | Which projects remove the most threats and in what order, what was covered, and what the model does not show |
 | `threat-model.md` / `.pdf` | A card per threat the subject could face, each with a verdict from evidence: Susceptible, Not susceptible or Not assessed. It opens with "Where to start": the few projects that remove the most threats. Every feed run makes one, of the product the feed is mainly about when you run it, or of the subject named with `--model` |
 | `dist/openvex.json` | Machine-readable status for tooling |
 

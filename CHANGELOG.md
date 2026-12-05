@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.10.0 -- 2026-12-05
+
+A threat model is now three documents, and its threats are always labelled TM.
+
+- `threat-model.md` keeps the header, Where to start and every card. Each card now opens with its verdict.
+- New `threats-and-verdicts.md` (and PDF): the one table of every threat with its verdict.
+- New `leverage-and-coverage.md` (and PDF): Mitigation leverage, coverage, and what the model does not show.
+- `check_model.py` holds the verdict table to the model, row for row.
+- **Changed:** every threat id is `TM` and a number. `id_prefix` in `model-head.json` is gone, and a model with
+  another prefix (`AGT-01`) fails `check_refs.py` until its ids are renamed.
+
 ## 1.9.0 -- 2026-12-04
 
 How to run it is now written down in one list, in three places.

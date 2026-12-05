@@ -2,7 +2,7 @@
 # Every report defines the identifiers it makes up and says how it relates to published frameworks (owner, 2026-12-04).
 # Part 1: refs_build.py computes the references from the derived data; check_refs.py fails each way a report can
 # get them wrong. Part 2: fetch_frameworks.sh logs every fetch and exits 3 when one fails. Part 3: the rules are
-# written down. The sample project is generic: 3 threats AGT-01..AGT-03, one VEX statement, 4 rounds.
+# written down. The sample project is generic: 3 threats TM-01..TM-03, one VEX statement, 4 rounds.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 fail=0
@@ -28,8 +28,8 @@ HEAD = {"method": "references/threat-model.md", "prefixes": {"X": "example syste
 def threat(tid, techs):
     return {"id": tid, "title": tid, "techniques": [{"id": x} for x in techs], "dependencies": [{"id": "D1", "text": "d"}, {"id": "D2", "text": "e"}]}
 MODEL = {"subject": "agents", "instances": [{"id": "X1", "name": "one"}], "rounds": [{"round": n, "new": 0} for n in range(1, 5)],
-         "threats": [threat("AGT-01", ["T1190", "AML.T0051"]), threat("AGT-02", ["T1190", "T1059.001"]), threat("AGT-03", [])]}
-MHEAD = {"id_prefix": "AGT", "id_prefix_meaning": "agent"}
+         "threats": [threat("TM-01", ["T1190", "AML.T0051"]), threat("TM-02", ["T1190", "T1059.001"]), threat("TM-03", [])]}
+MHEAD = {}
 VEX = [{"id": "V01", "vulnerabilities": ["CVE-2026-0001"]}]
 def write(d, head=HEAD, model=MODEL, mhead=MHEAD, source=SOURCE):
     shutil.rmtree(d, ignore_errors=True)
@@ -38,9 +38,9 @@ def write(d, head=HEAD, model=MODEL, mhead=MHEAD, source=SOURCE):
     for name, obj in (("references-head.json", head), ("model.json", model), ("model-head.json", mhead), ("vex.json", VEX)):
         if obj is not None: json.dump(obj, open(os.path.join(d, "data/derived", name), "w"))
     texts = refs_build.render(refs_build.compute(d)) if head is not None else {"block": "", "bullet": "", "id_lines": []}
-    open(os.path.join(d, "technical.md"), "w").write(f"# Technical\n\n## S0\n\n{refs_build.START}\n{refs_build.END}\n\n## S1\nAGT-01 is susceptible on one.\n")
-    open(os.path.join(d, "threat-model.md"), "w").write("# Threat model\n\n" + texts["block"] + "\n\n| AGT-01 | susceptible |\n")
-    open(os.path.join(d, "briefing.md"), "w").write("# Briefing\n\n" + "\n\n".join(texts["id_lines"]) + "\n\nAGT-02 and V01 need work. See technical.md.\n\n" + texts["bullet"] + "\n")
+    open(os.path.join(d, "technical.md"), "w").write(f"# Technical\n\n## S0\n\n{refs_build.START}\n{refs_build.END}\n\n## S1\nTM-01 is susceptible on one.\n")
+    open(os.path.join(d, "threat-model.md"), "w").write("# Threat model\n\n" + texts["block"] + "\n\n| TM-01 | susceptible |\n")
+    open(os.path.join(d, "briefing.md"), "w").write("# Briefing\n\n" + "\n\n".join(texts["id_lines"]) + "\n\nTM-02 and V01 need work. See technical.md.\n\n" + texts["bullet"] + "\n")
     return texts
 def py(name, d):
     p = subprocess.run([sys.executable, "-I", os.path.join(scripts, name), d], capture_output=True, text=True)
@@ -56,14 +56,14 @@ rc, out = py("refs_build.py", d); say("refs_build writes references.json and the
 rc, out = py("check_refs.py", d); say("a report with its identifiers and frameworks passes", rc == 0, out)
 R = json.load(open(os.path.join(d, "data/derived/references.json")))
 I = {(i["prefix"], i["kind"]): i for i in R["identifiers"]}
-say("the threat ids are found: AGT, AGT-01 to AGT-03, standing for agent", (I[("AGT", "threat")]["first"], I[("AGT", "threat")]["last"], I[("AGT", "threat")]["stands_for"]) == ("AGT-01", "AGT-03", "agent"), I)
+say("the threat ids are found: TM-01 to TM-03, standing for threat model", (I[("TM", "threat")]["first"], I[("TM", "threat")]["last"], I[("TM", "threat")]["stands_for"]) == ("TM-01", "TM-03", "threat model"), I)
 say("the VEX statement, dependency and instance ids are found too", {("V", "VEX statement"), ("D", "dependency"), ("X", "instance")} <= set(I), list(I))
 Pb = {p["scheme"]: (p["ids"], p["items_carrying"], p["version"]) for p in R["published_ids"]}
 say("ATT&CK ids are counted by a whole match: 2 ids on 2 threats, not 3 (AML.T0051 is not T0051)", Pb["MITRE ATT&CK"] == (2, 2, "v20.1"), Pb)
 say("ATLAS ids are counted by their AML. prefix: 1 id on 1 threat", Pb["MITRE ATLAS"] == (1, 1, "5.6.0"), Pb)
 say("a CVE is named as published, with no version", Pb["CVE"] == (1, 0, None), Pb)
 b = texts["block"]
-for name, text in [("the id line says the labels are the run's own, on a marked line", "Each threat has a label, AGT-01 to AGT-03. 'AGT' stands for agent; the labels are this run's own numbering, not a published standard's. <!-- id definition -->"),
+for name, text in [("the id line says the labels are the run's own, on a marked line", "Each threat has a label, TM-01 to TM-03. 'TM' stands for threat model; the labels are this run's own numbering, not a published standard's. <!-- id definition -->"),
                    ("the published ids are given with version and counts", "MITRE ATT&CK v20.1: 2 ids on 2 threats"),
                    ("the method is said to be the skill's own", "The method is the skill's own (references/threat-model.md)."),
                    ("a used row cites its source, line and quote", '| MITRE ATT&CK v20.1 | Used | Technique ids come from it. | `data/raw/frameworks-2026-12-04/sources.txt` lines 2: "ATT&CK v20.1" |'),
@@ -86,9 +86,8 @@ case("an older project with no references-head.json fails, and is told what to a
 case("a missing references.json fails", "references.json is missing", lambda c: os.remove(os.path.join(c, "data/derived/references.json")))
 case("a references.json that is not what the data gives fails", "is not what the derived data", lambda c: edit(c, "data/derived/references.json", '"ids": 2', '"ids": 3'))
 case("an id scheme with no meaning fails", "use the prefix 'X' with no meaning given", head=H(prefixes={}))
-case("a prefix a published scheme uses fails", "which a published scheme already uses", model=dict(MODEL, threats=[threat("AML-01", [])]), mhead={"id_prefix": "AML", "id_prefix_meaning": "x"})
-case("a threat prefix that is not 2 to 4 capital letters fails", "must be 2 to 4 capital letters", model=dict(MODEL, threats=[threat("AGENT-01", [])]), mhead={"id_prefix": "AGENT", "id_prefix_meaning": "agent"})
-case("threat ids that do not use the model's prefix fail", "every threat id must be the model's prefix 'TM'", mhead={})
+case("a prefix a published scheme uses fails", "which a published scheme already uses", model=dict(MODEL, instances=[{"id": "T1", "name": "one"}]), head=dict(HEAD, prefixes={"T": "target"}))
+case("a threat id that is not TM and a number fails", "every threat id is TM and a number", model=dict(MODEL, threats=[threat("AGT-01", [])]), head=dict(HEAD, prefixes={"X": "example system", "AGT": "agent"}))
 case("a versioned published scheme cited with no version fails", "MITRE ATLAS ids are cited with no version", head=H(published_versions={"MITRE ATT&CK": "v20.1"}))
 case("no framework row at all fails", "no framework row", head=H(frameworks=[]))
 case("a relation outside the four fails", "relation must be one of used, same_shape, comparable, not_used", head=F(0, relation="based_on"))
@@ -105,7 +104,7 @@ case("a quote that differs only in white space passes", "", head=F(1, quote="isn
 case("a published-id count changed in a document fails", "technical.md lacks the Identifiers and Frameworks text, or it differs", lambda c: edit(c, "technical.md", "2 ids on 2 threats", "3 ids on 3 threats"))
 case("a companion without the text fails", "technical.md lacks the Identifiers and Frameworks text", build=False, change=lambda c: shutil.copy(os.path.join(proj, "good/data/derived/references.json"), os.path.join(c, "data/derived/references.json")))
 case("a threat model without the text fails", "threat-model.md lacks the Identifiers and Frameworks text", lambda c: open(os.path.join(c, "threat-model.md"), "w").write("# Threat model\n"))
-case("a briefing that names an id and does not define it fails", "briefing.md names threat ids (AGT-01", lambda c: edit(c, "briefing.md", "Each threat has a label", "Each threat is labelled"))
+case("a briefing that names an id and does not define it fails", "briefing.md names threat ids (TM-01", lambda c: edit(c, "briefing.md", "Each threat has a label", "Each threat is labelled"))
 case("a briefing that does not point to the companion's Frameworks section fails", "briefing.md lacks this line under 'What we are not claiming'", lambda c: edit(c, "briefing.md", "under Frameworks.", "somewhere."))
 case("saying a framework that was not used is followed fails", "names Attack trees, which is not a 'used' framework, and says 'follows'", lambda c: open(os.path.join(c, "briefing.md"), "a").write("\nThe verdict rule follows Attack trees.\n"))
 case("'based on' a framework that was not used fails", "says 'based on'", lambda c: open(os.path.join(c, "technical.md"), "a").write("\nThe list is based on STRIDE.\n"))
@@ -156,8 +155,8 @@ has 'works like' "$F" "the wording rule for same shape rows"
 has 'never a pirated copy' "$F" "book sources are legitimate"
 has 'lists only the five part titles' "$F" "the Shostack row claims no more than the catalogue shows"
 has 'the skill'"'"'s own' "$F" "the tpra areas are said to be the skill's own"
-has '2 to 4 capital letters' "$T/references/threat-model.md" "the prefix rule is in the threat model reference"
-has 'id_prefix' "$T/references/threat-model.md" "the model head records the prefix"
+has 'Every threat id is `TM` and a number' "$T/references/threat-model.md" "the threat model reference says ids are TM"
+has 'Every threat id is `TM` and a number' "$T/references/frameworks.md" "the frameworks reference says ids are TM"
 has 'frameworks.md' "$T/references/tpra.md" "the vendor assessment points to the rules"
 has 'references.json' "$T/references/report-standard.md" "the report standard documents references.json"
 has 'data/curated/' "$T/references/report-standard.md" "the appendix fingerprints data/curated too"

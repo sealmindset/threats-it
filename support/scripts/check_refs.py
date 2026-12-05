@@ -5,7 +5,7 @@
 Reads data/derived/references.json, which refs_build.py writes (references/frameworks.md). It fails when:
 Rule 1: references-head.json or references.json is missing, or references.json is not what the derived data gives.
 Rule 2: an id scheme the run made up has no stated meaning; its prefix is one a published scheme uses; a threat
-        model's ids do not all use the model's prefix, or that prefix is not 2 to 4 capital letters.
+        id is not TM and a number.
 Rule 3: a published id scheme that has versions is cited with none.
 Rule 4: there is no framework row; a row's relation is not one of the four; a row lacks its text, or its limits
         when it is same shape or comparable; its source is missing or not under data/raw/ or data/curated/ (a
@@ -65,13 +65,9 @@ def problems(root):
             out.append(f"the {i['kind']} ids {i['first']} to {i['last']} use the prefix '{i['prefix']}' with no meaning given: add it under \"prefixes\" in references-head.json")
         if i["prefix"].upper() in refs_build.PUBLISHED_PREFIXES:
             out.append(f"the {i['kind']} ids use the prefix '{i['prefix']}', which a published scheme already uses: choose another")
-    model, head = refs_build.read(root, "data/derived/model.json"), refs_build.read(root, "data/derived/model-head.json") or {}
-    if model and model.get("threats"):
-        prefix = head.get("id_prefix") or "TM"
-        if not re.fullmatch(r"[A-Z]{2,4}", prefix) or (head.get("id_prefix") and not head.get("id_prefix_meaning")):
-            out.append(f"the threat id prefix {prefix!r} must be 2 to 4 capital letters, with its meaning in model-head.json (id_prefix_meaning)")
-        if not all(re.fullmatch(re.escape(prefix) + r"[-_]?\d+", str(t.get("id"))) for t in model["threats"]):
-            out.append(f"every threat id must be the model's prefix '{prefix}' and a number (id_prefix in model-head.json; the default is TM)")
+    model = refs_build.read(root, "data/derived/model.json")
+    if model and not all(re.fullmatch(r"TM[-_]?\d+", str(t.get("id"))) for t in model.get("threats") or []):
+        out.append("every threat id is TM and a number (TM1, TM-01): TM stands for threat model, and no other prefix is used")
     # Rule 3
     needs = {name for name, _, versioned in refs_build.SCHEMES if versioned}
     for p in refs["published_ids"]:

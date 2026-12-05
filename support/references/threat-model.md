@@ -44,10 +44,10 @@ them, what it depends on). Keep the list in the model's header: it is what the t
   withheld). Round 3: what each kind of attacker would try (anyone on the internet, a signed-in user, an insider,
   a supplier). Then one round per category below that still has no card. Record each round and how many new
   threats it added in `rounds`; the model is finished when the last one added 0. There is no target count.
-- **Give the threats a prefix of their own.** Each threat id is 2 to 4 capital letters that name the subject, then
-  a number (`AGT-01` for a model of agents), with what the letters stand for. The default is `TM`. Never a prefix
-  a published scheme uses (`T`, `TA`, `M`, `AML`, `CVE`, `CWE`, `ASI` and the rest of the list in
-  `frameworks.md`, section 2): a threat labelled `T12` reads as an ATT&CK technique.
+- **Every threat id is `TM` and a number** (`TM1`, or `TM-01`): TM stands for threat model, whatever the subject.
+  Never a prefix named after the subject, and never one a published scheme uses (`T`, `TA`, `M`, `AML`, `CVE`,
+  `CWE`, `ASI` and the rest of the list in `frameworks.md`, section 2): a threat labelled `T12` reads as an
+  ATT&CK technique.
 - **Merge duplicates.** Two cards are one threat when they describe one weakness and one fix. "Interception",
   "man-in-the-middle" and "eavesdropping" on the same unencrypted link are one card. A merged card does not
   count as new.
@@ -156,8 +156,7 @@ Where the checks come from (`source` on each check):
 **Write it in small files, one card per answer.** A whole model in one answer is long enough for the answer to
 be cut off, and then all of it is lost. So the model is kept as:
 - `data/derived/model-head.json`: `subject`, `kind`, `parts`, `snapshot` (the date of the evidence), `instances`
-  (each `{id, name, presence_evidence}`), `id_prefix` and `id_prefix_meaning` (the threat ids' letters and what
-  they stand for; left out, the prefix is `TM`), `attack_ids` (the `attack_ids.py` output), `rounds` (each
+  (each `{id, name, presence_evidence}`), `attack_ids` (the `attack_ids.py` output), `rounds` (each
   `{round, lens, new}`) and `categories` (each `{category, threats}` or `{category, none_because}`). Write it
   when the subject is settled, and again after each round.
 - `data/derived/threats/<id>.json`: one small file per threat, named by its id (`TM1.json`), written as soon as
@@ -175,9 +174,12 @@ be cut off, and then all of it is lost. So the model is kept as:
 - **A run that stopped** picks up from what is on disk: read `model-head.json` and the files in `threats/`, run
   `model_build.py` to see what is there (it names a card file that was cut off: write that one again), and go on
   from the round that was open. Never start the list again from nothing.
-- `threat-model.md` (and its PDF), as the script writes it: a header (subject, kind, parts, instances and how
-  each was found, snapshot date), one table of every threat with its verdict, then every card, then coverage
-  (the rounds, and each category with its cards or why none applies), then section 6.
+- Three documents, each with its PDF, as the script writes them:
+  - `threat-model.md`: a header (subject, kind, parts, instances and how each was found, snapshot date), Where
+    to start when there is a mitigation map, then every card. Each card opens with its verdict.
+  - `threats-and-verdicts.md`: the one table of every threat with its verdict, on its own.
+  - `leverage-and-coverage.md`: Mitigation leverage when there is a map, then coverage (the rounds, and each
+    category with its cards or why none applies), then section 6. The main document says where these two are.
 - In a threat-feed run, also: `technical.md` Part A, S12, with one line per product modelled or not modelled and
   why; `briefing.md`, one table, `Threat | Instance | Verdict | Decided by | Cheapest fix`, susceptible rows
   first, one threat per row, and the count not assessed. The briefing never carries the cards.
@@ -186,14 +188,14 @@ be cut off, and then all of it is lost. So the model is kept as:
 **Publishing to Confluence.** After the fact-check, offer it; never do it unasked. It is sent outside this
 machine, so it is high-stakes (`asking.md`) and asked every time: the ask names the space, says that
 susceptibility verdicts map the organisation's gaps for everyone who can read that space, and offers the whole
-model, the model with the Susceptibility blocks removed, or no. The page is built from `threat-model.md`
+model, the model with the Susceptibility blocks removed, or no. The page is built from the model's three documents
 after its own fact-check pass (`fact-check.md`), with the session's Confluence connector; with none, hand over
 the Markdown. Record what was published, where and when in the project README.
 
 - `data/derived/references-head.json`: the method, the versions of the published ids the cards cite, and one row
   per framework the model relates to, each with its archived source (`frameworks.md`; its section 5 has the usual
   rows for a model, and what each may claim). `model_build.py` then puts the Identifiers paragraph and the
-  Frameworks table in the header of `threat-model.md`, and `check_refs.py` fails the build without them.
+  Frameworks table in the header of `threat-model.md`, the line that defines each id at the top of the other two, and `check_refs.py` fails the build without them.
 
 ## 6. What this does not show
 
@@ -243,7 +245,7 @@ projects; every reduces and detects item; and the pairs no project resolves. Fro
   funding order, and for each what it is, what it removes (proven, and not yet checked), who owns it, and
   whether anything must be bought. It states the limit: where pairs are not assessed, a figure says what the
   work would remove if that instance is susceptible, not proven exposure.
-- **Mitigation leverage**, lower in `threat-model.md`, for engineers: the full table, these rules, the greedy
+- **Mitigation leverage**, in `leverage-and-coverage.md`, for engineers: the full table, these rules, the greedy
   order with its cumulative figures, overlaps, every reduces and detects item, and the unresolved pairs.
 - **`leverage-appendix.md`** (and its PDF): for each project, every pair it resolves, with a statement of what
   it leaves out.

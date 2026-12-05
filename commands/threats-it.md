@@ -110,7 +110,7 @@ The update downloads and runs the installer from the repository's main branch, a
 </step>
 
 **Output (in `${THREATS_IT_HOME:-~/threat-briefs}/<YYYY-MM-DD>-<slug>/`, a local git repo, never pushed and never in a folder that syncs to the cloud):**
-`briefing.md` + `technical.md` + generated `appendix.md`, `threat-model.md` when a subject was modelled, `tpra.md` + `vendor-questions.md` + `conditions.md` when a vendor was assessed,
+`briefing.md` + `technical.md` + generated `appendix.md`, `threat-model.md` + `threats-and-verdicts.md` + `leverage-and-coverage.md` when a subject was modelled, `tpra.md` + `vendor-questions.md` + `conditions.md` when a vendor was assessed,
 `dist/*.pdf` for each, `dist/openvex.json`, all evidence in `data/`, build scripts in `scripts/`. Optionally a covering-email draft in the reply.
 
 **Organisation profile:** `${THREATS_IT_PROFILE:-~/.claude/threats-it/environment.md}` — tenant, workspaces, known
@@ -153,7 +153,7 @@ and `weasyprint` for PDFs. No tenant access → run phases 0–4 and 6–9 as a 
 | `openvex.py vex.json out.json --author … --id-base …` | Validate VEX statements and render OpenVEX v0.2.0 |
 | `findings_sources.py <dir> [--since D]` | Findings the organisation's tools already hold, every rating: Secure Score, Defender for Cloud assessments, Defender XDR alerts and incidents, AuditGitHub (`AUDITGITHUB_API_URL` / `AUDITGITHUB_API_KEY`); each source saved with its status |
 | `check_paths.py <project>` | Paths built from small findings: every link in evidence and confirmed, status "not exercised" unless a person's test record says otherwise, a break and a test plan per path |
-| `model_build.py <project>` | Threat model: puts `model.json` together from `model-head.json` and one small file per card in `data/derived/threats/`, and writes `threat-model.md` from it; a card file that was cut off is named and nothing is left from the earlier run |
+| `model_build.py <project>` | Threat model: puts `model.json` together from `model-head.json` and one small file per card in `data/derived/threats/`, and writes `threat-model.md` (the cards), `threats-and-verdicts.md` (the table) and `leverage-and-coverage.md` from it; a card file that was cut off is named and nothing is left from the earlier run |
 | `vendor_lookup.py <domain> <outdir>` | Vendor assessment: the passive lookups allowed against a vendor's own domain, once each (DNS, TLS certificate, home page headers, `security.txt`); no redirect followed, nothing retried; a lookup that did not answer is named and the script exits 3 |
 | `tpra_build.py <project>` | Vendor assessment: puts `tpra.json` together from `tpra-head.json` and one small file per incident and per area in `data/derived/tpra/`, and writes `tpra.md`, `vendor-questions.md` and `conditions.md` from it |
 | `check_tpra.py <project>` | Vendor assessment: "confirmed" needs a primary source, a reported incident alone never makes an area high, an exposure of ours needs tenant, AWS or code evidence, every rating has a finding, and the three documents are exactly what the script wrote |
@@ -262,7 +262,7 @@ write, and what it can do with nobody approving. Never prompt one, and never pla
 
 **5c — Threat model.** Follow `references/threat-model.md`. In a `model <subject>` run this is the run: find the
 subject's instances in the environment (a name match alone is not presence), list every threat in rounds until a
-round adds none, merge duplicates, verify each technique id with `attack_ids.py` and each real-world example
+round adds none (every threat id is `TM` and a number), merge duplicates, verify each technique id with `attack_ids.py` and each real-world example
 against an archived source (none → "no verified example"), then settle each card's dependencies read-only in the
 tenant, the AWS account and the code. Verdicts are Susceptible, Not susceptible or Not assessed, from evidence
 only. In a threat-feed run this phase runs unless `--no-model` was given, and a project holds one model. Without
@@ -276,7 +276,7 @@ one card per answer, never the whole model at once; `model_build.py` then writes
 `threat-model.md`, and `check_model.py` must pass. A model with an instance also gets its mitigation map
 (`data/derived/mitigation-map/`, section 7 of that reference): every mitigation of every card mapped to a
 deployable project, as resolves (naming the dependency it breaks), reduces or detects; the scripts then write
-Where to start, Mitigation leverage and `leverage-appendix.md`, and no figure in them is typed. A run that
+Where to start (in `threat-model.md`), Mitigation leverage (in `leverage-and-coverage.md`) and `leverage-appendix.md`, and no figure in them is typed. A run that
 stopped goes on from the cards on disk. Never test
 a threat, and never publish the model anywhere without the ask in that reference.
 
