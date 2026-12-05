@@ -180,6 +180,7 @@ be cut off, and then all of it is lost. So the model is kept as:
   - `threats-and-verdicts.md`: the one table of every threat with its verdict, on its own.
   - `leverage-and-coverage.md`: Mitigation leverage when there is a map, then coverage (the rounds, and each
     category with its cards or why none applies), then section 6. The main document says where these two are.
+  - `what-the-model-revealed.md`, a fourth, when beliefs were put to the model (section 8).
 - In a threat-feed run, also: `technical.md` Part A, S12, with one line per product modelled or not modelled and
   why; `briefing.md`, one table, `Threat | Instance | Verdict | Decided by | Cheapest fix`, susceptible rows
   first, one threat per row, and the count not assessed. The briefing never carries the cards.
@@ -256,3 +257,27 @@ model give.
 
 **The fact-check.** The independent reviewer gets the cards and the map, not the conclusions, and checks that
 each `resolves` really breaks the named dependency for that instance (`references/fact-check.md`).
+
+## 8. What the model revealed: beliefs put to the test
+
+A threat model is too much for a reader who is not technical. What they can use is the handful of things the
+model overturned or confirmed. So the model is asked a few plain questions, and its answers go in a fourth
+document, `what-the-model-revealed.md`, written for that reader. `/story-it` reads it to tell the model as a story.
+
+- **The beliefs come from the person, never from the model.** A belief is something people say about the
+  subject ("these agents think for themselves", "we need to buy something to fix this"), or what the person
+  asking believes the model will show. Ask once, at the start with any other question, as one multi-select:
+  three or four beliefs people commonly hold about this subject, and their own always possible. No pick, or the
+  ask dismissed: no beliefs, no fourth document, and the run says so in one line.
+- **Answer after the cards are settled, and only from them.** For each belief, one small file
+  `data/derived/beliefs/<n>.json`: `belief` (their words), `held_by` (`people` or `the author`), `verdict`,
+  `why` (two or three plain sentences, no abbreviations, no ids), `means` (one sentence: what a business reader
+  should take from it) and `threats` (the cards it rests on).
+- **Four answers:** `supported`, `not supported`, `partly` (the `why` says which part) or `cannot say`. Any
+  answer but `cannot say` names the cards it rests on. A belief the cards do not bear on is `cannot say`.
+- **Never bend a card to fit a belief,** and never soften a verdict that goes against what the person believes:
+  say it plainly. An answer is the model's reading of its own cards, not a measurement, and the document says so.
+- **Not assessed is not exposed.** A belief about how bad things are rests only on verdicts from evidence; where
+  most pairs are not assessed, the answer says that this is what could not be seen.
+- `model_build.py` writes the document; `check_model.py` refuses an answer with no card behind it, a card that
+  is not in the model, or a document changed by hand.

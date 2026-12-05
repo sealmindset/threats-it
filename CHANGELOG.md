@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.11.0 -- 2026-12-05
+
+A threat model can now say what it revealed, for readers who are not technical.
+
+- At the start of a model it asks which beliefs about the subject to test: a few that people commonly hold, and
+  your own. After the threats are settled it answers each one from the threat cards: supported, not supported,
+  partly, or the model cannot say.
+- The answers go in a fourth document, `what-the-model-revealed.md`, with its PDF. Each answer names the threats
+  it rests on. `/story-it` can tell it as a story.
+- `check_model.py` refuses an answer with no threat behind it, and a document changed by hand.
+- With no belief picked, nothing changes: the model is the same three documents.
+
 ## 1.10.1 -- 2026-12-05
 
 - Fixed: "Where to start" said the full funding order "is under Mitigation leverage", a section that moved to

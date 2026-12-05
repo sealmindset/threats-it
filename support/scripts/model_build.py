@@ -11,6 +11,8 @@ This script writes two files from them, and nothing in either is typed by hand:
   threat-model.md                  the header and every card in the fixed layout
   threats-and-verdicts.md          the one table of every threat with its verdict
   leverage-and-coverage.md         mitigation leverage (with a map), coverage, and what it does not show
+  what-the-model-revealed.md       only when data/derived/beliefs/<n>.json exist: each belief about the subject
+                                   ({belief, held_by, verdict, why, means, threats}), the model's answer, its cards
 A card file that is not valid JSON, is not one card, or whose id is not its file name stops the script (exit 1)
 with the file named; model.json and threat-model.md from an earlier run are removed first, so neither is left
 looking like this run's result. It judges nothing: check_model.py still decides whether the model holds.
@@ -78,7 +80,48 @@ def rows(threat, names):
         yield names.get(v.get("instance"), v.get("instance")), WORDS.get(v.get("verdict"), v.get("verdict")), decided, proof
 
 
-VERDICTS, COVERAGE = "threats-and-verdicts.md", "leverage-and-coverage.md"
+VERDICTS, COVERAGE, REVEALED = "threats-and-verdicts.md", "leverage-and-coverage.md", "what-the-model-revealed.md"
+ANSWERS = {"supported": "Supported", "not supported": "Not supported", "partly": "Partly", "cannot say": "The model cannot say"}
+
+
+def beliefs(root):
+    """The beliefs put to the model, in file-name order (data/derived/beliefs/<n>.json); exits 1 on one cut off."""
+    out = []
+    for path in sorted(glob.glob(os.path.join(root, "data", "derived", "beliefs", "*.json")), key=lambda p: order(os.path.basename(p)[:-5])):
+        try:
+            with open(path, encoding="utf-8") as f:
+                one = json.load(f)
+        except ValueError as e:
+            sys.exit(f"model_build: {os.path.relpath(path, root)} is not valid JSON ({e}): write that belief again")
+        if not isinstance(one, dict):
+            sys.exit(f"model_build: {os.path.relpath(path, root)} must hold one belief")
+        out.append(one)
+    return out
+
+
+def render_revealed(m, held, refs=None):
+    """what-the-model-revealed.md: each belief about the subject, the model's answer, and the cards it rests on."""
+    names = {i.get("id"): i.get("name") for i in m.get("instances") or []}
+    cards = {t.get("id"): t for t in m.get("threats") or []}
+    out = [WRITTEN.replace("threats/", "threats/ and data/derived/beliefs/"), f"# What the model revealed: {m.get('subject')}", "",
+           f"Snapshot: {m.get('snapshot', 'not recorded')}. Read-only: nothing was tested. Every card is in `threat-model.md`.", "",
+           "For readers who are not technical. Each belief below is something people say about the subject, chosen "
+           "or given by the person who asked for this model. The answer comes only from the threat cards: it is the "
+           "model's answer, not a measurement, and the model's limits are in `" + COVERAGE + "`.", "",
+           *[x for ln in (refs["id_lines"] if refs else ()) for x in (ln, "")]]
+    for n, b in enumerate(held, 1):
+        out += [f"## {n}. \"{b.get('belief')}\"", "",
+                f"**The model's answer:** {ANSWERS.get(b.get('verdict'), b.get('verdict'))}.", "", str(b.get("why")), ""]
+        if b.get("means"):
+            out += [f"**What that means for you:** {b['means']}", ""]
+        if b.get("threats"):
+            out += ["**It rests on:**", ""]
+            for tid in b["threats"]:
+                t = cards.get(tid) or {}
+                said = "; ".join(f"{word} on {inst}" for inst, word, _, _ in rows(t, names)) or GENERIC
+                out += [f"- {tid} {t.get('title')}: {said}."]
+            out += [""]
+    return "\n".join(out)
 WRITTEN = "<!-- written by model_build.py from data/derived/model-head.json and data/derived/threats/: do not edit -->"
 
 
@@ -164,7 +207,7 @@ if __name__ == "__main__":
     root = sys.argv[1]
     made = [os.path.join(root, "data", "derived", "model.json"), os.path.join(root, "threat-model.md"),
             os.path.join(root, "data", "derived", "leverage.json"), os.path.join(root, "leverage-appendix.md"),
-            os.path.join(root, VERDICTS), os.path.join(root, COVERAGE)]
+            os.path.join(root, VERDICTS), os.path.join(root, COVERAGE), os.path.join(root, REVEALED)]
     for path in made:  # an earlier run's files: whatever happens below, they are not this run's result
         if os.path.exists(path):
             os.remove(path)
@@ -186,4 +229,8 @@ if __name__ == "__main__":
     for name, text in render(root, model, texts, refs).items():
         with open(os.path.join(root, name), "w", encoding="utf-8") as f:
             f.write(text)
+    held = beliefs(root)
+    if held:
+        with open(os.path.join(root, REVEALED), "w", encoding="utf-8") as f:
+            f.write(render_revealed(model, held, refs))
     print(f"model_build: {len(model['threats'])} cards in data/derived/model.json, threat-model.md, {VERDICTS} and {COVERAGE}")
