@@ -39,6 +39,19 @@ APPS = [{"id": "a1", "appId": "app-own", "displayName": "Own Portal", "signInAud
          "keyCredentials": [{"displayName": "CN=portal", "startDateTime": "2020-01-01T00:00:00Z", "endDateTime": "2032-01-01T00:00:00Z"}]}]
 ROLES = [{"principalId": "sp-vendor", "roleDefinitionId": "rd-1", "directoryScopeId": "/",
           "principal": {"@odata.type": "#microsoft.graph.servicePrincipal", "displayName": "Vendor Backup App"}}]
+# agent identities (agent_origins.py): one made by a person, six that came with a product under one name, one made through a
+# Foundry-style blueprint, one added by a person per the audit log, one nothing says anything about
+CS_BLUEPRINT = "25664c89-cea5-4ab6-b924-a54fd8a19ae0"
+AGENT_IDS = ([{"id": "ag-person", "appId": "ag-person-app", "displayName": "Frontline Bot", "agentIdentityBlueprintId": CS_BLUEPRINT}]
+             + [{"id": f"ag-prod-{n}", "appId": f"ag-prod-{n}-app", "displayName": "Sales Research Agent", "agentIdentityBlueprintId": CS_BLUEPRINT} for n in range(6)]
+             + [{"id": "ag-foundry", "appId": "ag-foundry-app", "displayName": "proj-AgentIdentity", "agentIdentityBlueprintId": "bp-foundry"},
+                {"id": "ag-audit", "appId": "ag-audit-app", "displayName": "Helper", "createdByAppId": "app-x"},
+                {"id": "ag-none", "appId": "ag-none-app", "displayName": "Mystery"}])
+AGENT_BPS = [{"id": "bpp-1", "appId": "bp-foundry", "displayName": "proj-AgentIdentityBlueprint", "appOwnerOrganizationId": TENANT}]
+AGENT_AUDITS = [{"activityDisplayName": "Add service principal", "initiatedBy": {"user": {"id": "user-2", "displayName": "Sam Example"}},
+                 "targetResources": [{"id": "ag-audit"}], "additionalDetails": [{"key": "ServicePrincipalProvisioningType", "value": "Other"}]}]
+AGENT_INVENTORY = ([{"name": "bot-person", "properties": {"entraAgentId": "ag-person", "createdBy": "user-1", "isManaged": False}}]
+                   + [{"name": f"bot-prod-{n}", "properties": {"entraAgentId": f"ag-prod-{n}", "createdBy": "user-sys", "isManaged": True}} for n in range(6)])
 USAGE = ["SigninLogs", "AADServicePrincipalSignInLogs", "AuditLogs", "MicrosoftGraphActivityLogs", "AppServiceHTTPLogs", "AppServiceConsoleLogs"]
 TITLE = "<html><head><title>Exploit Public-Facing Application, Technique T1190 - Enterprise | MITRE ATT&amp;CK&reg;</title></head><body>ATT&amp;CK content v18.0</body></html>"
 
@@ -67,6 +80,8 @@ def log_analytics(q, empty):
 
 
 def resource_graph(q, empty):
+    if "copilotstudio/agents" in q:
+        return {"data": [] if empty else AGENT_INVENTORY}
     if "operationalinsights/workspaces" in q:
         return {"data": WS}                     # the workspace list stays: "empty" is about what the queries find
     if "SecurityInsights" in q:
@@ -82,7 +97,10 @@ def graph(path, empty):
     m = re.search(r"servicePrincipals\(appId='([^']+)'\)", path)
     if m:
         return {"id": "res-" + m.group(1)[:8], "appRoles": [{"id": "role-1", "value": "Directory.ReadWrite.All"}]}
-    for marker, value in (("appRoleAssignedTo", [{"principalType": "ServicePrincipal", "principalId": "sp-vendor", "appRoleId": "role-1"}]),
+    if "/users/user-1" in path:
+        return {"id": "user-1", "displayName": "Alex Example", "userPrincipalName": "alex@example.org"}
+    for marker, value in (("agentIdentityBlueprintPrincipal", AGENT_BPS), ("microsoft.graph.agentIdentity", AGENT_IDS), ("directoryAudits", AGENT_AUDITS),
+                          ("appRoleAssignedTo", [{"principalType": "ServicePrincipal", "principalId": "sp-vendor", "appRoleId": "role-1"}]),
                           ("/servicePrincipals", SPS), ("/applications", APPS), ("roleAssignments", ROLES),
                           ("roleDefinitions", [{"id": "rd-1", "displayName": "Global Reader", "templateId": "t-1"}]),
                           ("subscribedSkus", [{"skuPartNumber": "SPE_E5", "servicePlans": [{"servicePlanName": "AAD_PREMIUM_P2"}]}]),
