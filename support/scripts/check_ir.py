@@ -129,15 +129,15 @@ def main():
                     sha = str(p.get("sha256") or "").lower()
                     if not re.fullmatch(r"[0-9a-f]{64}", sha):
                         fail.append(f"{where}: evidence {p.get('label')!r} has no SHA-256")
-                    elif sha not in tech.lower():
-                        fail.append(f"{where}: evidence hash {sha[:12]}… is not in {os.path.basename(comp_p)}")
+                    elif sha not in tech.lower() and sha not in appendix.lower():
+                        fail.append(f"{where}: evidence hash {sha[:12]}… is not in {os.path.basename(comp_p)} or {os.path.basename(app_p)}")
                     if not p.get("location") or not p.get("label"):
                         fail.append(f"{where}: evidence needs label and location")
                 if k == "portal":
                     if not p.get("where") or not p.get("id"):
                         fail.append(f"{where}: portal proof needs where and id")
-                    elif str(p["id"]) not in tech:
-                        fail.append(f"{where}: portal id {p['id']!r} is not in {os.path.basename(comp_p)}")
+                    elif str(p["id"]) not in tech and str(p["id"]) not in appendix:
+                        fail.append(f"{where}: portal id {p['id']!r} is not in {os.path.basename(comp_p)} or {os.path.basename(app_p)}")
                 if grey(p.get("shows")):
                     fail.append(f"{where}: grey word {grey(p.get('shows'))!r} in a proof's shows")
             if ans == "NO":

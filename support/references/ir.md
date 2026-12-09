@@ -48,8 +48,8 @@ Each proof item is one of:
 | `file` | `path` (under `data/`), `shows` | its SHA-256, computed from the file |
 | `query` | `result` (a saved read under `data/raw/`), `where` (workspace or service), `shows`; `text` when the paste-ready query differs from the one saved (for example keyed on an object id instead of a name); `empty: true` when the proof is that nothing came back | the status and row count, read from the saved file |
 | `api` | `result`, `method` and `url` (or taken from the saved file), `shows`; `empty` as above | the status and row count |
-| `evidence` | `label`, `location` (where the original is kept), `sha256`, `shows` | nothing: the hash must already be in `technical.md` |
-| `portal` | `where` (the console path), `id` (incident number, object id, resource id), `shows` | nothing: the id must already be in `technical.md` |
+| `evidence` | `label`, `location` (where the original is kept), `sha256`, `shows` | nothing: the hash must already be in `technical.md` or the generated appendix |
+| `portal` | `where` (the console path), `id` (incident number, object id, resource id), `shows` | nothing: the id must already be in `technical.md` or the generated appendix |
 
 - A `query` or `api` proof whose saved read did not answer (`http_status` not 200, or `partial`) is not proof.
   Move the answer to NOT PROVEN with that read under `why`.
@@ -84,7 +84,7 @@ account in scope, evidence that expires soon, a lead nobody has followed. Each l
 1. A standard question with no answer, an answer twice, an id that is not in the list or `extra`, or an answer that
    is not YES, NO or NOT PROVEN.
 2. A YES or NO with no proof; a proof whose file is missing or outside the project; a saved read that did not
-   answer; an `evidence` hash or `portal` id that `technical.md` does not hold.
+   answer; an `evidence` hash or `portal` id that neither `technical.md` nor the appendix holds.
 3. A NO on absence without `scope.complete` and at least one `empty` proof with zero rows; a NO with no `basis`.
 4. A NOT PROVEN without `why`, `needs` (each with `access` and `grants`) and `value`.
 5. A grey word in a finding, `why`, `value`, `shows` or `act`.

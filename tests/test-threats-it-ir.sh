@@ -14,7 +14,7 @@ QS = [q["id"] for q in json.load(open(qfile))["questions"]]
 SHA = "ab" * 32
 TECH = ("# Technical\n\n0.63 MB from 2 of 12 projects; 201 records. Incident 77435 is New. Page hash " + SHA +
         ". Records leave on 2026-12-26. Secret ends 2027-03-01.\n")
-APPX = "# Appendix\n\n| Account | Name |\n|---|---|\n| account 1 | Pat Example (pat.example@corp.example) |\n"
+APPX = "# Appendix\n\n| Account | Name |\n|---|---|\n| account 1 | Pat Example (pat.example@corp.example) |\n\nFile hash " + "ef" * 32 + "\n"
 def rec(status, result, request="SigninLogs | where UserId == 'x'"):
     return {"name": "r", "kind": "log_analytics", "request": {"workspace": "ws1", "query": request}, "run_at": "2026-12-09T00:00:00+00:00",
             "http_status": status, "result": result}
@@ -93,6 +93,8 @@ case("a figure not in technical.md is refused", "number '999' not found", lambda
 case("an evidence hash not in technical.md is refused", "is not in technical.md",
      lambda h, a: a["Q16"]["proof"][1].update(sha256="cd" * 32))
 case("a portal id not in technical.md is refused", "portal id '12345'", lambda h, a: a["Q16"]["proof"][0].update(id="12345"))
+case("an evidence hash held only by the appendix is accepted", "", lambda h, a: a["Q16"]["proof"][1].update(sha256="ef" * 32),
+     expect_ok=True, tech=TECH)
 case("Q14 NO with evidence leaving within 30 days is refused", "Q14 is NO",
      lambda h, a: a.__setitem__("Q14", dict(copy.deepcopy(NOABS), finding="Nothing expires.")))
 case("an act with no proof and no clock is refused", "act needs proof", lambda h, a: a["Q7"].update(act="Do it.", clock=None))
