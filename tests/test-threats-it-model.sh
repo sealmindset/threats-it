@@ -248,7 +248,7 @@ has 'what-the-model-revealed.md' docs/overview.md "the overview lists the fourth
 has 'model_build.py' "$T/templates/build.sh" "the build runs it"
 has '**5c — Threat model.**' "$S" "the skill has the threat model step"
 has '`model <subject>`' "$S" "the skill takes the model input"
-has 'A threat feed runs all three parts by default' "$S" "a feed run does the analysis, the model and the vendor assessment"
+has 'A threat feed runs all four parts by default' "$S" "a feed run does the analysis, the model, the vendor assessment and the incident-response answers"
 has '`--no-model` skips the threat model' "$S" "--no-model switches the model off"
 has 'Unclear means ask, once, before anything starts' "$S" "an unclear subject or vendor is asked, never guessed"
 has 'Say what was chosen before starting' "$S" "the user is told the subject and vendor first"

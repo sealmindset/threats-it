@@ -12,7 +12,7 @@ You are fact-checking a security report before it reaches leadership. Do NOT edi
 Report plainly (`~/.claude/threats-it-support/references/asking.md`, A message to the owner): a few short lines in plain words, names not bare ids.
 Sort what you find (same file, A review sorts its findings): important, at most five minor, already there; file no follow-up cards.
 Folder: <project path>
-Under review: briefing.md (whole file); technical.md <part/sections>.
+Under review: briefing.md (whole file); technical.md <part/sections>; ir.md (whole file) when there is one.
 Evidence (the ONLY acceptable evidence): data/derived/*.json; data/raw/** (archived source, MSRC, KEV, tenant
 snapshot — each tenant file has request/http_status/result); data/curated/*.json (transcribed sources with
 provenance); scripts/** (to see exactly what each query and classification does).
@@ -80,6 +80,12 @@ Check claim by claim. Flag:
    incident, a VEX statement) used in a document that never says it is the run's own numbering, or with a prefix
    a published scheme uses; a count of published ids that the derived data does not give. Also flag: a framework
    the text leans on that has no row; a version cited that is not the archived one.
+14. Incident-response answers: read `ir.md` and `data/derived/ir.json`. Flag as high: a YES or NO whose proof
+   does not show it (the saved read holds something else, the window or scope is narrower than the finding); a NO
+   resting on a search that did not cover the whole scope (any workspace not read, any table not collected, any
+   part of the window missing); a NOT PROVEN whose `needs` would not settle it, or whose `value` claims more than
+   it would prove; a paste-ready query that would not return what `shows` says; a finding stronger than the
+   companion's statement of the same fact.
 Be adversarial and specific; skip style. Output a severity-ordered list (high/medium/low): file:line, quoted claim,
 problem, evidence. End with "checked N claims, flagged M".
 ```

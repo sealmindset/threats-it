@@ -16,6 +16,10 @@ access, and who it depends on in turn, rated by area, with the questions to send
 for using it. When the vendor's solution uses AI, it also answers thirty AI questions: the data it needs, how data
 moves and whose secrets, whose AI and which models, whether our data trains them, who else gets it, and what happens
 when the AI is wrong (`--ai` asks them all, `--no-ai` leaves them out). Nothing of the vendor's is scanned or tested.
+A feed run also writes `ir.md` for the security operations analyst: each incident-response question (exploited?
+compromised? data taken? contained? would we see it again?) answered YES, NO or NOT PROVEN, every YES and NO with
+proof to re-run, every NOT PROVEN with the access or log that would settle it (`--no-ir` leaves it out;
+`/threats-it --ir <project>` writes it for an earlier project).
 
 More detail: [docs/overview.md](docs/overview.md).
 
@@ -23,7 +27,7 @@ More detail: [docs/overview.md](docs/overview.md).
 
 | You type | What runs |
 |---|---|
-| `/threats-it <feed>` | Everything: the analysis of the feed, a threat model, and a vendor risk assessment |
+| `/threats-it <feed>` | Everything: the analysis of the feed, a threat model, a vendor risk assessment, and the incident-response answers |
 | `/threats-it <feed> --no-tpra` | The analysis and the threat model. Nothing of the vendor's is looked up |
 | `/threats-it <feed> --no-model` | The analysis and the vendor assessment |
 | `/threats-it <feed> --no-model --no-tpra` | The analysis only |
@@ -34,6 +38,8 @@ More detail: [docs/overview.md](docs/overview.md).
 | `/threats-it --model <subject> --tpra <vendor>` | A threat model and a vendor assessment, no feed |
 | `/threats-it --tpra <vendor> --ai` | A vendor assessment with every AI question answered, even when public material does not show AI |
 | `/threats-it <feed> --no-ai` | Everything, with the AI part of the vendor assessment left out |
+| `/threats-it <feed> --no-ir` | Everything, without the incident-response answers for the SOC analyst |
+| `/threats-it --ir <project>` | The incident-response answers for an earlier project, from its evidence |
 | `/threats-it chains` | What your low and informational findings add up to, no feed |
 | `/threats-it refresh <project>` | An earlier project again, on today's facts |
 | `/threats-it update` | Updates the skill and does nothing else |

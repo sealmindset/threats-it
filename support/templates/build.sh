@@ -6,7 +6,7 @@ set -eu
 cd "$(dirname "$0")/.."
 SKILL="${THREATS_IT:-$HOME/.claude/threats-it-support}"
 # Whatever step fails below, no PDF or OpenVEX file from an earlier run may be left looking like this run's result.
-rm -f dist/briefing.pdf dist/technical.pdf dist/appendix.pdf dist/test-plan.pdf dist/threat-model.pdf dist/threats-and-verdicts.pdf dist/leverage-and-coverage.pdf dist/what-the-model-revealed.pdf dist/leverage-appendix.pdf dist/tpra.pdf dist/vendor-questions.pdf dist/conditions.pdf dist/openvex.json
+rm -f dist/briefing.pdf dist/technical.pdf dist/appendix.pdf dist/test-plan.pdf dist/threat-model.pdf dist/threats-and-verdicts.pdf dist/leverage-and-coverage.pdf dist/what-the-model-revealed.pdf dist/leverage-appendix.pdf dist/tpra.pdf dist/vendor-questions.pdf dist/conditions.pdf dist/ir.pdf dist/openvex.json
 
 # Project-specific derivation steps (create these per threat; each reads data/raw and writes data/derived)
 for step in scripts/extract.py scripts/assess.py scripts/appendix.py; do
@@ -29,6 +29,9 @@ if [ -f data/derived/tpra-head.json ]; then  # a vendor assessment and its three
   python3 -I "$SKILL/scripts/tpra_build.py" .
   python3 -I "$SKILL/scripts/check_tpra.py" .
 fi
+if [ -f data/derived/ir-head.json ]; then  # incident-response answers for the SOC analyst (references/ir.md), from one file per question
+  python3 -I "$SKILL/scripts/ir_build.py" .
+fi
 # What the run's own ids mean and which published frameworks it relates to: written from the derived data into
 # data/derived/references.json and technical.md (the model and the vendor assessment got theirs above).
 python3 -I "$SKILL/scripts/refs_build.py" .
@@ -46,10 +49,13 @@ else
 fi
 
 python3 -I "$SKILL/scripts/check_refs.py" .
+if [ -f data/derived/ir-head.json ]; then  # after the pair: ir.md's figures must be in technical.md as the build left it
+  python3 -I "$SKILL/scripts/check_ir.py" .
+fi
 python3 -I "$SKILL/scripts/agent_origins.py" --names-outside .   # a person's name from the agent trace: appendix.md only
 
 mkdir -p dist
-for doc in briefing technical appendix test-plan threat-model threats-and-verdicts leverage-and-coverage what-the-model-revealed leverage-appendix tpra vendor-questions conditions; do
+for doc in briefing technical appendix test-plan threat-model threats-and-verdicts leverage-and-coverage what-the-model-revealed leverage-appendix tpra vendor-questions conditions ir; do
   [ -f "$doc.md" ] || continue
   log=$(mktemp)
   if ! pandoc "$doc.md" --from markdown+pipe_tables+yaml_metadata_block --standalone \
