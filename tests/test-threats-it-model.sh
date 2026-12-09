@@ -207,6 +207,7 @@ cp "$split/TM2.good" "$split/data/derived/threats/TM2.json"
 # the build runs it first, so the PDF is made from the card files
 mkdir -p "$split/scripts"; cp "$T/templates/build.sh" "$split/scripts/build.sh"; rm -f "$split/data/derived/model.json" "$M"
 python3 -I "tests/stand-in/add_references.py" "$split"  # every report carries its references (tests/stand-in/add_references.py)
+python3 -I tests/stand-in/describe_sources.py "$split"   # where a reader finds each stand-in source
 say "the build puts the model together from the card files and makes the PDF" sh -c "PATH='$proj/bin':\"\$PATH\" THREATS_IT='$PWD/$T' sh '$split/scripts/build.sh' >/dev/null 2>&1 && [ -s '$split/dist/threat-model.pdf' ] && [ -s '$M' ]"
 R=$T/references
 flat() { tr '\n' ' ' | tr -s ' '; }
@@ -248,7 +249,7 @@ has 'what-the-model-revealed.md' docs/overview.md "the overview lists the fourth
 has 'model_build.py' "$T/templates/build.sh" "the build runs it"
 has '**5c — Threat model.**' "$S" "the skill has the threat model step"
 has '`model <subject>`' "$S" "the skill takes the model input"
-has 'A threat feed runs all three parts by default' "$S" "a feed run does the analysis, the model and the vendor assessment"
+has 'A threat feed runs all four parts by default' "$S" "a feed run does the analysis, the model, the vendor assessment and the incident-response answers"
 has '`--no-model` skips the threat model' "$S" "--no-model switches the model off"
 has 'Unclear means ask, once, before anything starts' "$S" "an unclear subject or vendor is asked, never guessed"
 has 'Say what was chosen before starting' "$S" "the user is told the subject and vendor first"

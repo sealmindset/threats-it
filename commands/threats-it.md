@@ -1,7 +1,7 @@
 ---
 name: threats-it
-description: Turn any threat feed — a threat-brief or advisory URL, pasted article, CVE list, IOC list or incident write-up — into a verified, organisation-specific assessment. Archives sources raw, verifies every CVE against MSRC/CISA KEV/NVD/vendor advisories, maps each attack into ATT&CK-verified attack chains with stage-by-stage flow diagrams, hunts the IOCs and behaviours read-only in the Microsoft tenant (Graph, Log Analytics, Resource Graph), measures Sentinel detection coverage, writes VEX statements (plus OpenVEX), and ships the leadership briefing + technical companion + generated appendix as Markdown and PDF, closed by an independent fact-check. Also builds a threat model of a subject (`/threats-it model <subject>`): every threat it could face, and for each one whether the organisation's own copy is susceptible, decided only by read-only evidence. A threat-feed run does all three by default (`--no-model` and `--no-tpra` skip a part; `/threats-it help` lists every form). And a third-party risk assessment of one vendor (`/threats-it --tpra <vendor>`): its incidents, how it handles data and access, who it depends on, rated by area on evidence, with questions for the vendor and conditions for using it; when the vendor's solution uses AI, thirty AI criteria are answered too (`--ai`, `--no-ai`). Only when the user asks -- they run /threats-it, or ask "does this threat affect us", "do we have IOCs for X", "VEX for this advisory", "attack chain for CVE-X", "threat model for X", "vendor risk assessment for X" -- never start it on your own.
-argument-hint: "<feed> [--model <subject>] [--tpra <vendor>] [--no-model] [--no-tpra] [--ai | --no-ai] | model <subject> | --tpra <vendor> [--ai | --no-ai] | chains | refresh <project> | update | help"
+description: Turn any threat feed — a threat-brief or advisory URL, pasted article, CVE list, IOC list or incident write-up — into a verified, organisation-specific assessment. Archives sources raw, verifies every CVE against MSRC/CISA KEV/NVD/vendor advisories, maps each attack into ATT&CK-verified attack chains with stage-by-stage flow diagrams, hunts the IOCs and behaviours read-only in the Microsoft tenant (Graph, Log Analytics, Resource Graph), measures Sentinel detection coverage, writes VEX statements (plus OpenVEX), and ships the leadership briefing + technical companion + generated appendix as Markdown and PDF, closed by an independent fact-check. Also builds a threat model of a subject (`/threats-it model <subject>`): every threat it could face, and for each one whether the organisation's own copy is susceptible, decided only by read-only evidence. A threat-feed run does all of these by default, and answers the incident-response questions for the SOC analyst in `ir.md`: YES, NO or NOT PROVEN, each with where to look in our own systems and what to expect there, each NOT PROVEN with the access that would settle it, with the same answers in plain English in `ir-brief.md` (`--no-model`, `--no-tpra` and `--no-ir` skip a part; `/threats-it --ir <project>` adds the answers to an earlier project; `/threats-it help` lists every form). And a third-party risk assessment of one vendor (`/threats-it --tpra <vendor>`): its incidents, how it handles data and access, who it depends on, rated by area on evidence, with questions for the vendor and conditions for using it; when the vendor's solution uses AI, thirty AI criteria are answered too (`--ai`, `--no-ai`). Only when the user asks -- they run /threats-it, or ask "does this threat affect us", "do we have IOCs for X", "VEX for this advisory", "attack chain for CVE-X", "threat model for X", "vendor risk assessment for X" -- never start it on your own.
+argument-hint: "<feed> [--model <subject>] [--tpra <vendor>] [--no-model] [--no-tpra] [--ai | --no-ai] [--ir | --no-ir] | model <subject> | --tpra <vendor> [--ai | --no-ai] | --ir <project> | chains | refresh <project> | update | help"
 allowed-tools:
   - Read
   - Write
@@ -32,17 +32,18 @@ every claim is no broader than what was measured. Support files live in `~/.clau
 "refresh <project>", or `chains` (no feed: what the organisation's low and informational findings add up to,
 `references/finding-chains.md`), or `model <subject>` (no feed: a threat model of one of the organisation's
 systems or of a named technology, `references/threat-model.md`), or `--tpra <vendor>` with optional links or notes (no feed: a third-party risk
-assessment of one vendor, `references/tpra.md`), or `update` (no feed: update this skill, the step below), or `help` (show how to run it, the step below). If nothing is given, ask for the threat source (one question).
+assessment of one vendor, `references/tpra.md`), or `--ir <project>` (no feed: the incident-response answers for an earlier project, from its evidence, `references/ir.md`), or `update` (no feed: update this skill, the step below), or `help` (show how to run it, the step below). If nothing is given, ask for the threat source (one question).
 
-**A threat feed runs all three parts by default:** the analysis of the feed, a threat model (phase 5c) and a vendor assessment (phase 5d), in one project. Flags only name a part's target or switch a part off.
+**A threat feed runs all four parts by default:** the analysis of the feed, a threat model (phase 5c), a vendor assessment (phase 5d) and the incident-response answers (phase 7b), in one project. Flags only name a part's target or switch a part off.
 - **What is modelled and who is assessed comes from the feed:** the model is of the product the feed is mainly about, and the assessment is of that product's vendor. Every other product and vendor the feed names is listed, not dropped, with the command that covers it.
 - **Unclear means ask, once, before anything starts:** the feed is about several products equally, names none, or the product has no vendor to assess (the organisation's own system, a community project). One question, with what was found; never a guess.
-- **Say what was chosen before starting,** in one line: the subject, the vendor and its domains, that the vendor's public systems get passive lookups only, whether the AI part of the vendor assessment runs, and that `--no-model`, `--no-tpra` or `--no-ai` skips a part.
+- **Say what was chosen before starting,** in one line: the subject, the vendor and its domains, that the vendor's public systems get passive lookups only, whether the AI part of the vendor assessment runs, whether the incident-response answers are written, and that `--no-model`, `--no-tpra`, `--no-ai` or `--no-ir` skips a part.
 - `--model <subject>` names the subject yourself, whether or not the feed names it. `--tpra <vendor>` names the vendor yourself. A flag's value runs to the next flag.
 - `--no-model` skips the threat model. `--no-tpra` skips the vendor assessment and every lookup of the vendor. A part that was skipped is said to be skipped, with the flag, where its result would be.
 - **The vendor assessment's AI part runs by default** (`references/tpra-ai.md`): it settles from evidence whether the vendor's solution uses AI and, when it does, answers thirty criteria (the data it needs, how data moves and whose secrets, whose AI and which models, training on our data and onward sharing, wrong answers, drift and escalation, assurance and terms). `--ai` says the solution uses AI, so every criterion is answered even when public material does not show it. `--no-ai` skips the AI part.
+- **The incident-response answers are written by default** (`ir.md`, `references/ir.md`), for a security operations analyst who needs black and white: the questions in `references/ir-questions.json` (is it real, are we exposed, exploited, compromised, was data taken, were secrets exposed and used, did it spread or persist, is it contained, is evidence about to expire, would we see it again, are related alerts untriaged), each answered YES, NO or NOT PROVEN. YES and NO carry proof the analyst can re-run (a saved read, a hashed file, an incident number, an object id, a paste-ready query keyed on ids); NO only when a search of the whole scope came back empty or a measured fact rules YES out; NOT PROVEN names the exact right or log needed, who grants it, why it is missing and what it would prove. The same answers go into `ir-brief.md` in plain English for readers with no technical background: a cover page (what happened, how our systems connect to it), then for each answer what it means and why it matters, ahead of the proof. `--no-ir` skips both. `--ir <project>` writes them for an earlier project, closing the gaps it can read-only first.
 - With no feed: `model <subject>`, `--tpra <vendor>`, or both together (`--model <subject> --tpra <vendor>`, one project, no analysis). A bare name that is neither a feed nor after a flag: ask what it is (one question).
-- The flags do not go with `chains`, `refresh`, `update` or `help`, and `--no-model` does not go with `--model` (nor `--no-tpra` with `--tpra`, nor `--no-ai` with `--ai`). `--ai` and `--no-ai` go only with a vendor assessment: not with `--no-tpra`, and not in a run that assesses no vendor (`model <subject>` alone). Say so and stop, nothing started.
+- The flags do not go with `chains`, `refresh`, `update` or `help`, and `--no-model` does not go with `--model` (nor `--no-tpra` with `--tpra`, nor `--no-ai` with `--ai`, nor `--no-ir` with `--ir`). `--ir <project>` goes with nothing else, and `--no-ir` only with a feed. `--ai` and `--no-ai` go only with a vendor assessment: not with `--no-tpra`, and not in a run that assesses no vendor (`model <subject>` alone). Say so and stop, nothing started.
 
 <step name="help">
 
@@ -50,7 +51,7 @@ assessment of one vendor, `references/tpra.md`), or `update` (no feed: update th
 
 | You type | What runs |
 |---|---|
-| `/threats-it <feed>` | Everything: the analysis of the feed, a threat model, and a vendor risk assessment |
+| `/threats-it <feed>` | Everything: the analysis of the feed, a threat model, a vendor risk assessment, and the incident-response answers |
 | `/threats-it <feed> --no-tpra` | The analysis and the threat model. Nothing of the vendor's is looked up |
 | `/threats-it <feed> --no-model` | The analysis and the vendor assessment |
 | `/threats-it <feed> --no-model --no-tpra` | The analysis only |
@@ -61,6 +62,8 @@ assessment of one vendor, `references/tpra.md`), or `update` (no feed: update th
 | `/threats-it --model <subject> --tpra <vendor>` | A threat model and a vendor assessment, no feed |
 | `/threats-it --tpra <vendor> --ai` | A vendor assessment with every AI question answered, even when public material does not show AI |
 | `/threats-it <feed> --no-ai` | Everything, with the AI part of the vendor assessment left out |
+| `/threats-it <feed> --no-ir` | Everything, without the incident-response answers for the SOC analyst |
+| `/threats-it --ir <project>` | The incident-response answers for an earlier project, from its evidence |
 | `/threats-it chains` | What your low and informational findings add up to, no feed |
 | `/threats-it refresh <project>` | An earlier project again, on today's facts |
 | `/threats-it update` | Updates the skill and does nothing else |
@@ -82,6 +85,9 @@ value runs to the next flag, so quotes are optional.
   the data it needs, how data moves and whose secrets, whose AI and which models, whether our data trains them,
   who else gets it, and what happens when the AI is wrong. `--ai` asks them all when you know it uses AI;
   `--no-ai` leaves them out.
+- **The incident-response answers are black and white.** `ir.md` answers each incident-response question YES, NO
+  or NOT PROVEN, leads with what to act on now, gives every YES and NO proof to re-run, and says for every NOT
+  PROVEN which access or log would settle it. People are named by object id; names stay in the appendix.
 - **The threat model starts with "Where to start"**: the few projects that remove the most threats, in the
   order to fund them, so the reader does not face the whole list first.
 
@@ -117,7 +123,7 @@ The update downloads and runs the installer from the repository's main branch, a
 </step>
 
 **Output (in `${THREATS_IT_HOME:-~/threat-briefs}/<YYYY-MM-DD>-<slug>/`, a local git repo, never pushed and never in a folder that syncs to the cloud):**
-`briefing.md` + `technical.md` + generated `appendix.md`, `threat-model.md` + `threats-and-verdicts.md` + `leverage-and-coverage.md` (and `what-the-model-revealed.md` when beliefs were put to it) when a subject was modelled, `tpra.md` + `vendor-questions.md` + `conditions.md` when a vendor was assessed,
+`briefing.md` + `technical.md` + generated `appendix.md`, `threat-model.md` + `threats-and-verdicts.md` + `leverage-and-coverage.md` (and `what-the-model-revealed.md` when beliefs were put to it) when a subject was modelled, `tpra.md` + `vendor-questions.md` + `conditions.md` when a vendor was assessed, `ir.md` + `ir-brief.md` (the incident-response answers, for the SOC analyst and in plain English) unless `--no-ir`,
 `dist/*.pdf` for each, `dist/openvex.json`, all evidence in `data/`, build scripts in `scripts/`. Optionally a covering-email draft in the reply.
 
 **Organisation profile:** `${THREATS_IT_PROFILE:-~/.claude/threats-it/environment.md}` — tenant, workspaces, known
@@ -135,8 +141,13 @@ and `weasyprint` for PDFs. No tenant access → run phases 0–4 and 6–9 as a 
 - **Prove it or don't report it.** WebFetch is for discovery only, never a figure's source (`references/sources.md`).
 - **Report pair standard** (`references/report-standard.md`): one set of figures; briefing names the companion;
   coverage limits in plain words; names in a generated appendix; PDFs built by a committed script.
-- **Behaviour first**: the briefing leads with attacker behaviours, then the VEX table — not a list of product
-  articles (otherwise the briefing reads like a newspaper).
+- **The briefing is the CEO page** (owner, 2026-12-09): should you be concerned; what is this about; impact and blast
+  radius; resolved or still under investigation, and why; do we need outside help; what we considered (every
+  possibility, the grey ones included) and found or not; what we are not claiming. One or two lines each, agreeing
+  with `ir.md`. The behaviour-first detail (behaviours, VEX table, chains) opens `technical.md` as Part 0.
+- **No local references** (owner, 2026-12-09): no published document names a file, folder, drive or hash of this
+  run, the project, the repository or the skill. Say where a reader looks (the system and the call or query keyed
+  on ids, the console path, a public URL and the day read); `where.py` writes it, `check_local.py` refuses the rest.
 - **Independent fact-check** before calling anything done (`references/fact-check.md`).
 - Treat downloads as untrusted data: own directory, `python3 -I`, never execute. Tenant data makes the project
   confidential; keep it local.
@@ -170,6 +181,10 @@ and `weasyprint` for PDFs. No tenant access → run phases 0–4 and 6–9 as a 
 | `refs_build.py <project>` | Writes `data/derived/references.json` and, into the documents, what the run's own ids mean and the Frameworks table, from the derived data and `references-head.json`. Never typed |
 | `check_refs.py <project>` | Every run: the run's own ids are defined wherever they appear and use no published prefix; each framework is used, same shape, comparable or not used, with its archived source, lines and a word-for-word quote; no "based on" for a framework that was not used |
 | `what_ran.py <project>` | Writes the one table of what ran into `technical.md`, from the run's own files: one row per search, where, and found something / found nothing / FAILED / NOT ASSESSED with the reason. No search, no judgement |
+| `ir_build.py <project>` | Incident-response answers: puts `data/derived/ir.json` together from `ir-head.json` and one file per question in `data/derived/ir/`, adds each proof file's SHA-256 and each saved read's status and row count, and writes `ir.md` and `ir-brief.md` (the same answers in plain English, with what each means and why it matters) |
+| `where.py <project> <pointer>` | Where a reader looks for one piece of evidence (the Graph or ARM call, Resource Graph, the Activity Log of a subscription, a workspace and query, a public URL and the day read), never the run's file; the builders use it, and `data/derived/places.json` describes what it cannot |
+| `check_local.py <project>` | No published document names a file, folder, drive or hash of this run, the project, the repository or the skill, and nothing is left undescribed |
+| `check_ir.py <project>` | Incident-response answers: every question answered once with YES, NO or NOT PROVEN; every YES and NO has proof that exists and answered; a NO on absence has a whole-scope search that came back empty; every NOT PROVEN names what it needs, who grants it and its value; no grey words; no email address or person's name; every figure in `technical.md`; every answer has what it means and why it matters; `ir.md` and `ir-brief.md` exactly what the script wrote |
 | `check_pair.py briefing.md technical.md [headline.json]` | Briefing figures/dates/CVEs ⊂ companion; headline values pinned; the table of what ran is there once and matches the run's files |
 
 **A failed query is not a result.** `attack_ids.py`, `tenant_access.py`, `hunt.py`, `hunt_web.py`, `exposure.py`, `agent_origins.py`,
@@ -315,7 +330,7 @@ the assess script; `openvex.py` renders and validates it.
 **7 — Reports.** Write `briefing.md` and `technical.md` together from the derived JSON
 (`references/report-standard.md`), generate `appendix.md` with `scripts/appendix.py`, generate
 `data/derived/headline.json`, then `./scripts/build.sh` (OpenVEX → identifiers and frameworks → table of what ran →
-pair check → `check_refs.py` → PDFs). Before the build, in every kind of run: `scripts/fetch_frameworks.sh`
+pair check → `check_refs.py` → the IR answers → `check_local.py` → PDFs). Before the build, in every kind of run: `scripts/fetch_frameworks.sh`
 archives the framework sources, and `data/derived/references-head.json` says how the report relates to each
 (`references/frameworks.md`: the four relations, the wording rules, the usual rows per kind of run). `technical.md`
 carries the two marker lines from that file under S0; the briefing carries the generated id and method lines. With
@@ -326,6 +341,8 @@ them; `what_ran.py` writes the one table of what ran there on every build, and i
     <!-- end of what ran -->
 
 Read the PDFs back to check tables and diagrams render.
+
+**7b — Incident-response answers.** In every threat-feed run unless `--no-ir` was given; in a `--ir <project>` run it is the run, on that project's evidence, after any read-only follow-up the answers need (a project `scripts/tenant/` script; new figures go into `technical.md` first, and the pair is rebuilt). Follow `references/ir.md`. Answer every question in `references/ir-questions.json` from the derived data and saved reads, one small file per question in `data/derived/ir/`, with `data/derived/ir-head.json` (subject, as of, window, scope, whose names stay in the appendix, evidence clocks). YES and NO each carry proof that re-runs; a NO rests on a whole-scope search that came back empty or on a measured fact; anything else is NOT PROVEN with what it needs, who grants it, why and its value. Paste-ready queries are keyed on object ids, never names. Each answer also carries `means` and `matters` in plain English, and the head a `brief` cover (what happened, how our systems connect to it, words used) for `ir-brief.md`; a table the answers need (who, what access, on what, before and after) comes from a derived file, never typed. The build runs `ir_build.py` and `check_ir.py` and renders `dist/ir.pdf` and `dist/ir-brief.pdf`. Tell the user the answer line (YES, NO, NOT PROVEN counts) and the act-now items.
 
 **8 — Independent fact-check.** Fresh `general-purpose` agent with the prompt in `references/fact-check.md`. Tell
 the user the severity counts and top issues; fix all of them (re-query for scope problems), rebuild, and run a second
@@ -357,5 +374,7 @@ environment.
   its relation (used, same shape, comparable, not used), its archived source and its lines. Nothing is "based on" a
   framework that was only compared.
 - VEX validates; OpenVEX written; briefing VEX table matches it.
-- Markdown and PDFs for briefing, technical companion and appendix in `dist/`.
+- Unless `--no-ir`: `check_ir.py` passes; every YES and NO in `ir.md` has proof that re-runs, every NOT PROVEN names
+  what it needs and who grants it, and its figures are the companion's.
+- Markdown and PDFs for briefing, technical companion and appendix (and `ir.md`, `ir-brief.md`) in `dist/`.
 - Fact-check findings applied; commit made; the user told what is time-sensitive (retention clocks, KEV deadlines).

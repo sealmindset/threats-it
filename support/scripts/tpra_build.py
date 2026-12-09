@@ -25,6 +25,9 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import refs_build  # noqa: E402
+import where as W  # noqa: E402  (where a reader looks; no published document names a file of this run)
+
+_ROOT = [""]
 
 AREAS = {"incident-history": "Incident history", "data-handling": "Data handling",
          "access-integration": "Access and integration", "fourth-parties": "Fourth parties",
@@ -37,7 +40,7 @@ CRITERIA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__
 WORDS = {"high": "High", "medium": "Medium", "low": "Low", "not assessed": "Not assessed"}
 STATUS = {"confirmed": "Confirmed", "reported": "Reported, not confirmed"}
 MADE = ("data/derived/tpra.json", "tpra.md", "vendor-questions.md", "conditions.md")
-NOTE = "<!-- written by tpra_build.py from data/derived/tpra-head.json and data/derived/tpra/: do not edit -->"
+NOTE = "<!-- generated from the run's vendor assessment: do not edit by hand -->"
 NOT_SHOWN = ("This is built from what is public and from read-only evidence, on the snapshot date. Nothing of the "
              "vendor's was scanned or tested. A vendor's own pages say what the vendor claims, not what is true. "
              "\"Reported, not confirmed\" means no statement from the vendor or a regulator was found, not that the "
@@ -99,7 +102,8 @@ def cell(s):
 
 
 def ticks(paths):
-    return ", ".join(f"`{p}`" for p in dict.fromkeys(paths) if p) or "none"
+    """Where a reader confirms each piece of evidence (a URL, a tenant call or query), never a file of this run."""
+    return "; ".join(dict.fromkeys(W.place(_ROOT[0], p) for p in paths if p)) or "none"
 
 
 def sources(inc):
@@ -110,18 +114,18 @@ def finding(f, incidents):
     if f.get("kind") == "incident":
         inc = incidents.get(f.get("incident")) or {}
         return f"- {f.get('incident')} ({STATUS.get(inc.get('status'), inc.get('status'))}): {f.get('text')} Evidence: {ticks(sources(inc))}"
-    return f"- {f.get('text')} ({f.get('kind')}) Evidence: `{f.get('evidence')}`"
+    return f"- {f.get('text')} ({f.get('kind')}) Evidence: {ticks([f.get('evidence')])}"
 
 
 def ai_line(t):
     ai = t.get("ai") or {}
     st, ev = ai.get("status"), ticks(ai.get("evidence") or [])
     if st == "involved":
-        return (f"AI in the solution: yes, shown by {ev}. Every AI question (`references/tpra-ai.md`) is answered below "
+        return (f"AI in the solution: yes, shown by {ev}. Every AI question (the thirty AI criteria) is answered below "
                 "from evidence or put to the vendor.")
     if st == "declared":
         return ("AI in the solution: the owner says it does (`--ai`)" + (f"; the public material read was {ev}" if ai.get("evidence") else "")
-                + ". Every AI question (`references/tpra-ai.md`) is answered below from evidence or put to the vendor.")
+                + ". Every AI question (the thirty AI criteria) is answered below from evidence or put to the vendor.")
     if st == "not found":
         return (f"AI in the solution: no use of AI was found in the vendor's public material ({ev}). That is not the same as "
                 "none: the vendor is asked, and the AI questions go with the question.")
@@ -136,7 +140,7 @@ def ai_table(t):
     cat = catalog()
     crit = {c["key"]: c for c in cat["criteria"]}
     group = {g["key"]: g["name"] for g in cat["groups"]}
-    rows = ["**AI criteria** (the skill's own list, `references/tpra-ai.md`):", "",
+    rows = ["**AI criteria** (the skill's own list of thirty):", "",
             "| Group | Criterion | Answer | What the evidence says | Evidence |", "|---|---|---|---|---|"]
     for x in t.get("ai_answers") or []:
         c = crit.get(x.get("criterion")) or {}
@@ -171,15 +175,18 @@ def ai_questions(t, a):
     return out if len(out) > 2 else []
 
 
-def render(t, refs=None):
-    """The three documents, as {file name: text}. refs: refs_build.render()'s texts, for the header of tpra.md."""
+def render(t, refs=None, root=None):
+    """The three documents, as {file name: text}. refs: refs_build.render()'s texts, for the header of tpra.md.
+    root: the project, so evidence is written as where a reader looks (where.py), never as a file of the run."""
+    if root:
+        _ROOT[0] = root
     env, snap, areas = t.get("environment") or {}, t.get("snapshot"), t.get("areas") or []
     incidents = {i.get("id"): i for i in t.get("incidents") or []}
     out = [NOTE, f"# Third-party risk assessment: {t.get('vendor')}", "",
            f"Domains: {', '.join(t.get('domains') or [])}. Snapshot: {snap}. Read-only: nothing was scanned or tested.", ""]
     if env.get("status") == "found":
         out += ["An existing vendor: it was found in the environment.", "", "| Where it is used | Found by |", "|---|---|"]
-        out += [f"| {cell(i.get('name'))} | `{i.get('evidence')}` |" for i in t.get("instances") or []]
+        out += [f"| {cell(i.get('name'))} | {cell(ticks([i.get('evidence')]))} |" for i in t.get("instances") or []]
     elif env.get("status") == "not found":
         out += [f"A pre-contract assessment: the vendor was looked for in the environment and not found ({ticks(env.get('evidence') or [])}). "
                 "No exposure of the organisation's own is claimed anywhere below."]
@@ -212,7 +219,7 @@ def render(t, refs=None):
                 *([f"- ({c.get('kind')}) {c.get('text')}" for c in a.get("conditions") or []] or ["- none"]), "",
                 "**Not settled by public evidence:**", *([f"- {q}" for q in a.get("questions") or []] or ["- nothing"])]
     out += ["", "## Leads given", ""]
-    out += [f"- {x.get('url')}: " + (f"archived as `{x.get('archived')}`" if x.get("archived") else f"not archived ({x.get('failed')})")
+    out += [f"- {x.get('url')}: " + ("read and kept" if x.get("archived") else f"not archived ({x.get('failed')})")
             for x in t.get("leads") or []] or ["None were given: every source was found by the run."]
     re_ = t.get("recheck") or {}
     out += ["", "## Re-check", "", f"Run this again by {re_.get('date')}, or sooner when:", *[f"- {x}" for x in re_.get("triggers") or []],
@@ -243,7 +250,7 @@ if __name__ == "__main__":
     t = load(root)
     with open(os.path.join(root, MADE[0]), "w", encoding="utf-8") as f:
         json.dump(t, f, indent=1, ensure_ascii=False)
-    for name, text in render(t, refs_build.build(root)).items():  # build() reads the tpra.json just written
+    for name, text in render(t, refs_build.build(root), root).items():  # build() reads the tpra.json just written
         with open(os.path.join(root, name), "w", encoding="utf-8") as f:
             f.write(text)
     print(f"tpra_build: {len(t['areas'])} areas and {len(t['incidents'])} incidents in data/derived/tpra.json, tpra.md, vendor-questions.md and conditions.md")

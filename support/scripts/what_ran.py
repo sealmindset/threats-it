@@ -12,7 +12,7 @@ nothing": whatever a file's "failed_queries" names replaces the row it covers. T
 companion, not here, unless one failed. The table carries no time, no account and no version.
 
 The table is written into technical.md between these two lines, which mark where it goes (put them under S0):
-  <!-- what ran: written by what_ran.py from the run's files, do not edit -->
+  <!-- what ran: generated from the run's records, do not edit by hand -->
   <!-- end of what ran -->
 With run files and no such lines the script exits 1. With no run files there is no table and nothing is changed.
 check_pair.py fails a companion whose table is missing or differs from what the files say.
@@ -22,7 +22,8 @@ import json
 import os
 import sys
 
-START = "<!-- what ran: written by what_ran.py from the run's files, do not edit -->"
+START = "<!-- what ran: generated from the run's records, do not edit by hand -->"
+OLD_START = "<!-- what ran: written by what_ran.py from the run's files, do not edit -->"
 END = "<!-- end of what ran -->"
 HEAD = "| What ran | Where | Result |\n|---|---|---|"
 NOT_RUN = "NOT ASSESSED (not run: the workspace has no table for it, or the threat has no indicator of that kind)"
@@ -134,11 +135,12 @@ if __name__ == "__main__":
         sys.exit(0)
     path = os.path.join(root, "technical.md")
     with open(path, encoding="utf-8") as f:
-        tech = f.read()
+        raw = f.read()
+    tech = raw.replace(OLD_START, START)   # a companion from before the marker was renamed
     if tech.count(START) != 1 or tech.count(END) != 1 or tech.index(END) < tech.index(START):
         sys.exit(f"what ran: technical.md needs these two lines, once each, where the table goes (under S0):\n{START}\n{END}")
     new = tech[:tech.index(START)] + want + tech[tech.index(END) + len(END):]
-    if new != tech:
+    if new != raw:   # against the file as read, so a renamed marker alone is written too
         with open(path, "w", encoding="utf-8") as f:
             f.write(new)
     print(f"what ran: {want.count(chr(10)) - 3} rows in technical.md")

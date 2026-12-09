@@ -1,5 +1,52 @@
 # Changelog
 
+## 1.14.0 -- 2026-12-09
+
+A feed run now answers the incident-response questions in black and white, for the security operations analyst.
+
+- New document `ir.md` (and its PDF): sixteen questions in a fixed order (is it real, do we use what was attacked,
+  have we been exploited, were we compromised, was data taken, is personal data in it, were secrets exposed and
+  used, are the indicators in our logs, did it spread, did it leave a way back in, is it contained on our side and
+  at the source, is evidence about to expire, would we see it again, are related alerts untriaged).
+- Each is answered YES, NO or NOT PROVEN. YES and NO carry proof the analyst can re-run or open: a saved read
+  with its status and row count, a file with its SHA-256, an incident number, an object id, a paste-ready query
+  keyed on ids. NO is given only when a search of the whole scope came back empty, or a measured fact rules YES out.
+- NOT PROVEN says why, the exact right or log that would settle it, who grants it, what it would prove, and when the
+  evidence it needs expires. Each need also says why the run did not settle it itself (owner, 2026-12-09: "why
+  didn't we run the same queries to prove it ourselves?"): the reader lacks the rights, a rule of the run stops it,
+  the record is not in our systems, or a query of ours failed and can be run again. Both documents print it; the
+  check refuses a need without it.
+- It opens with what to act on now. People are named by object id; names stay in the appendix.
+- With it, `ir-brief.md` (and its PDF): the same answers in plain English, from the same files, for readers with
+  no technical background. A cover page says what happened and how our systems connect to it, with how we know;
+  each answer then says what it means and why it matters, ahead of the proof; a table (who, what access, on what,
+  before and after) shows labels where `ir.md` shows object ids. The check refuses an answer without either line,
+  a brief with no cover, and holds the brief to the same rules on figures, grey words and names as `ir.md`.
+- **No local references** (owner, 2026-12-09): no published document names a file, folder, drive or hash of the
+  run, the project, the repository or the skill. Each says where a reader looks instead: the system and the call or
+  query keyed on ids, the console path, or a public source's URL and the day it was read. New `where.py` writes
+  that place from each saved read (the builders of the threat model, the vendor assessment, the frameworks table
+  and the IR answers use it; `data/derived/places.json` describes what it cannot); new `check_local.py`, run by the
+  build, refuses a document that names one. In `ir.md` the proof becomes "Where to look" with what to expect;
+  evidence the organisation holds is named by what it is and who holds it. The markers of generated sections no
+  longer name a script or a file; old markers are taken and replaced.
+- Fixes found on the first project to use it:
+  - `what_ran.py` writes the table when the only change is the old marker, so the pair check finds it.
+  - `where.py` describes archived pages from the folder's own fetch log, and pages kept only as `.raw`.
+  - A Graph or Azure call that answers 401 gets a fresh sign-in and is tried once more, so a long read
+    no longer fails part-way when the token expires.
+- **The briefing is the CEO page** (owner, 2026-12-09): should you be concerned, what this is about, impact and
+  blast radius, resolved or still under investigation and why, whether outside help is needed, what was considered
+  and found, and what is not claimed, one or two lines each, agreeing with `ir.md`. The behaviour-first detail and
+  the VEX table move to Part 0 of the technical companion.
+- On by default in a feed run. `--no-ir` leaves it out. `/threats-it --ir <project>` writes it for an earlier
+  project from its evidence, after closing the gaps it can read-only.
+- New scripts `ir_build.py` and `check_ir.py`. The check refuses a YES or NO without proof, a NO on part of the
+  scope, a NOT PROVEN without what it needs, a grey word (likely, appears, may), an email address or a person's
+  name, a figure that is not in `technical.md`, and a document changed by hand.
+- A project made with an earlier version gets `ir.md` only after `ir-head.json` and the answer files are written
+  and its `scripts/build.sh` has the two new steps (copy them from `templates/build.sh`).
+
 ## 1.13.0 -- 2026-12-08
 
 A vendor assessment now checks whether the vendor's solution uses AI, and if it does, asks what that means for your data.

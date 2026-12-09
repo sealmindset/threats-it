@@ -155,7 +155,7 @@ in the appendix's manifest with `data/raw/`, so the transcription is fingerprint
 - `technical.md`, under S0: these two lines, with nothing between them. `refs_build.py` writes the Identifiers
   paragraph and the Frameworks table there on every build.
 
-      <!-- identifiers and frameworks: written by refs_build.py from data/derived/references.json, do not edit -->
+      <!-- identifiers and frameworks: generated from the run's references, do not edit by hand -->
       <!-- end of identifiers and frameworks -->
 
 - `threat-model.md` and `tpra.md`: the same text, in the header, written by their builders.

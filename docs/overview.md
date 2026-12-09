@@ -37,7 +37,7 @@ logs without changing anything, and writes two reports: one for leaders, one for
 
 | You type | What runs |
 |---|---|
-| `/threats-it <feed>` | Everything: the analysis of the feed, a threat model, and a vendor risk assessment |
+| `/threats-it <feed>` | Everything: the analysis of the feed, a threat model, a vendor risk assessment, and the incident-response answers |
 | `/threats-it <feed> --no-tpra` | The analysis and the threat model. Nothing of the vendor's is looked up |
 | `/threats-it <feed> --no-model` | The analysis and the vendor assessment |
 | `/threats-it <feed> --no-model --no-tpra` | The analysis only |
@@ -48,6 +48,8 @@ logs without changing anything, and writes two reports: one for leaders, one for
 | `/threats-it --model <subject> --tpra <vendor>` | A threat model and a vendor assessment, no feed |
 | `/threats-it --tpra <vendor> --ai` | A vendor assessment with every AI question answered, even when public material does not show AI |
 | `/threats-it <feed> --no-ai` | Everything, with the AI part of the vendor assessment left out |
+| `/threats-it <feed> --no-ir` | Everything, without the incident-response answers for the SOC analyst |
+| `/threats-it --ir <project>` | The incident-response answers for an earlier project, from its evidence |
 | `/threats-it chains` | What your low and informational findings add up to, no feed |
 | `/threats-it refresh <project>` | An earlier project again, on today's facts |
 | `/threats-it update` | Updates the skill and does nothing else |
@@ -77,6 +79,9 @@ value runs to the next flag, so quotes are optional.
   the data it needs, how data moves and whose secrets, whose AI and which models, whether our data trains them,
   who else gets it, and what happens when the AI is wrong. `--ai` asks them all when you know it uses AI;
   `--no-ai` leaves them out.
+- **The incident-response answers are black and white.** `ir.md` answers each incident-response question YES, NO
+  or NOT PROVEN, leads with what to act on now, gives every YES and NO proof to re-run, and says for every NOT
+  PROVEN which access or log would settle it. People are named by object id; names stay in the appendix.
 - **The threat model starts with "Where to start"**: the few projects that remove the most threats, in the
   order to fund them, so the reader does not face the whole list first.
 
@@ -93,6 +98,8 @@ the file paths and anything time-sensitive (fix deadlines, log retention running
 | `technical.md` / `.pdf` | Engineers: method, attack chains, every query and result, exposure, detection coverage, gaps |
 | `appendix.md` / `.pdf` | Generated lists of names and identifiers behind every count. For AI agent identities: where each came from (a person, a product, a platform, unknown), and the person's name where one is on record |
 | `tpra.md`, `vendor-questions.md`, `conditions.md` / `.pdf` | Every feed run, and a `--tpra <vendor>` run: a third-party risk assessment of one vendor. Seven areas, and an eighth for AI in the solution unless `--no-ai`, rated High, Medium, Low or Not assessed on evidence, thirty AI criteria each answered or asked, incidents marked Confirmed or Reported, the questions to send the vendor, and the contract terms and settings behind the ratings. |
+| `ir.md` / `.pdf` | The SOC analyst: every incident-response question answered YES, NO or NOT PROVEN, what to act on now first, proof to re-run for each YES and NO (saved reads, hashed files, incident numbers, object ids, paste-ready queries), and for each NOT PROVEN the access or log that would settle it, who grants it and what it would prove. Every feed run unless `--no-ir`, and a `--ir <project>` run |
+| `ir-brief.md` / `.pdf` | Readers with no technical background: the same answers in plain English, from the same files as `ir.md`. A cover page (what happened, how our systems connect to it and how we know), then for each answer what it means and why it matters, ahead of the proof; tables (who, what access, on what, before and after) with labels in place of ids |
 | `threats-and-verdicts.md` / `.pdf` | The one table of every threat with its verdict, per system. Threats are labelled `TM1`, `TM2`…: this run's own numbering |
 | `leverage-and-coverage.md` / `.pdf` | Which projects remove the most threats and in what order, what was covered, and what the model does not show |
 | `what-the-model-revealed.md` / `.pdf` | For readers who are not technical: each belief about the subject you asked the model to test, the model's answer (supported, not supported, partly, cannot say) and the threats it rests on. `/story-it` can tell it as a story |

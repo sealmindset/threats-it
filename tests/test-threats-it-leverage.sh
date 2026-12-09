@@ -157,6 +157,7 @@ say() { if "${@:2}"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi; }
 g="$proj/good"; mkdir -p "$g/scripts" "$proj/bin"; cp "$T/templates/build.sh" "$g/scripts/build.sh"
 printf '%s\n' '#!/bin/sh' 'while [ $# -gt 1 ]; do [ "$1" = "-o" ] && out="$2"; shift; done; echo pdf > "$out"' > "$proj/bin/pandoc"; chmod +x "$proj/bin/pandoc"
 python3 -I "tests/stand-in/add_references.py" "$g"  # every report carries its references (tests/stand-in/add_references.py)
+python3 -I tests/stand-in/describe_sources.py "$g"   # where a reader finds each stand-in source
 say "the build makes the model's PDF and the leverage appendix's" sh -c "PATH='$proj/bin':\"\$PATH\" THREATS_IT='$PWD/$T' sh '$g/scripts/build.sh' >/dev/null 2>&1 && [ -s '$g/dist/threat-model.pdf' ] && [ -s '$g/dist/leverage-appendix.pdf' ] && [ -s '$g/dist/threats-and-verdicts.pdf' ] && [ -s '$g/dist/leverage-and-coverage.pdf' ]"
 
 has() { if grep -qF -- "$1" "$2"; then echo "ok   $3"; else echo "FAIL $3"; fail=1; fi; }

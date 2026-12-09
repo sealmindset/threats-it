@@ -21,7 +21,16 @@ import os
 import re
 import sys
 
-START = "<!-- identifiers and frameworks: written by refs_build.py from data/derived/references.json, do not edit -->"
+START = "<!-- identifiers and frameworks: generated from the run's references, do not edit by hand -->"
+OLD_START = "<!-- identifiers and frameworks: written by refs_build.py from data/derived/references.json, do not edit -->"
+_ROOT = [""]
+
+
+def place(ref):
+    """Where a reader finds a framework's text: its URL and the day it was read, never the archived file."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import where
+    return where.place(_ROOT[0], ref)
 END = "<!-- end of identifiers and frameworks -->"
 MARK = "<!-- id definition -->"   # on every generated line that defines an id range: exempt from the verdict-word rule
 RELATIONS = {"used": "Used", "same_shape": "Same shape", "comparable": "Comparable", "not_used": "Not used"}
@@ -80,6 +89,7 @@ def strings(x):
 
 def compute(root):
     """references.json as a dict, or None when the run has no references-head.json."""
+    _ROOT[0] = root
     head = read(root, "data/derived/references-head.json")
     if head is None:
         return None
@@ -135,12 +145,12 @@ def render(refs):
     b += ["Published ids cited, each from its own scheme: " + "; ".join(pub) + "." if pub else "No published id is cited.", "",
           f"**Frameworks.** The method is the skill's own ({refs['method']}). It was not built from a published framework. "
           "Each framework this report relates to, and how:", "",
-          "| Framework | Relation | In this report | Source and lines |", "|---|---|---|---|"]
+          "| Framework | Relation | In this report | Source and quote |", "|---|---|---|---|"]
     for f in refs["frameworks"]:
         name = f"{f.get('name')}{' ' + str(f['version']) if f.get('version') else ''}"
         what = str(f.get("in_this_report")) + (f" Limits: {f['limits']}" if f.get("limits") else "")
         if f.get("source"):
-            src = f"`{f['source']}` lines {', '.join(str(n) for n in f.get('lines') or [])}"
+            src = place(f["source"])
             src += f": \"{f['quote']}\"" if f.get("quote") else ""
         else:
             src = f"not assessed: {f.get('not_assessed')}"
@@ -177,6 +187,7 @@ if __name__ == "__main__":
     if os.path.isfile(tech_p):
         with open(tech_p, encoding="utf-8") as f:
             tech = f.read()
+        tech = tech.replace(OLD_START, START)
         if tech.count(START) != 1 or tech.count(END) != 1 or tech.index(END) < tech.index(START):
             sys.exit(f"refs_build: technical.md needs these two lines, once each, where the references go (under S0):\n{START}\n{END}")
         with open(tech_p, "w", encoding="utf-8") as f:

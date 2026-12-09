@@ -28,6 +28,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import where as W  # noqa: E402  (where a reader looks; no published document names a file of this run)
 import model_leverage  # noqa: E402
 import refs_build  # noqa: E402
 
@@ -76,7 +77,7 @@ def rows(threat, names):
             decided, proof = v.get("reason", ""), "closes it: " + str(v.get("closes", ""))
         else:
             decided = "; ".join(f"{c.get('dependency')} {c.get('result')} ({c.get('source')})" for c in checks)
-            proof = ", ".join(dict.fromkeys(f"`{c.get('evidence')}`" for c in checks))  # each file once
+            proof = "; ".join(dict.fromkeys(W.place(_ROOT[0], c.get("evidence")) for c in checks))  # each place once
         yield names.get(v.get("instance"), v.get("instance")), WORDS.get(v.get("verdict"), v.get("verdict")), decided, proof
 
 
@@ -103,7 +104,7 @@ def render_revealed(m, held, refs=None):
     """what-the-model-revealed.md: each belief about the subject, the model's answer, and the cards it rests on."""
     names = {i.get("id"): i.get("name") for i in m.get("instances") or []}
     cards = {t.get("id"): t for t in m.get("threats") or []}
-    out = [WRITTEN.replace("threats/", "threats/ and data/derived/beliefs/"), f"# What the model revealed: {m.get('subject')}", "",
+    out = [WRITTEN, f"# What the model revealed: {m.get('subject')}", "",
            f"Snapshot: {m.get('snapshot', 'not recorded')}. Read-only: nothing was tested. Every card is in `threat-model.md`.", "",
            "For readers who are not technical. Each belief below is something people say about the subject, chosen "
            "or given by the person who asked for this model. The answer comes only from the threat cards: it is the "
@@ -122,13 +123,15 @@ def render_revealed(m, held, refs=None):
                 out += [f"- {tid} {t.get('title')}: {said}."]
             out += [""]
     return "\n".join(out)
-WRITTEN = "<!-- written by model_build.py from data/derived/model-head.json and data/derived/threats/: do not edit -->"
+WRITTEN = "<!-- generated from the run's threat model: do not edit by hand -->"
+_ROOT = [""]
 
 
 def render(root, m, leverage=None, refs=None):
     """The model's three documents, as {file name: text}: threat-model.md (header, where to start, every card),
     threats-and-verdicts.md (the one table) and leverage-and-coverage.md (mitigation leverage, coverage, what it
     does not show). leverage: model_leverage.render()'s texts, when the run has a mitigation map."""
+    _ROOT[0] = root
     id_lines = [x for ln in (refs["id_lines"] if refs else ()) for x in (ln, "")]  # what each id used below means
     names = {i.get("id"): i.get("name") for i in m.get("instances") or []}
     verified = {}
@@ -142,7 +145,7 @@ def render(root, m, leverage=None, refs=None):
         out += ["**Parts:** " + "; ".join(map(str, m["parts"])), ""]
     if names:
         out += ["| Instance | Found by |", "|---|---|"]
-        out += [f"| {cell(i.get('name'))} | `{i.get('presence_evidence')}` |" for i in m["instances"]]
+        out += [f"| {cell(i.get('name'))} | {cell(W.place(root, i.get('presence_evidence')))} |" for i in m["instances"]]
     else:
         out += [f"No instance of the subject was found in the environment: this is a {GENERIC}."]
     if refs:  # what the ids mean and which frameworks this relates to (refs_build.py), before anything uses an id
@@ -175,7 +178,7 @@ def render(root, m, leverage=None, refs=None):
                 f"- **Privileges Required:** {risk.get('privileges_required')}",
                 f"- **User Interaction:** {risk.get('user_interaction')}",
                 f"- **Ease of exploitation:** {risk.get('ease_of_exploitation')} ({risk.get('ease_basis')})", "",
-                "**Real-World Example:** " + (f"{ex.get('text')} (source: `{ex.get('source')}`)" if ex else "no verified example"), "",
+                "**Real-World Example:** " + (f"{ex.get('text')} (source: {W.place(_ROOT[0], ex.get('source'))})" if ex else "no verified example"), "",
                 f"**Impact if Exploited:** {t.get('impact')}", "",
                 f"**Threat Actor:** {t.get('threat_actor')}", "",
                 f"**Attack Vector:** {t.get('entry_point')}", "",

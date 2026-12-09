@@ -171,7 +171,9 @@ def claims(resource=GRAPH):
     return {k: c.get(k) for k in ("aud", "appid", "app_displayname", "tid", "upn", "scp", "wids", "amr")}
 
 
-def http(method, url, resource, body=None, extra=None, timeout=660):
+def http(method, url, resource, body=None, extra=None, timeout=660, _again=True):
+    """One call. A 401 drops the cached token and tries once more with a new one: a run longer than a token's life
+    (about an hour) would otherwise fail every call after it, and read as "not answered" rather than as expired."""
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(url, data=data, method=method)
     req.add_header("Authorization", f"Bearer {token(resource)}")
@@ -182,6 +184,9 @@ def http(method, url, resource, body=None, extra=None, timeout=660):
         with _opener.open(req, timeout=timeout) as resp:
             status, txt = resp.status, resp.read().decode(errors="replace")
     except urllib.error.HTTPError as e:  # includes a redirect: it is not followed
+        if e.code == 401 and _again:
+            _tokens.pop(resource, None)
+            return http(method, url, resource, body, extra, timeout, _again=False)
         return e.code, {"error": reason(e.read().decode(errors="replace"))}
     except (OSError, HTTPException) as e:  # no HTTP answer: a timeout, a refused or dropped connection
         return no_answer(e), {"error": {"code": "NoAnswer"}}
