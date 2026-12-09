@@ -50,6 +50,7 @@ engineers.
 | `/threats-it --tpra <vendor> --ai` | A vendor assessment with every AI question answered, even when public material does not show AI |
 | `/threats-it <feed> --no-ai` | Everything, with the AI part of the vendor assessment left out |
 | `/threats-it <feed> --no-ir` | Everything, without the incident-response answers for the SOC analyst |
+| `/threats-it <feed> --no-dm` | Everything, without the messages for the CSIRT channel |
 | `/threats-it --ir <project>` | The incident-response answers for an earlier project, from its evidence |
 | `/threats-it chains` | What your low and informational findings add up to, no feed |
 | `/threats-it refresh <project>` | An earlier project again, on today's facts |
@@ -87,6 +88,11 @@ value runs to the next flag, so quotes are optional.
   or NOT PROVEN, leads with what to act on now, gives every YES and NO proof to re-run, and says for every NOT
   PROVEN which access or log would settle it. `ir-brief.md` gives the same answers in plain English, with what each
   means and why it matters. People are named by object id; names stay in the appendix.
+- **Messages for the CSIRT channel are drafted, never posted.** `dm.md` drafts one message per lead from the
+  incident-response answers, as a flag to triage or a precaution to take, opened by a lead-in that counts the leads
+  by area (the attack, post-incident hygiene, still open) so the list reads as leads for the teams that own them.
+  Evidence clocks stay out of the messages. Once you record what you posted, `CSIRT.md` gives the CSIRT team the
+  record behind each one and where to verify it. `--no-dm` leaves them out.
 - **The briefing is the CEO page**: should you be concerned, what this is about, impact and blast radius, resolved
   or still under investigation and why, whether outside help is needed, what was considered and found, and what is
   not claimed, one or two lines each, agreeing with `ir.md`. The detail (attacker behaviours, the VEX table, the
@@ -112,6 +118,8 @@ the file paths and anything time-sensitive (fix deadlines, log retention running
 | `tpra.md`, `vendor-questions.md`, `conditions.md` / `.pdf` | Every feed run, and a `--tpra <vendor>` run: a third-party risk assessment of one vendor. Seven areas, and an eighth for AI in the solution unless `--no-ai`, rated High, Medium, Low or Not assessed on evidence, thirty AI criteria each answered or asked, incidents marked Confirmed or Reported, the questions to send the vendor, and the contract terms and settings behind the ratings. |
 | `ir.md` / `.pdf` | The SOC analyst: every incident-response question answered YES, NO or NOT PROVEN, what to act on now first, proof to re-run for each YES and NO (saved reads, hashed files, incident numbers, object ids, paste-ready queries), and for each NOT PROVEN the access or log that would settle it, who grants it and what it would prove. Every feed run unless `--no-ir`, and a `--ir <project>` run |
 | `ir-brief.md` / `.pdf` | Readers with no technical background: the same answers in plain English, from the same files as `ir.md`. A cover page (what happened, how our systems connect to it and how we know), then for each answer what it means and why it matters, ahead of the proof; tables (who, what access, on what, before and after) with labels in place of ids |
+| `dm.md` / `.pdf` | You, the analyst: the messages for the CSIRT channel, drafted from the answers for you to post (the skill never posts). A lead-in that counts the leads by area, one lead per message as a flag to triage or a precaution to take, what you posted word for word, and, for your visibility only, the evidence clocks and the decisions that belong to others. Unless `--no-ir` or `--no-dm` |
+| `CSIRT.md` / `.pdf` | The CSIRT team, once you record what you posted: for each part, the record behind it, where to look in your own systems and what to expect there, by label and object id |
 | `threats-and-verdicts.md` / `.pdf` | The one table of every threat with its verdict, per system. Threats are labelled `TM1`, `TM2`…: this run's own numbering |
 | `leverage-and-coverage.md` / `.pdf` | Which projects remove the most threats and in what order, what was covered, and what the model does not show |
 | `what-the-model-revealed.md` / `.pdf` | For readers who are not technical: each belief about the subject you asked the model to test, the model's answer (supported, not supported, partly, cannot say) and the threats it rests on. `/story-it` can tell it as a story |

@@ -40,6 +40,7 @@ More detail: [docs/overview.md](docs/overview.md).
 | `/threats-it --tpra <vendor> --ai` | A vendor assessment with every AI question answered, even when public material does not show AI |
 | `/threats-it <feed> --no-ai` | Everything, with the AI part of the vendor assessment left out |
 | `/threats-it <feed> --no-ir` | Everything, without the incident-response answers for the SOC analyst |
+| `/threats-it <feed> --no-dm` | Everything, without the messages for the CSIRT channel |
 | `/threats-it --ir <project>` | The incident-response answers for an earlier project, from its evidence |
 | `/threats-it chains` | What your low and informational findings add up to, no feed |
 | `/threats-it refresh <project>` | An earlier project again, on today's facts |
@@ -77,6 +78,11 @@ value runs to the next flag, so quotes are optional.
   or NOT PROVEN, leads with what to act on now, gives every YES and NO proof to re-run, and says for every NOT
   PROVEN which access or log would settle it. `ir-brief.md` gives the same answers in plain English, with what each
   means and why it matters. People are named by object id; names stay in the appendix.
+- **Messages for the CSIRT channel are drafted, never posted.** `dm.md` drafts one message per lead from the
+  incident-response answers, as a flag to triage or a precaution to take, opened by a lead-in that counts the leads
+  by area (the attack, post-incident hygiene, still open) so the list reads as leads for the teams that own them.
+  Evidence clocks stay out of the messages. Once you record what you posted, `CSIRT.md` gives the CSIRT team the
+  record behind each one and where to verify it. `--no-dm` leaves them out.
 - **The briefing is the CEO page**: should you be concerned, what this is about, impact and blast radius, resolved
   or still under investigation and why, whether outside help is needed, what was considered and found, and what is
   not claimed, one or two lines each, agreeing with `ir.md`. The detail (attacker behaviours, the VEX table, the
@@ -97,6 +103,7 @@ Each run is a project folder of Markdown documents, each with its PDF in `dist/`
 | `technical.md` | Engineers: the full briefing first (behaviours, VEX table), then method, attack chains, every search and its result, exposure, detection coverage, gaps |
 | `appendix.md` | The names and identifiers behind every count, generated |
 | `ir.md`, `ir-brief.md` | The incident-response answers: for the SOC analyst, and in plain English |
+| `dm.md`, `CSIRT.md` | The messages for the CSIRT channel, drafted for you to post; then, for the CSIRT team, the record behind each posted one and where to verify it |
 | `threat-model.md`, `threats-and-verdicts.md`, `leverage-and-coverage.md` | The threat model, when a subject was modelled |
 | `tpra.md`, `vendor-questions.md`, `conditions.md` | The vendor assessment, when a vendor was assessed |
 | `dist/openvex.json` | Machine-readable status for tooling |
