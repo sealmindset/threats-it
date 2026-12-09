@@ -43,6 +43,12 @@ there: every answer ends with how to validate it, and the leads they can act on 
   prodexport01"`, `"StorageRead diagnostic setting to the Sentinel workspace"`, `"the vendor's audit log export"`)
   and who grants it. `value` says what it would prove or rule out. A log that is not collected today cannot be
   read back: say "not retroactive" where that is so.
+- **Say why the run did not settle it itself.** The first thing a reader asks of a NOT PROVEN is "why didn't you
+  just run the query?" Each need carries `blocked`, one of `rights` (the run's reader lacks the role or consent:
+  say which it has), `rule` (a rule of the run stops it: read-only, values never read, no contact with the vendor
+  without approval), `elsewhere` (the record is the vendor's or another system's, not ours) or `fault` (a query of
+  ours failed or was throttled: run it again before the report goes out), and `why_not_us`, one plain sentence.
+  Both documents print it with the need.
 - **No grey words** in a finding, `why`, `value`, `shows` or `act`: likely, unlikely, appears, probably, possibly,
   perhaps, seems, suggests, apparently, may, might. `check_ir.py` refuses them. If the honest word is "appears",
   the answer is NOT PROVEN.
@@ -97,7 +103,7 @@ Each line names the id to open, or the access to ask for. An `act` on a YES or N
   "brief"?}` names the row key shown in each document, so `ir.md` shows object ids and the brief shows labels).
 - `data/derived/ir/<id>.json`: one file per question, `{"id", "answer", "finding", "means", "matters", "basis"?,
   "proof"?, "scope"?, "validate"?, "why"?, "needs"?, "value"?, "clock"?, "act"?, "act_plain"?}`; `needs` items are
-  `{"access", "grants"}`; `act_plain` is the act in plain English for the brief's "What to do now". One file per
+  `{"access", "grants", "blocked", "why_not_us"}`; `act_plain` is the act in plain English for the brief's "What to do now". One file per
   answer, never the whole report at once.
 - `ir_build.py <project>` writes `data/derived/ir.json`, `ir.md` and `ir-brief.md`; `check_ir.py <project>` must
   pass; the build renders `dist/ir.pdf` and `dist/ir-brief.pdf`.
@@ -109,7 +115,7 @@ Each line names the id to open, or the access to ask for. An `act` on a YES or N
 2. A YES or NO with no proof; a proof whose file is missing or outside the project; a saved read that did not
    answer; an `evidence` item with no `holder`; a `portal` id that neither `technical.md` nor the appendix holds.
 3. A NO on absence without `scope.complete` and at least one `empty` proof with zero rows; a NO with no `basis`.
-4. A NOT PROVEN without `why`, `needs` (each with `access` and `grants`) and `value`.
+4. A NOT PROVEN without `why`, `needs` (each with `access`, `grants`, `blocked` and `why_not_us`) and `value`.
 5. A grey word in a finding, `why`, `value`, `shows` or `act`.
 6. A figure or date in `ir.md` or `ir-brief.md` (outside code, hashes, ids, addresses, the as-of date and the
    window) that `technical.md` does not hold (it runs `check_pair.py` on each); a brief that does not name `ir.md`

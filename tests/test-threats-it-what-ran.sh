@@ -129,6 +129,11 @@ try:
     subprocess.run([sys.executable, "-I", TI + "/../tests/stand-in/add_references.py", proj], check=True)  # every report carries its references
     rc, out = tool("sh", "scripts/build.sh")
     check("a second build leaves the same table (nothing is added twice)", rc == 0 and open(proj + "/technical.md").read() == tech)
+    OLD = "<!-- what ran: written by what_ran.py from the run's files, do not edit -->"
+    open(proj + "/technical.md", "w").write(tech.replace(START, OLD))   # a companion written before the marker was renamed
+    rc, out = tool(sys.executable, "-I", TI + "/scripts/what_ran.py", ".")
+    now = open(proj + "/technical.md").read()
+    check("what_ran.py: the old marker alone is replaced and written, so check_pair finds the table", rc == 0 and OLD not in now and now == tech)
 
     # ---- Part 2: the contract check_pair.py holds the table to ------------------------------------------------------
     row = "| audit_sweep | ws-a | FAILED (HTTP 500) |\n"

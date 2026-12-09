@@ -12,7 +12,10 @@ A feed run now answers the incident-response questions in black and white, for t
   with its status and row count, a file with its SHA-256, an incident number, an object id, a paste-ready query
   keyed on ids. NO is given only when a search of the whole scope came back empty, or a measured fact rules YES out.
 - NOT PROVEN says why, the exact right or log that would settle it, who grants it, what it would prove, and when the
-  evidence it needs expires.
+  evidence it needs expires. Each need also says why the run did not settle it itself (owner, 2026-12-09: "why
+  didn't we run the same queries to prove it ourselves?"): the reader lacks the rights, a rule of the run stops it,
+  the record is not in our systems, or a query of ours failed and can be run again. Both documents print it; the
+  check refuses a need without it.
 - It opens with what to act on now. People are named by object id; names stay in the appendix.
 - With it, `ir-brief.md` (and its PDF): the same answers in plain English, from the same files, for readers with
   no technical background. A cover page says what happened and how our systems connect to it, with how we know;
@@ -27,6 +30,11 @@ A feed run now answers the incident-response questions in black and white, for t
   build, refuses a document that names one. In `ir.md` the proof becomes "Where to look" with what to expect;
   evidence the organisation holds is named by what it is and who holds it. The markers of generated sections no
   longer name a script or a file; old markers are taken and replaced.
+- Fixes found on the first project to use it:
+  - `what_ran.py` writes the table when the only change is the old marker, so the pair check finds it.
+  - `where.py` describes archived pages from the folder's own fetch log, and pages kept only as `.raw`.
+  - A Graph or Azure call that answers 401 gets a fresh sign-in and is tried once more, so a long read
+    no longer fails part-way when the token expires.
 - **The briefing is the CEO page** (owner, 2026-12-09): should you be concerned, what this is about, impact and
   blast radius, resolved or still under investigation and why, whether outside help is needed, what was considered
   and found, and what is not claimed, one or two lines each, agreeing with `ir.md`. The behaviour-first detail and

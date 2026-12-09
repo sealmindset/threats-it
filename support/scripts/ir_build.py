@@ -223,7 +223,10 @@ def render(ir):
             out += [f"**{a.get('answer')}.** {a.get('finding', '')}", ""]
             if a.get("answer") == "NOT PROVEN":
                 needs = "; ".join(f"{n.get('access', '')} (granted by {n.get('grants', '')})" for n in a.get("needs") or [])
-                out += [f"- **Why:** {a.get('why', '')}", f"- **Needs:** {needs}", f"- **Value:** {a.get('value', '')}"]
+                out += [f"- **Why:** {a.get('why', '')}", f"- **Needs:** {needs}", f"- **Value:** {a.get('value', '')}",
+                        "- **Why it was not settled here:**"]
+                out += [f"  - {n.get('access', '')}: {BLOCKED.get(n.get('blocked'), n.get('blocked') or '?')}. {n.get('why_not_us', '')}"
+                        for n in a.get("needs") or []]
                 if a.get("clock"):
                     out.append(f"- **Clock:** {code(a['clock'])}")
                 out.append("")
@@ -243,11 +246,12 @@ def render(ir):
             out += table_lines(t, t.get("rows"), "ir")
     np = [(q, a) for q in ir["questions"] for a in q["answers"] if a.get("answer") == "NOT PROVEN"]
     if np:
-        out += ["## What the NOT PROVEN answers need", "", "| # | Needs | Granted by | Would prove | Clock |", "|---|---|---|---|---|"]
+        out += ["## What the NOT PROVEN answers need", "", "| # | Needs | Why not settled here | Granted by | Would prove | Clock |",
+                "|---|---|---|---|---|---|"]
         for q, a in np:
             for n in a.get("needs") or [{}]:
-                out.append(f"| {q['id']} | {n.get('access', '')} | {n.get('grants', '')} | {a.get('value', '')} | "
-                           f"{code(a['clock']) if a.get('clock') else ''} |")
+                out.append(f"| {q['id']} | {n.get('access', '')} | {BLOCKED.get(n.get('blocked'), n.get('blocked') or '?')} | "
+                           f"{n.get('grants', '')} | {a.get('value', '')} | {code(a['clock']) if a.get('clock') else ''} |")
         out.append("")
     if h.get("clocks"):
         out += ["## Evidence clocks", "", "| Evidence | Leaves its store | Where it is kept |", "|---|---|---|"]
@@ -263,7 +267,13 @@ def render(ir):
     return "\n".join(out)
 
 
-PLAIN = {"YES": "Yes. A record shows it, and the proof below lets anyone check it.",
+# Why a NOT PROVEN was not settled by the run itself: each need names one (check_ir.py refuses a need without it)
+BLOCKED = {"rights": "We lack the rights",
+           "rule": "Our own rule stops us",
+           "elsewhere": "The record is not in our systems",
+           "fault": "A query of ours failed and can be run again"}
+
+PLAIN = {"YES": "Yes. A record shows it; below is where the security team looks to see it for themselves.",
          "NO": "No. Either we searched everywhere it could be and found nothing, or a measured fact rules it out.",
          "NOT PROVEN": "We cannot say either way yet. The answer names what would settle it and who can give that access."}
 
@@ -315,7 +325,11 @@ def render_brief(ir):
                     f"**What this means:** {a.get('means', '')}", "", f"**Why it matters:** {a.get('matters', '')}", ""]
             if a.get("answer") == "NOT PROVEN":
                 needs = "; ".join(f"{n.get('access', '')} (granted by {n.get('grants', '')})" for n in a.get("needs") or [])
-                out += [f"**What would settle it:** {needs}. {a.get('value', '')}", ""]
+                out += [f"**What would settle it:** {needs}. {a.get('value', '')}", "",
+                        "**Why we could not check it ourselves:**", ""]
+                out += [f"- {BLOCKED.get(n.get('blocked'), n.get('blocked') or '?')}: {n.get('why_not_us', '')} "
+                        f"Who can unblock it: {n.get('grants', '')}." for n in a.get("needs") or []]
+                out.append("")
                 if a.get("clock"):
                     out += [f"**Deadline:** {a['clock']}, when the record it needs is gone.", ""]
             out += [f"**For the security team:** {a.get('finding', '')}", ""]

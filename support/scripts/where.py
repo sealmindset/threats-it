@@ -9,7 +9,8 @@ where it lives. place() turns a pointer into that place:
   a saved read          by its kind: Microsoft Graph or Azure Resource Manager (the call), Azure Resource Graph,
                         the Activity Log of a subscription, a Log Analytics workspace or Defender advanced hunting
                         (with the query when asked), Jira, AuditGitHub
-  an archived page      its URL and the day it was read, from data/raw/FETCH-LOG.tsv
+  an archived page      its URL and the day it was read, from data/raw/FETCH-LOG.tsv or the FETCH-LOG.tsv in the
+                        page's own folder (matched by name, or by the SHA-256 of its raw .html, .pdf or .raw)
   anything else         data/derived/places.json, the analyst's own description ({"<file name or path>": "<place>"});
                         without one, UNDESCRIBED, which check_local.py refuses
 
@@ -33,11 +34,14 @@ def _files(root, ref):
     return sorted(h for h in glob.glob(os.path.join(root, "data", "**", base), recursive=True) if os.path.isfile(h))
 
 
-def _fetch_log(root):
-    """{sha256 of the raw page: (url, day)} and {archive name: (url, day)} from FETCH-LOG.tsv."""
+def _fetch_log(root, here=None):
+    """{sha256 of the raw page: (url, day)} and {archive name: (url, day)} from FETCH-LOG.tsv: the run's, and the
+    one in the archived file's own folder (a folder of framework or vendor pages keeps its own)."""
     by_sha, by_name = {}, {}
-    p = os.path.join(root, "data", "raw", "FETCH-LOG.tsv")
-    if os.path.isfile(p):
+    for p in dict.fromkeys(x for x in (os.path.join(root, "data", "raw", "FETCH-LOG.tsv"),
+                                         os.path.join(here, "FETCH-LOG.tsv") if here else None) if x):
+        if not os.path.isfile(p):
+            continue
         for line in open(p, encoding="utf-8", errors="replace"):
             parts = line.rstrip("\n").split("\t")
             if len(parts) < 5:
@@ -136,17 +140,17 @@ def place(root_or_dir, ref, with_query=False, seen=None, root=None):
     if not files:
         return UNDESCRIBED
     out = []
-    by_sha, by_name = _fetch_log(root)
     for f in files[:3]:
         base, ext = os.path.splitext(os.path.basename(f))
         if os.path.basename(f) in pm:
             out.append(pm[os.path.basename(f)])
             continue
-        if ext in (".html", ".txt", ".pdf"):
-            html = os.path.join(os.path.dirname(f), base + ".html")
+        if ext in (".html", ".txt", ".pdf", ".raw"):
+            by_sha, by_name = _fetch_log(root, os.path.dirname(f))
             hit = by_name.get(base)
-            if not hit and os.path.isfile(html):
-                hit = by_sha.get(hashlib.sha256(open(html, "rb").read()).hexdigest())
+            for raw in (os.path.join(os.path.dirname(f), base + x) for x in (".html", ".pdf", ".raw")):
+                if not hit and os.path.isfile(raw):
+                    hit = by_sha.get(hashlib.sha256(open(raw, "rb").read()).hexdigest())
             out.append(f"{hit[0]} (read {hit[1]})" if hit else UNDESCRIBED)
             continue
         if ext == ".json":

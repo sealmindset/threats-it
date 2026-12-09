@@ -135,11 +135,12 @@ if __name__ == "__main__":
         sys.exit(0)
     path = os.path.join(root, "technical.md")
     with open(path, encoding="utf-8") as f:
-        tech = f.read().replace(OLD_START, START)
+        raw = f.read()
+    tech = raw.replace(OLD_START, START)   # a companion from before the marker was renamed
     if tech.count(START) != 1 or tech.count(END) != 1 or tech.index(END) < tech.index(START):
         sys.exit(f"what ran: technical.md needs these two lines, once each, where the table goes (under S0):\n{START}\n{END}")
     new = tech[:tech.index(START)] + want + tech[tech.index(END) + len(END):]
-    if new != tech:
+    if new != raw:   # against the file as read, so a renamed marker alone is written too
         with open(path, "w", encoding="utf-8") as f:
             f.write(new)
     print(f"what ran: {want.count(chr(10)) - 3} rows in technical.md")

@@ -188,6 +188,12 @@ def main():
                 needs = a.get("needs") or []
                 if not needs or not all(isinstance(n, dict) and n.get("access") and n.get("grants") for n in needs):
                     fail.append(f"{where}: a NOT PROVEN needs needs, each with access and grants")
+                for n in needs if isinstance(needs, list) else []:
+                    if isinstance(n, dict) and (n.get("blocked") not in B.BLOCKED or not n.get("why_not_us")):
+                        fail.append(f"{where}: need {str(n.get('access'))[:50]!r}: say why the run did not settle it itself: "
+                                    f"blocked ({', '.join(B.BLOCKED)}) and why_not_us")
+                    elif isinstance(n, dict) and grey(n.get("why_not_us")):
+                        fail.append(f"{where}: grey word {grey(n.get('why_not_us'))!r} in a need's why_not_us")
             if a.get("clock") and not date(a["clock"]):
                 fail.append(f"{where}: clock {a['clock']!r} is not a date (YYYY-MM-DD)")
             if a.get("act") and ans in ("YES", "NO") and not proof:

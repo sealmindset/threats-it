@@ -42,7 +42,8 @@ NOABS = {"answer": "NO", "basis": "absence", "finding": "No indicator matched.",
          "validate": ["Paste the query in ws1."], "proof": [{"kind": "query", "result": "data/raw/reads/empty.json", "where": "ws1",
                                                              "empty": True, "shows": "No row."}]}
 NP = {"answer": "NOT PROVEN", "finding": "Reads of the store are not logged.", "why": "The store sends no access logs.",
-      "needs": [{"access": "StorageRead diagnostic setting (not retroactive)", "grants": "the subscription owner"}],
+      "needs": [{"access": "StorageRead diagnostic setting (not retroactive)", "grants": "the subscription owner",
+                 "blocked": "rule", "why_not_us": "Adding a setting is a change, and the run only reads."}],
       "value": "Proves or rules out a second leak.", "clock": "2026-12-26"}
 PLAINS = {"means": "We cannot yet say whether this happened.", "matters": "It decides whether customers must be told."}
 def answers():
@@ -98,6 +99,10 @@ case("a saved read that did not answer is not proof", "did not answer (status 40
      lambda h, a: a["Q14"]["proof"][0].update(result="data/raw/reads/denied.json"))
 case("a NOT PROVEN without needs is refused", "a NOT PROVEN needs needs", lambda h, a: a["Q7"].pop("needs"))
 case("a NOT PROVEN without value is refused", "a NOT PROVEN needs value", lambda h, a: a["Q7"].pop("value"))
+case("a need that does not say why the run did not settle it is refused", "say why the run did not settle it itself",
+     lambda h, a: a["Q7"]["needs"][0].pop("blocked"))
+case("a need with an unknown blocker is refused", "say why the run did not settle it itself",
+     lambda h, a: a["Q7"]["needs"][0].update(blocked="busy"))
 case("a grey word is refused", "grey word 'appears'", lambda h, a: a["Q1"].update(finding="Data appears to have been taken."))
 case("'may' is refused", "grey word 'may'", lambda h, a: a["Q7"].update(why="The store may not log reads."))
 case("an email address in ir.md is refused", "ir.md holds an email address",
@@ -151,6 +156,8 @@ for label, ok in (("ir.md never gives a file's hash", want not in doc and SHA no
                   ("the saved query is pasted as it ran", "SigninLogs | where UserId == 'x'" in doc),
                   ("act now leads the document", doc.index("## Act now") < doc.index("## Answers") < doc.index("## Q1.")),
                   ("the NOT PROVEN needs table is there", "## What the NOT PROVEN answers need" in doc),
+                  ("each NOT PROVEN says why it was not settled here", "**Why it was not settled here:**" in doc
+                   and "Our own rule stops us" in doc),
                   ("the document names the companion", "technical.md, the technical companion" in doc),
                   ("ir.md shows the table's object ids", "| 3f2a9c1e-0b7d-4e55-9a61-2c8d4f0e7b13 | yes |" in doc and "account A" not in doc)):
     print(("ok  " if ok else "BAD ") + label); bad += not ok
@@ -161,6 +168,8 @@ for label, ok in (("the brief opens with what happened", brief.index("## What ha
                   ("the brief puts what it means and why it matters ahead of the proof",
                    q1.index("**What this means:**") < q1.index("**Why it matters:**") < q1.index("Where the security team looks:")),
                   ("the brief names ir.md and technical.md", "ir.md" in brief and "technical.md" in brief),
+                  ("the brief says why we could not check a NOT PROVEN ourselves", "**Why we could not check it ourselves:**" in brief
+                   and "Our own rule stops us: Adding a setting is a change" in brief),
                   ("the brief shows the table's labels, not object ids", "| account A | yes |" in brief and "3f2a9c1e" not in brief)):
     print(("ok  " if ok else "BAD ") + label); bad += not ok
 sys.exit(1 if bad else 0)
