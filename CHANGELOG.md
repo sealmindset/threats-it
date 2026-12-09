@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.14.1 -- 2026-12-09
+
+The help, the README and the overview now say what 1.14.0 changed.
+
+- `/threats-it help`, the README and `docs/overview.md` carry the same bullets: `ir-brief.md` (the incident-response
+  answers in plain English), the briefing as the CEO page with the detail in the technical companion, and that no
+  published document names a file, folder, drive or hash of the run. Before the run starts, you are also told
+  whether the AI part of the vendor assessment runs and whether the incident-response answers are written.
+- The help now shows the same examples as the README, with `--ai` and `--no-ir` added.
+- The README gains the AI and incident-response bullets the help already had, a "What you get" table, and that a
+  threat model or vendor assessment also reads your AWS account and code, read-only.
+- The overview's briefing row described the briefing before 1.14.0 (verdict, behaviours, status table, six
+  questions); it now describes the CEO page, and the technical companion's row its Part 0.
+- Fixed: the command's argument hint offered `--ir` after a feed. A feed run writes the answers by default; `--ir`
+  takes a project and goes with nothing else. The hint now reads `[--no-ir]` after a feed.
+- A test holds the help, the README and the overview to the same bullets.
+
 ## 1.14.0 -- 2026-12-09
 
 A feed run now answers the incident-response questions in black and white, for the security operations analyst.

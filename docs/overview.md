@@ -7,7 +7,8 @@
 `/threats-it` takes a threat warning — a security advisory, a news article, a list of flaws (CVEs) or a list of
 attacker fingerprints (indicators) — and finds out what it means for **your** organisation. It reads the sources,
 checks every claim against the official records, looks for the attacker's fingerprints in your Microsoft cloud
-logs without changing anything, and writes two reports: one for leaders, one for engineers.
+logs without changing anything, and writes a briefing for leaders (the CEO page) and a technical companion for
+engineers.
 
 > **In one sentence:** Paste the link; get back "has this happened here, would we notice, how exposed are we" —
 > with every number traceable to saved evidence.
@@ -66,11 +67,14 @@ value runs to the next flag, so quotes are optional.
 /threats-it https://example.com/advisory --model the customer API
 /threats-it model the customer API
 /threats-it --tpra example-vendor.com
+/threats-it --tpra example-vendor.com --ai
+/threats-it https://example.com/advisory --no-ir
 ```
 
 - **The subject and the vendor come from the feed.** The model is of the product the feed is mainly about, and
   the assessment is of that product's vendor. When that is not clear, it asks you once before it starts.
-- **It tells you what it chose before it starts**: the subject, the vendor, and the vendor's domains.
+- **It tells you what it chose before it starts**: the subject, the vendor and its domains, whether the AI part
+  of the vendor assessment runs, and whether the incident-response answers are written.
 - **A product the feed names is modelled only when it is found in your environment.** Otherwise the report says
   "not present, not modelled". A subject you name with `--model` always gets a model; when it is not found, the
   model is generic and carries no verdict.
@@ -81,7 +85,15 @@ value runs to the next flag, so quotes are optional.
   `--no-ai` leaves them out.
 - **The incident-response answers are black and white.** `ir.md` answers each incident-response question YES, NO
   or NOT PROVEN, leads with what to act on now, gives every YES and NO proof to re-run, and says for every NOT
-  PROVEN which access or log would settle it. People are named by object id; names stay in the appendix.
+  PROVEN which access or log would settle it. `ir-brief.md` gives the same answers in plain English, with what each
+  means and why it matters. People are named by object id; names stay in the appendix.
+- **The briefing is the CEO page**: should you be concerned, what this is about, impact and blast radius, resolved
+  or still under investigation and why, whether outside help is needed, what was considered and found, and what is
+  not claimed, one or two lines each, agreeing with `ir.md`. The detail (attacker behaviours, the VEX table, the
+  attack chains) opens the technical companion.
+- **No document points at your machine.** No published document names a file, folder, drive or hash of the run,
+  the project or the repository. Each says where a reader looks instead: the system and the call or query keyed on
+  ids, the console path, or a public source's URL and the day it was read.
 - **The threat model starts with "Where to start"**: the few projects that remove the most threats, in the
   order to fund them, so the reader does not face the whole list first.
 
@@ -94,8 +106,8 @@ the file paths and anything time-sensitive (fix deadlines, log retention running
 
 | File | For |
 |---|---|
-| `briefing.md` / `.pdf` | Leaders: the verdict, what attackers do and where you stand, the status table, six plain questions |
-| `technical.md` / `.pdf` | Engineers: method, attack chains, every query and result, exposure, detection coverage, gaps |
+| `briefing.md` / `.pdf` | Leaders, the CEO page: should you be concerned, what this is about, impact and blast radius, resolved or still under investigation and why, whether outside help is needed, what was considered and found, and what is not claimed, one or two lines each, agreeing with `ir.md` |
+| `technical.md` / `.pdf` | Engineers: Part 0 is the full briefing (bottom line, what attackers did and where you stand, the VEX table, the plain questions), then method, attack chains, every query and result, exposure, detection coverage, gaps |
 | `appendix.md` / `.pdf` | Generated lists of names and identifiers behind every count. For AI agent identities: where each came from (a person, a product, a platform, unknown), and the person's name where one is on record |
 | `tpra.md`, `vendor-questions.md`, `conditions.md` / `.pdf` | Every feed run, and a `--tpra <vendor>` run: a third-party risk assessment of one vendor. Seven areas, and an eighth for AI in the solution unless `--no-ai`, rated High, Medium, Low or Not assessed on evidence, thirty AI criteria each answered or asked, incidents marked Confirmed or Reported, the questions to send the vendor, and the contract terms and settings behind the ratings. |
 | `ir.md` / `.pdf` | The SOC analyst: every incident-response question answered YES, NO or NOT PROVEN, what to act on now first, proof to re-run for each YES and NO (saved reads, hashed files, incident numbers, object ids, paste-ready queries), and for each NOT PROVEN the access or log that would settle it, who grants it and what it would prove. Every feed run unless `--no-ir`, and a `--ir <project>` run |
@@ -116,6 +128,8 @@ All evidence stays in the project folder (`data/`), which is a local git reposit
 - Email a vendor, or sign in to, scan or test anything of a vendor's. A vendor assessment reads the vendor's
   public pages, DNS records and certificate only, and `--no-tpra` skips it.
 - Quote a figure it cannot trace to a saved source or a query result.
+- Name a file, folder, drive or hash of your machine in a published document. Each says where a reader looks:
+  the system and the call or query, the console path, or a public URL and the day it was read.
 - Treat "no evidence found" as "it did not happen" — the reports say which logs were searched and for how long.
 
 ---

@@ -1,7 +1,7 @@
 ---
 name: threats-it
 description: Turn any threat feed — a threat-brief or advisory URL, pasted article, CVE list, IOC list or incident write-up — into a verified, organisation-specific assessment. Archives sources raw, verifies every CVE against MSRC/CISA KEV/NVD/vendor advisories, maps each attack into ATT&CK-verified attack chains with stage-by-stage flow diagrams, hunts the IOCs and behaviours read-only in the Microsoft tenant (Graph, Log Analytics, Resource Graph), measures Sentinel detection coverage, writes VEX statements (plus OpenVEX), and ships the leadership briefing + technical companion + generated appendix as Markdown and PDF, closed by an independent fact-check. Also builds a threat model of a subject (`/threats-it model <subject>`): every threat it could face, and for each one whether the organisation's own copy is susceptible, decided only by read-only evidence. A threat-feed run does all of these by default, and answers the incident-response questions for the SOC analyst in `ir.md`: YES, NO or NOT PROVEN, each with where to look in our own systems and what to expect there, each NOT PROVEN with the access that would settle it, with the same answers in plain English in `ir-brief.md` (`--no-model`, `--no-tpra` and `--no-ir` skip a part; `/threats-it --ir <project>` adds the answers to an earlier project; `/threats-it help` lists every form). And a third-party risk assessment of one vendor (`/threats-it --tpra <vendor>`): its incidents, how it handles data and access, who it depends on, rated by area on evidence, with questions for the vendor and conditions for using it; when the vendor's solution uses AI, thirty AI criteria are answered too (`--ai`, `--no-ai`). Only when the user asks -- they run /threats-it, or ask "does this threat affect us", "do we have IOCs for X", "VEX for this advisory", "attack chain for CVE-X", "threat model for X", "vendor risk assessment for X" -- never start it on your own.
-argument-hint: "<feed> [--model <subject>] [--tpra <vendor>] [--no-model] [--no-tpra] [--ai | --no-ai] [--ir | --no-ir] | model <subject> | --tpra <vendor> [--ai | --no-ai] | --ir <project> | chains | refresh <project> | update | help"
+argument-hint: "<feed> [--model <subject>] [--tpra <vendor>] [--no-model] [--no-tpra] [--ai | --no-ai] [--no-ir] | model <subject> | --tpra <vendor> [--ai | --no-ai] | --ir <project> | chains | refresh <project> | update | help"
 allowed-tools:
   - Read
   - Write
@@ -74,9 +74,20 @@ assessment of one vendor, `references/tpra.md`), or `--ir <project>` (no feed: t
 `<subject>` is one of your systems or a named technology. `<vendor>` is a company name or its domain. A flag's
 value runs to the next flag, so quotes are optional.
 
+```
+/threats-it https://example.com/advisory-about-a-new-flaw
+/threats-it CVE-2026-12345 CVE-2026-12346 --no-tpra
+/threats-it https://example.com/advisory --model the customer API
+/threats-it model the customer API
+/threats-it --tpra example-vendor.com
+/threats-it --tpra example-vendor.com --ai
+/threats-it https://example.com/advisory --no-ir
+```
+
 - **The subject and the vendor come from the feed.** The model is of the product the feed is mainly about, and
   the assessment is of that product's vendor. When that is not clear, it asks you once before it starts.
-- **It tells you what it chose before it starts**: the subject, the vendor, and the vendor's domains.
+- **It tells you what it chose before it starts**: the subject, the vendor and its domains, whether the AI part
+  of the vendor assessment runs, and whether the incident-response answers are written.
 - **A product the feed names is modelled only when it is found in your environment.** Otherwise the report says
   "not present, not modelled". A subject you name with `--model` always gets a model; when it is not found, the
   model is generic and carries no verdict.
@@ -87,7 +98,15 @@ value runs to the next flag, so quotes are optional.
   `--no-ai` leaves them out.
 - **The incident-response answers are black and white.** `ir.md` answers each incident-response question YES, NO
   or NOT PROVEN, leads with what to act on now, gives every YES and NO proof to re-run, and says for every NOT
-  PROVEN which access or log would settle it. People are named by object id; names stay in the appendix.
+  PROVEN which access or log would settle it. `ir-brief.md` gives the same answers in plain English, with what each
+  means and why it matters. People are named by object id; names stay in the appendix.
+- **The briefing is the CEO page**: should you be concerned, what this is about, impact and blast radius, resolved
+  or still under investigation and why, whether outside help is needed, what was considered and found, and what is
+  not claimed, one or two lines each, agreeing with `ir.md`. The detail (attacker behaviours, the VEX table, the
+  attack chains) opens the technical companion.
+- **No document points at your machine.** No published document names a file, folder, drive or hash of the run,
+  the project or the repository. Each says where a reader looks instead: the system and the call or query keyed on
+  ids, the console path, or a public source's URL and the day it was read.
 - **The threat model starts with "Where to start"**: the few projects that remove the most threats, in the
   order to fund them, so the reader does not face the whole list first.
 

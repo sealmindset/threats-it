@@ -178,11 +178,18 @@ PY
 # Part 2: the rules are written down where the run reads them
 C=commands/threats-it.md
 chk() { if grep -qF -- "$2" "$1"; then echo "ok  $3"; else echo "BAD $3"; fail=1; fi; }
-chk "$C" '[--ir | --no-ir]' "argument-hint carries --ir / --no-ir"
+chk "$C" '[--no-ir]' "argument-hint carries --no-ir with a feed"
+chk "$C" '| --ir <project> |' "argument-hint carries --ir <project> on its own"
 chk "$C" '--ir <project>' "the command takes --ir <project>"
 chk "$C" '**7b — Incident-response answers.**' "phase 7b is in the command"
 chk "$C" '| `/threats-it <feed> --no-ir` |' "help lists --no-ir"
 chk "$C" '| `/threats-it --ir <project>` |' "help lists --ir <project>"
+for doc in README.md docs/overview.md "$C"; do   # help, README and overview tell the same story
+  chk "$doc" '`ir-brief.md` gives the same answers in plain English' "$doc names the plain-English answers"
+  chk "$doc" '**The briefing is the CEO page**' "$doc says the briefing is the CEO page"
+  chk "$doc" '**No document points at your machine.**' "$doc says no document names a local file"
+  chk "$doc" '/threats-it https://example.com/advisory --no-ir' "$doc shows an example with --no-ir"
+done
 chk "$C" 'nor `--no-ir` with `--ir`' "--ir and --no-ir conflict"
 chk "$T/templates/build.sh" 'ir_build.py' "the build writes ir.md"
 chk "$T/templates/build.sh" 'check_ir.py' "the build checks ir.md"
