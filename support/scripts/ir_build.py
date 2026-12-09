@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Incident-response answers (references/ir.md): puts data/derived/ir.json together from data/derived/ir-head.json and
-one file per question in data/derived/ir/, and writes ir.md from it.
+one file per question in data/derived/ir/, and writes two documents from it: ir.md, terse, for the security
+operations analyst, and ir-brief.md, the same answers in plain English for readers without a technical background
+(a cover page, then for each answer what it means and why it matters, ahead of the proof). One set of files, so the
+two cannot disagree.
 
   python3 -I ir_build.py <project>
 
@@ -101,9 +104,64 @@ def assemble(root):
                             p["text"] = req.get("query") if isinstance(req, dict) else req
                         if kind == "api" and not p.get("url"):
                             p["url"] = req.get("url") if isinstance(req, dict) else req
+    tables = []
+    for t in head.get("tables") or []:
+        if not isinstance(t, dict):
+            problems.append("ir-head.json tables: each table is an object with id, title, file, columns")
+            continue
+        r = table_file(root, t.get("file"))
+        if r is None:
+            problems.append(f"ir-head.json table {t.get('id')!r}: {t.get('file')!r} is missing, not under data/, or not a list of rows")
+        tables.append(dict(t, rows=r or []))
     ir = {"head": head, "questions": [dict(q, answers=given.get(q["id"], [])) for q in questions],
-          "unknown_ids": sorted(set(given) - {q["id"] for q in questions})}
+          "unknown_ids": sorted(set(given) - {q["id"] for q in questions}), "tables": tables}
     return ir, problems
+
+
+def table_file(root, rel):
+    """The rows of a table file (a JSON list, or a saved read whose result is a list), or None."""
+    path = inside(root, rel)
+    if not path:
+        return None
+    try:
+        x = read_json(path)
+    except (OSError, ValueError):
+        return None
+    x = x.get("result") if isinstance(x, dict) and "http_status" in x else x
+    return x if isinstance(x, list) and all(isinstance(r, dict) for r in x) else None
+
+
+def cell(v):
+    if isinstance(v, bool):
+        return "yes" if v else "no"
+    if v is None or v == "" or v == []:
+        return "-"
+    if isinstance(v, list):
+        v = "; ".join(str(x) for x in v)
+    return str(v).replace("|", "\\|").replace("\n", " ")
+
+
+def table_lines(t, rows, audience):
+    """A table for one audience ("ir" or "brief"): a column shows when it names a key for that audience."""
+    cols = [c for c in t.get("columns") or [] if c.get(audience)]
+    if not cols:
+        return []
+    out = [f"### {t.get('title', '')}", ""]
+    if t.get("note"):
+        out += [t["note"], ""]
+    out += ["| " + " | ".join(c.get("header", "") for c in cols) + " |", "|" + "---|" * len(cols)]
+    out += ["| " + " | ".join(cell(r.get(c[audience])) for c in cols) + " |" for r in rows or []]
+    if not rows:
+        out.append("| " + " | ".join(["(no rows)"] + [""] * (len(cols) - 1)) + " |")
+    return out + [""]
+
+
+def tables_after(ir, qid, audience):
+    out = []
+    for t in ir.get("tables") or []:
+        if t.get("after") == qid:
+            out += table_lines(t, t.get("rows"), audience)
+    return out
 
 
 def code(s):
@@ -171,6 +229,11 @@ def render(ir):
                 out.append("")
             if a.get("validate"):
                 out += ["Validate:", ""] + [f"{n}. {v}" for n, v in enumerate(a["validate"], 1)] + [""]
+        out += tables_after(ir, q["id"], "ir")
+    placed = {q["id"] for q in ir["questions"]}
+    for t in ir.get("tables") or []:
+        if t.get("after") not in placed:
+            out += table_lines(t, t.get("rows"), "ir")
     np = [(q, a) for q in ir["questions"] for a in q["answers"] if a.get("answer") == "NOT PROVEN"]
     if np:
         out += ["## What the NOT PROVEN answers need", "", "| # | Needs | Granted by | Would prove | Clock |", "|---|---|---|---|---|"]
@@ -193,6 +256,87 @@ def render(ir):
     return "\n".join(out)
 
 
+PLAIN = {"YES": "Yes. A record shows it, and the proof below lets anyone check it.",
+         "NO": "No. Either we searched everywhere it could be and found nothing, or a measured fact rules it out.",
+         "NOT PROVEN": "We cannot say either way yet. The answer names what would settle it and who can give that access."}
+
+
+def render_brief(ir):
+    """ir-brief.md: the same answers for readers without a technical background. Every answer carries `means` and
+    `matters` (check_ir.py refuses one without them); the proof follows them unchanged."""
+    h = ir["head"]
+    b = h.get("brief") or {}
+    win = h.get("window") or ["", ""]
+    comp, appx = h.get("companion", "technical.md"), h.get("appendix", "appendix.md")
+    out = ["---", f'title: "{b.get("title") or "Incident response in plain English: " + h.get("subject", "")}"', "---", "",
+           f"# {b.get('title') or 'Incident response in plain English: ' + h.get('subject', '')}", "",
+           f"As of {h.get('as_of')}. Period searched: {win[0]} to {win[1]}.", "",
+           "This is the plain-English version of ir.md, the answers the security operations team works from. Both are "
+           "written from the same answer files, so they cannot disagree. Every figure here is in "
+           f"{comp}, the technical companion, where each one can be checked. People are not named here: they are "
+           f"labelled (for example \"account A\"), and {appx} gives the names.", ""]
+    out += ["## What happened", ""]
+    for p in b.get("cover") or []:
+        out += [p, ""]
+    if b.get("connections"):
+        out += ["## How our systems connect to it", "", "| System | What it is and how it connects | How we know |", "|---|---|---|"]
+        out += [f"| {cell(c.get('system'))} | {cell(c.get('how'))} | {cell(c.get('source'))} |" for c in b["connections"]]
+        out.append("")
+    out += ["## How to read the answers", "", "Every question gets one of three answers, and nothing in between:", ""]
+    out += [f"- **{k}:** {v}" for k, v in PLAIN.items()]
+    out += ["", "\"We found no sign of it\" is not the same as \"it did not happen\". Where a search could not cover "
+            "everything, the answer is NOT PROVEN, not NO.", ""]
+    if b.get("terms"):
+        out += ["## Words used here", "", "| Word | Meaning |", "|---|---|"]
+        out += [f"| {cell(t.get('term'))} | {cell(t.get('plain'))} |" for t in b["terms"]]
+        out.append("")
+    acts = [(q, a) for q in ir["questions"] for a in q["answers"] if a.get("act")]
+    out += ["## What to do now", ""]
+    out += [f"{n}. **{q['id']}:** {a.get('act_plain') or a['act']}" for n, (q, a) in enumerate(acts, 1)] or ["Nothing to act on from these answers."]
+    out += ["", "## The answers at a glance", "", "| # | Question | Answer | What this means |", "|---|---|---|---|"]
+    for q in ir["questions"]:
+        for a in q["answers"] or [{}]:
+            out.append(f"| {q['id']} | {q['text']} | **{a.get('answer', 'NOT ANSWERED')}** | {cell(a.get('means'))} |")
+    out.append("")
+    for q in ir["questions"]:
+        out += [f"## {q['id']}. {q['text']}", ""]
+        if not q["answers"]:
+            out += ["**NOT ANSWERED.**", ""]
+            continue
+        for a in q["answers"]:
+            out += [f"**{a.get('answer')}.** {PLAIN.get(a.get('answer'), '')}", "",
+                    f"**What this means:** {a.get('means', '')}", "", f"**Why it matters:** {a.get('matters', '')}", ""]
+            if a.get("answer") == "NOT PROVEN":
+                needs = "; ".join(f"{n.get('access', '')} (granted by {n.get('grants', '')})" for n in a.get("needs") or [])
+                out += [f"**What would settle it:** {needs}. {a.get('value', '')}", ""]
+                if a.get("clock"):
+                    out += [f"**Deadline:** {a['clock']}, when the record it needs is gone.", ""]
+            out += [f"**For the security team:** {a.get('finding', '')}", ""]
+            if a.get("proof"):
+                out += ["Proof:" if a.get("answer") != "NOT PROVEN" else "What we have:", ""]
+                for p in a["proof"]:
+                    out += proof_lines(p) if isinstance(p, dict) else [f"- {p}"]
+                out.append("")
+        out += tables_after(ir, q["id"], "brief")
+    placed = {q["id"] for q in ir["questions"]}
+    for t in ir.get("tables") or []:
+        if t.get("after") not in placed:
+            out += table_lines(t, t.get("rows"), "brief")
+    if h.get("clocks"):
+        out += ["## Records with a deadline", "", "These records are deleted automatically on the date shown. After it, the "
+                "question they answer cannot be settled.", "", "| Record | Deleted on |", "|---|---|"]
+        out += [f"| {c.get('evidence', '')} | {c.get('leaves')} |" for c in sorted(h["clocks"], key=lambda c: str(c.get("leaves")))]
+        out.append("")
+    out += ["## What these answers do not claim", "",
+            "- A NO is given only where a search of everything in scope came back empty, or a measured fact rules a YES "
+            "out. Where a search could not cover everything, did not work, or the record is not kept, the answer is NOT "
+            "PROVEN: no sign that something happened is not proof that it did not.",
+            "- Whether personal data in what was taken means anyone must be notified is Legal's decision. It is not answered here."]
+    out += [f"- {x}" for x in b.get("limits") or h.get("limits") or []]
+    out.append("")
+    return "\n".join(out)
+
+
 def main():
     if len(sys.argv) != 2:
         sys.exit("usage: ir_build.py <project>")
@@ -201,7 +345,7 @@ def main():
     if problems:
         for p in problems:
             print("FAILED:", p, file=sys.stderr)
-        for stale in ("ir.md", os.path.join("data", "derived", "ir.json")):
+        for stale in ("ir.md", "ir-brief.md", os.path.join("data", "derived", "ir.json")):
             if os.path.exists(os.path.join(root, stale)):
                 os.remove(os.path.join(root, stale))
         sys.exit(1)
@@ -209,8 +353,10 @@ def main():
         json.dump(ir, f, indent=1, ensure_ascii=False)
     with open(os.path.join(root, "ir.md"), "w", encoding="utf-8") as f:
         f.write(render(ir))
+    with open(os.path.join(root, "ir-brief.md"), "w", encoding="utf-8") as f:
+        f.write(render_brief(ir))
     got = [a.get("answer") for q in ir["questions"] for a in q["answers"]]
-    print(f"wrote ir.md: {len(ir['questions'])} questions; " + ", ".join(f"{x} {got.count(x)}" for x in ANSWERS)
+    print(f"wrote ir.md and ir-brief.md: {len(ir['questions'])} questions; " + ", ".join(f"{x} {got.count(x)}" for x in ANSWERS)
           + f"; act now {sum(1 for q in ir['questions'] for a in q['answers'] if a.get('act'))}")
 
 

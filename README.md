@@ -18,8 +18,9 @@ moves and whose secrets, whose AI and which models, whether our data trains them
 when the AI is wrong (`--ai` asks them all, `--no-ai` leaves them out). Nothing of the vendor's is scanned or tested.
 A feed run also writes `ir.md` for the security operations analyst: each incident-response question (exploited?
 compromised? data taken? contained? would we see it again?) answered YES, NO or NOT PROVEN, every YES and NO with
-proof to re-run, every NOT PROVEN with the access or log that would settle it (`--no-ir` leaves it out;
-`/threats-it --ir <project>` writes it for an earlier project).
+proof to re-run, every NOT PROVEN with the access or log that would settle it, and `ir-brief.md`, the same answers in
+plain English with what each means and why it matters (`--no-ir` leaves both out; `/threats-it --ir <project>` writes
+them for an earlier project).
 
 More detail: [docs/overview.md](docs/overview.md).
 

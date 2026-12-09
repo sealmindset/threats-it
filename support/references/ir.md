@@ -1,9 +1,16 @@
-# Incident-response answers (`ir.md`) — `--ir` / `--no-ir`
+# Incident-response answers (`ir.md` and `ir-brief.md`) — `--ir` / `--no-ir`
 
 `ir.md` is written for a security operations analyst doing incident response, who finds the briefing too long and
 the technical companion too wide. It answers a fixed list of questions (`ir-questions.json`) in order, each with
 **YES**, **NO** or **NOT PROVEN**, and nothing in between. Every YES and NO carries proof the analyst can re-run
 or open; every NOT PROVEN says exactly what access or log would settle it and what that would prove.
+
+`ir-brief.md` gives the same answers in plain English, for the people who fund, decide and are asked about the
+work and have no technical background. It opens with a cover page: what happened, what normally happens, and how
+our systems connect to the subject (each connection with how we know: a record, or the owner's word, dated). Then
+for each answer, ahead of the proof: **What this means** (one or two sentences, no jargon) and **Why it matters**
+(what it changes for the organisation). Both documents are written by `ir_build.py` from the same files, so their
+figures cannot drift; the brief's figures, like `ir.md`'s, are all in `technical.md`.
 
 The reader is a sceptic and the one who acts. Write so they can confirm each answer themselves and take it from
 there: every answer ends with how to validate it, and the leads they can act on come first.
@@ -38,6 +45,10 @@ there: every answer ends with how to validate it, and the leads they can act on 
   the answer is NOT PROVEN.
 - **The finding line is the answer in one sentence**, with the figures that prove it. Every figure and date in it is
   in `technical.md` (one set of figures). Names of people never: object ids only.
+- **`means` and `matters` are for a reader with no technical background.** A technical word only when nothing
+  else carries it, and then it goes in `brief.terms`. `means` says what the answer is in everyday words; `matters`
+  says what it changes: a cost, a decision, a deadline, a duty. Neither softens the answer: a NOT PROVEN is still
+  "we cannot say yet", never "probably not". No grey words in either.
 
 ## Proof that re-runs
 
@@ -73,11 +84,18 @@ Each line names the id to open, or the access to ask for. An `act` on a YES or N
   the appendix), `extra` (optional: run-specific questions, each `{"id": "Q17", "text": ..., "yes_means": ...,
   "no_means": ...}`, numbered after the last standard one), `clocks` (each `{"evidence": ..., "leaves": <date>,
   "source": <saved read or file>}`).
-- `data/derived/ir/<id>.json`: one file per question, `{"id", "answer", "finding", "basis"?, "proof"?, "scope"?,
-  "validate"?, "why"?, "needs"?, "value"?, "clock"?, "act"?}`; `needs` items are `{"access", "grants"}`. One file per
+  `brief` (for `ir-brief.md`: `cover`, a list of plain-English paragraphs; `connections`, each `{"system", "how",
+  "source"}`, how a system of ours connects to the subject and how we know, a record or "the owner, <date>";
+  `terms`, each `{"term", "plain"}`; `title` and `limits` optional), `tables` (optional: each `{"id", "title",
+  "file", "after", "note"?, "columns"}`, rows from `file`, a JSON list or a saved read whose result is a list,
+  written by a project script and never typed; placed after question `after`; each column `{"header", "ir"?,
+  "brief"?}` names the row key shown in each document, so `ir.md` shows object ids and the brief shows labels).
+- `data/derived/ir/<id>.json`: one file per question, `{"id", "answer", "finding", "means", "matters", "basis"?,
+  "proof"?, "scope"?, "validate"?, "why"?, "needs"?, "value"?, "clock"?, "act"?, "act_plain"?}`; `needs` items are
+  `{"access", "grants"}`; `act_plain` is the act in plain English for the brief's "What to do now". One file per
   answer, never the whole report at once.
-- `ir_build.py <project>` writes `data/derived/ir.json` and `ir.md`; `check_ir.py <project>` must pass; the build
-  renders `dist/ir.pdf`.
+- `ir_build.py <project>` writes `data/derived/ir.json`, `ir.md` and `ir-brief.md`; `check_ir.py <project>` must
+  pass; the build renders `dist/ir.pdf` and `dist/ir-brief.pdf`.
 
 ## What `check_ir.py` refuses
 
@@ -88,10 +106,15 @@ Each line names the id to open, or the access to ask for. An `act` on a YES or N
 3. A NO on absence without `scope.complete` and at least one `empty` proof with zero rows; a NO with no `basis`.
 4. A NOT PROVEN without `why`, `needs` (each with `access` and `grants`) and `value`.
 5. A grey word in a finding, `why`, `value`, `shows` or `act`.
-6. A figure or date in `ir.md` (outside code, hashes, ids and addresses) that `technical.md` does not hold, or an
-   `ir.md` that does not name `technical.md` (it runs `check_pair.py` on it).
-7. An email address anywhere in `ir.md`, or a name from `people`; a name from `people` missing from the appendix.
-8. An `ir.md` that differs from what `ir_build.py` writes from the files: never edit it by hand.
+6. A figure or date in `ir.md` or `ir-brief.md` (outside code, hashes, ids, addresses, the as-of date and the
+   window) that `technical.md` does not hold (it runs `check_pair.py` on each); a brief that does not name `ir.md`
+   and `technical.md`.
+7. An email address anywhere in either document, or a name from `people`; a name from `people` missing from the
+   appendix.
+8. An `ir.md` or `ir-brief.md` that differs from what `ir_build.py` writes from the files: never edit either by hand.
+9. An answer without `means` or `matters`; a brief with no `cover`; a grey word in `means`, `matters`, `act_plain`
+   or the cover; a table whose file is missing or whose column names a key no row has. Rules 6 and 7 hold for
+   `ir-brief.md` as they do for `ir.md`.
 
 ## What it does not do
 

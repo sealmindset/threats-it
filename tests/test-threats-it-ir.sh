@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Incident-response answers (owner, 2026-12-09): --ir / --no-ir. ir.md answers references/ir-questions.json with
 # YES, NO or NOT PROVEN for a SOC analyst; every YES and NO carries proof that re-runs; NOT PROVEN names what it needs.
+# ir-brief.md (owner, 2026-12-09) gives the same answers in plain English: a cover page, then for each answer what it
+# means and why it matters, ahead of the proof; tables show object ids in ir.md and labels in the brief.
 # Part 1: ir_build.py and check_ir.py hold the answers to their evidence. Part 2: the rules are written down.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -26,7 +28,13 @@ FILES = {"data/raw/reads/empty.json": rec(200, []), "data/raw/reads/rows.json": 
 HEAD = {"subject": "Example breach", "as_of": "2026-12-09", "window": ["2026-11-26", "2026-12-01"], "companion": "technical.md",
         "appendix": "appendix.md", "scope": "One workspace, one window.",
         "people": [{"file": "data/raw/reads/user.json", "keys": ["userPrincipalName", "displayName"]}],
-        "clocks": [{"evidence": "Sign-in records", "leaves": "2026-12-26", "source": "data/raw/reads/rows.json"}]}
+        "clocks": [{"evidence": "Sign-in records", "leaves": "2026-12-26", "source": "data/raw/reads/rows.json"}],
+        "brief": {"cover": ["A vendor we use was broken into. Records about 201 of our customers were taken."],
+                  "connections": [{"system": "Data platform", "how": "Reads the vendor's export.", "source": "The owner, 2026-12-09"}],
+                  "terms": [{"term": "Export", "plain": "A copy of data the vendor sends us."}]},
+        "tables": [{"id": "changes", "title": "Access changes", "file": "data/derived/ir-tables/changes.json", "after": "Q16",
+                    "columns": [{"header": "Who", "ir": "who_id", "brief": "who_label"}, {"header": "Raised", "ir": "raised", "brief": "raised"}]}]}
+ROWS = [{"who_id": "3f2a9c1e-0b7d-4e55-9a61-2c8d4f0e7b13", "who_label": "account A", "raised": True}]
 YES = {"answer": "YES", "finding": "0.63 MB from 2 of 12 projects was taken.", "validate": ["Open the page and check its hash."],
        "proof": [{"kind": "file", "path": "data/raw/sources/page.txt", "shows": "The vendor states it."}]}
 NOABS = {"answer": "NO", "basis": "absence", "finding": "No indicator matched.", "scope": {"searched": "ws1, whole window", "complete": True},
@@ -35,6 +43,7 @@ NOABS = {"answer": "NO", "basis": "absence", "finding": "No indicator matched.",
 NP = {"answer": "NOT PROVEN", "finding": "Reads of the store are not logged.", "why": "The store sends no access logs.",
       "needs": [{"access": "StorageRead diagnostic setting (not retroactive)", "grants": "the subscription owner"}],
       "value": "Proves or rules out a second leak.", "clock": "2026-12-26"}
+PLAINS = {"means": "We cannot yet say whether this happened.", "matters": "It decides whether customers must be told."}
 def answers():
     a = {q: copy.deepcopy(NP) for q in QS}
     a["Q1"] = copy.deepcopy(YES); a["Q5"] = copy.deepcopy(YES); a["Q9"] = copy.deepcopy(NOABS)
@@ -44,6 +53,9 @@ def answers():
     a["Q16"] = {"answer": "YES", "finding": "Incident 77435 is New.", "validate": ["Open incident 77435 in Sentinel."],
                 "proof": [{"kind": "portal", "where": "Microsoft Sentinel > Incidents", "id": "77435", "shows": "Status New."},
                           {"kind": "evidence", "label": "page image", "location": "evidence drive", "sha256": SHA, "shows": "The page."}]}
+    for x in a.values():
+        for k, v in PLAINS.items():
+            x.setdefault(k, v)
     return a
 def write(d, head, ans, tech=TECH):
     shutil.rmtree(d, ignore_errors=True)
@@ -51,7 +63,8 @@ def write(d, head, ans, tech=TECH):
         os.makedirs(os.path.dirname(os.path.join(d, rel)), exist_ok=True)
         with open(os.path.join(d, rel), "w") as f:
             f.write(body if isinstance(body, str) else json.dumps(body))
-    os.makedirs(os.path.join(d, "data/derived/ir"))
+    os.makedirs(os.path.join(d, "data/derived/ir")); os.makedirs(os.path.join(d, "data/derived/ir-tables"))
+    json.dump(ROWS, open(os.path.join(d, "data/derived/ir-tables/changes.json"), "w"))
     open(os.path.join(d, "technical.md"), "w").write(tech); open(os.path.join(d, "appendix.md"), "w").write(APPX)
     json.dump(head, open(os.path.join(d, "data/derived/ir-head.json"), "w"))
     for q, x in ans.items():
@@ -107,6 +120,21 @@ case("an answer for a question not in the list is refused", "not a question in t
      lambda h, a: a.__setitem__("Q99", copy.deepcopy(NP)))
 case("a query keyed on an email address is refused", "names an email address",
      lambda h, a: a["Q9"]["proof"][0].update(text="SigninLogs | where UserPrincipalName == 'pat.example@corp.example'"))
+case("an answer without what it means is refused", "no means", lambda h, a: a["Q3"].pop("means"))
+case("an answer without why it matters is refused", "no matters", lambda h, a: a["Q3"].pop("matters"))
+case("a grey word in why it matters is refused", "grey word 'probably'",
+     lambda h, a: a["Q3"].update(matters="Customers probably need to be told."))
+case("a brief with no cover is refused", "brief.cover is missing", lambda h, a: h["brief"].pop("cover"))
+case("a hand-edited ir-brief.md is refused", "ir-brief.md differs from what ir_build.py writes",
+     edit=lambda d: open(os.path.join(d, "ir-brief.md"), "a").write("\nedited\n"))
+case("a person's name in the brief is refused", "ir-brief.md names a person",
+     lambda h, a: a["Q2"].update(means="Pat Example holds it."))
+case("a figure in the brief not in technical.md is refused", "ir-brief.md number '4242'",
+     lambda h, a: a["Q2"].update(matters="4242 customers are affected."))
+case("a table whose file is missing is refused", "is missing, not under data/",
+     lambda h, a: h["tables"][0].update(file="data/derived/ir-tables/none.json"))
+case("a table column with no key in any row is refused", "no row has the key 'who_name'",
+     lambda h, a: h["tables"][0]["columns"].append({"header": "Name", "brief": "who_name"}))
 # The builder adds the hash and the read's status; nothing typed
 d = os.path.join(proj, "p"); write(d, HEAD, answers()); run(d)
 doc = open(os.path.join(d, "ir.md")).read()
@@ -117,7 +145,17 @@ for label, ok in (("the builder writes the file's SHA-256", want in doc),
                   ("the saved query is pasted as it ran", "SigninLogs | where UserId == 'x'" in doc),
                   ("act now leads the document", doc.index("## Act now") < doc.index("## Answers") < doc.index("## Q1.")),
                   ("the NOT PROVEN needs table is there", "## What the NOT PROVEN answers need" in doc),
-                  ("the document names the companion", "technical.md, the technical companion" in doc)):
+                  ("the document names the companion", "technical.md, the technical companion" in doc),
+                  ("ir.md shows the table's object ids", "| 3f2a9c1e-0b7d-4e55-9a61-2c8d4f0e7b13 | yes |" in doc and "account A" not in doc)):
+    print(("ok  " if ok else "BAD ") + label); bad += not ok
+brief = open(os.path.join(d, "ir-brief.md")).read()
+q1 = brief[brief.index("## Q1."):brief.index("## Q2.")]
+for label, ok in (("the brief opens with what happened", brief.index("## What happened") < brief.index("## The answers at a glance")),
+                  ("the brief says how our systems connect", "## How our systems connect to it" in brief and "Reads the vendor's export." in brief),
+                  ("the brief puts what it means and why it matters ahead of the proof",
+                   q1.index("**What this means:**") < q1.index("**Why it matters:**") < q1.index("Proof:")),
+                  ("the brief names ir.md and technical.md", "ir.md" in brief and "technical.md" in brief),
+                  ("the brief shows the table's labels, not object ids", "| account A | yes |" in brief and "3f2a9c1e" not in brief)):
     print(("ok  " if ok else "BAD ") + label); bad += not ok
 sys.exit(1 if bad else 0)
 PY
@@ -133,7 +171,9 @@ chk "$C" '| `/threats-it --ir <project>` |' "help lists --ir <project>"
 chk "$C" 'nor `--no-ir` with `--ir`' "--ir and --no-ir conflict"
 chk "$T/templates/build.sh" 'ir_build.py' "the build writes ir.md"
 chk "$T/templates/build.sh" 'check_ir.py' "the build checks ir.md"
-chk "$T/templates/build.sh" 'conditions ir; do' "the build renders dist/ir.pdf"
+chk "$T/templates/build.sh" 'conditions ir ir-brief; do' "the build renders dist/ir.pdf and dist/ir-brief.pdf"
+chk "$T/references/ir.md" '**What this means**' "the reference describes the plain-English brief"
+chk "$T/references/fact-check.md" 'Read `ir-brief.md` too' "the fact-check reads ir-brief.md"
 chk "$T/references/ir.md" '"No evidence of X" is not "NO".' "the reference says no evidence is not NO"
 chk "$T/references/fact-check.md" '14. Incident-response answers' "the fact-check reads ir.md"
 [ "$(python3 -I -c "import json;print(len(json.load(open('$T/references/ir-questions.json'))['questions']))")" = 16 ] \

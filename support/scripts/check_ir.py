@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Incident-response answers: hold ir.md to its evidence (references/ir.md, "What check_ir.py refuses").
+"""Incident-response answers: hold ir.md and ir-brief.md to their evidence (references/ir.md, "What check_ir.py refuses").
 
   python3 -I check_ir.py <project>
 
@@ -33,6 +33,36 @@ def strings_for(x, keys):
     elif isinstance(x, list):
         for v in x:
             yield from strings_for(v, keys)
+
+
+def figures(doc, label, comp_p, fail, exempt=()):
+    """Rule 6: one set of figures, by check_pair.py on the document with code, hashes, ids and addresses taken out,
+    and the run's own as-of date and window (ir.md sets them in code; the brief in plain text)."""
+    body = re.sub(r"\A---\n.*?\n---\n", "", doc, flags=re.S)
+    for x in exempt:
+        if x:
+            body = body.replace(str(x), " ")
+    body = re.sub(r"^[ \t]*```.*?^[ \t]*```[ \t]*$", " ", body, flags=re.S | re.M)
+    body = re.sub(r"``.*?``|`[^`\n]*`", " ", body)
+    body = re.sub(r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b", " ", body)
+    body = re.sub(r"\b\d{1,3}(?:\.\d{1,3}){3}(?:/\d+)?\b", " ", body)
+    body = re.sub(r"\bQ\d+\b", " ", body)
+    body = re.sub(r"SHA-256", " ", body)
+    with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8") as t:
+        t.write(body)
+    try:
+        r = subprocess.run([sys.executable, "-I", os.path.join(HERE, "check_pair.py"), t.name, comp_p],
+                           capture_output=True, text=True)
+    finally:
+        os.unlink(t.name)
+    if r.returncode:
+        before = len(fail)
+        for line in (r.stdout + r.stderr).splitlines():
+            line = line.strip()
+            if line.startswith("- "):
+                fail.append(f"{label} " + line[2:].replace("briefing ", "").replace("briefing", label))
+        if len(fail) == before:
+            fail.append(f"check_pair.py on {label} failed: {(r.stdout + r.stderr).strip()[:300]}")
 
 
 def date(s):
@@ -162,7 +192,10 @@ def main():
                 fail.append(f"{where}: clock {a['clock']!r} is not a date (YYYY-MM-DD)")
             if a.get("act") and ans in ("YES", "NO") and not proof:
                 fail.append(f"{where}: act on a {ans} needs proof")
-            for k in ("finding", "why", "value", "act"):
+            for k in ("means", "matters"):
+                if not a.get(k):
+                    fail.append(f"{where}: no {k} (ir-brief.md gives every answer what it means and why it matters, in plain English)")
+            for k in ("finding", "why", "value", "act", "act_plain", "means", "matters"):
                 if grey(a.get(k)):
                     fail.append(f"{where}: grey word {grey(a.get(k))!r} in {k}: if that is the honest word, the answer is NOT PROVEN")
 
@@ -187,55 +220,73 @@ def main():
         if a14 == "YES" and not soon:
             fail.append("Q14 is YES, but no clock in ir-head.json falls within 30 days of as_of")
 
-    # Rule 8: the document is the builder's
-    doc_p = os.path.join(root, "ir.md")
-    doc = open(doc_p, encoding="utf-8").read() if os.path.isfile(doc_p) else None
-    if doc is None:
-        fail.append("ir.md is missing: run ir_build.py")
-    elif doc != B.render(ir):
-        fail.append("ir.md differs from what ir_build.py writes from the files: never edit it by hand, run the build")
+    # The brief's cover and the tables
+    b = h.get("brief") or {}
+    if not (isinstance(b.get("cover"), list) and any(str(p).strip() for p in b["cover"])):
+        fail.append("ir-head.json brief.cover is missing: ir-brief.md opens with what happened, in plain English")
+    for k, items in (("connections", b.get("connections") or []), ("terms", b.get("terms") or [])):
+        for x in items:
+            for v in (x.values() if isinstance(x, dict) else [x]):
+                if grey(v):
+                    fail.append(f"ir-head.json brief.{k}: grey word {grey(v)!r}")
+    for p in b.get("cover") or []:
+        if grey(p):
+            fail.append(f"ir-head.json brief.cover: grey word {grey(p)!r}")
+    for t in ir.get("tables") or []:
+        cols = t.get("columns") or []
+        if not t.get("id") or not t.get("title") or not cols:
+            fail.append(f"table {t.get('id')!r}: needs id, title and columns")
+        for c in cols:
+            if not c.get("header") or not (c.get("ir") or c.get("brief")):
+                fail.append(f"table {t.get('id')!r}: column {c!r} needs a header and an ir or brief key")
+            for aud in ("ir", "brief"):
+                if c.get(aud) and t["rows"] and not any(c[aud] in r for r in t["rows"]):
+                    fail.append(f"table {t.get('id')!r}: no row has the key {c[aud]!r} ({aud} column {c.get('header')!r})")
 
-    # Rule 7: names
-    if doc is not None:
-        for m in sorted(set(EMAIL.findall(doc))):
-            fail.append(f"ir.md holds an email address ({m.split('@')[0][:2]}…@…): people are named in the appendix only")
-        for p in h.get("people") or []:
-            path = B.inside(root, p.get("file"))
-            if not path:
-                fail.append(f"people file {p.get('file')!r} is missing or not under data/")
-                continue
-            names = set(strings_for(B.read_json(path).get("result"), set(p.get("keys") or [])))
-            if not names:
-                fail.append(f"people file {p.get('file')}: no value under {p.get('keys')}")
-            for nm in names:
-                if nm.lower() in doc.lower():
-                    fail.append(f"ir.md names a person from {p['file']} ({nm[:2]}…): use the object id")
-                if nm.lower() not in appendix.lower():
-                    fail.append(f"a name from {p['file']} ({nm[:2]}…) is not in {os.path.basename(app_p)}")
+    # Rule 8: the documents are the builder's
+    docs = {}
+    for name, fn in (("ir.md", B.render), ("ir-brief.md", B.render_brief)):
+        p_ = os.path.join(root, name)
+        d = open(p_, encoding="utf-8").read() if os.path.isfile(p_) else None
+        if d is None:
+            fail.append(f"{name} is missing: run ir_build.py")
+        elif d != fn(ir):
+            fail.append(f"{name} differs from what ir_build.py writes from the files: never edit it by hand, run the build")
+        docs[name] = d
+    doc = docs["ir.md"]
+    brief = docs["ir-brief.md"]
+    if brief is not None:
+        for must in ("ir.md", os.path.basename(comp_p)):
+            if must not in brief:
+                fail.append(f"ir-brief.md does not name {must}")
 
-    # Rule 6: one set of figures, by check_pair.py on ir.md with code, hashes, ids and addresses taken out
-    if doc is not None and tech:
-        body = re.sub(r"\A---\n.*?\n---\n", "", doc, flags=re.S)
-        body = re.sub(r"^[ \t]*```.*?^[ \t]*```[ \t]*$", " ", body, flags=re.S | re.M)
-        body = re.sub(r"``.*?``|`[^`\n]*`", " ", body)
-        body = re.sub(r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b", " ", body)
-        body = re.sub(r"\b\d{1,3}(?:\.\d{1,3}){3}(?:/\d+)?\b", " ", body)
-        body = re.sub(r"\bQ\d+\b", " ", body)
-        body = re.sub(r"SHA-256", " ", body)
-        with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8") as t:
-            t.write(body)
-        try:
-            r = subprocess.run([sys.executable, "-I", os.path.join(HERE, "check_pair.py"), t.name, comp_p],
-                               capture_output=True, text=True)
-        finally:
-            os.unlink(t.name)
-        if r.returncode:
-            for line in (r.stdout + r.stderr).splitlines():
-                line = line.strip()
-                if line.startswith("- "):
-                    fail.append("ir.md " + line[2:].replace("briefing ", "").replace("briefing", "ir.md"))
-            if not any(f.startswith("ir.md ") for f in fail):
-                fail.append(f"check_pair.py on ir.md failed: {(r.stdout + r.stderr).strip()[:300]}")
+    # Rule 7: names, in both documents
+    names_all = []
+    for p in h.get("people") or []:
+        path = B.inside(root, p.get("file"))
+        if not path:
+            fail.append(f"people file {p.get('file')!r} is missing or not under data/")
+            continue
+        names = set(strings_for(B.read_json(path).get("result"), set(p.get("keys") or [])))
+        if not names:
+            fail.append(f"people file {p.get('file')}: no value under {p.get('keys')}")
+        for nm in names:
+            names_all.append((p["file"], nm))
+            if nm.lower() not in appendix.lower():
+                fail.append(f"a name from {p['file']} ({nm[:2]}…) is not in {os.path.basename(app_p)}")
+    for name, d in docs.items():
+        if d is None:
+            continue
+        for m in sorted(set(EMAIL.findall(d))):
+            fail.append(f"{name} holds an email address ({m.split('@')[0][:2]}…@…): people are named in the appendix only")
+        for src, nm in names_all:
+            if nm.lower() in d.lower():
+                fail.append(f"{name} names a person from {src} ({nm[:2]}…): use the object id or a label")
+
+    # Rule 6: one set of figures, in both documents
+    for name, d in docs.items():
+        if d is not None and tech:
+            figures(d, name, comp_p, fail, [h.get("as_of")] + list(win if isinstance(win, list) else []))
 
     if fail:
         print("IR CHECK FAILED")
@@ -243,7 +294,7 @@ def main():
             print("  -", f)
         sys.exit(1)
     got = [a.get("answer") for q in ir["questions"] for a in q["answers"]]
-    print(f"ir check passed: {len(ir['questions'])} questions (" + ", ".join(f"{x} {got.count(x)}" for x in B.ANSWERS)
+    print(f"ir check passed (ir.md and ir-brief.md): {len(ir['questions'])} questions (" + ", ".join(f"{x} {got.count(x)}" for x in B.ANSWERS)
           + f"), {n_proof} proof items, act now {sum(1 for q in ir['questions'] for a in q['answers'] if a.get('act'))}")
 
 

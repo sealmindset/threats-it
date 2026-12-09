@@ -14,6 +14,11 @@ A feed run now answers the incident-response questions in black and white, for t
 - NOT PROVEN says why, the exact right or log that would settle it, who grants it, what it would prove, and when the
   evidence it needs expires.
 - It opens with what to act on now. People are named by object id; names stay in the appendix.
+- With it, `ir-brief.md` (and its PDF): the same answers in plain English, from the same files, for readers with
+  no technical background. A cover page says what happened and how our systems connect to it, with how we know;
+  each answer then says what it means and why it matters, ahead of the proof; a table (who, what access, on what,
+  before and after) shows labels where `ir.md` shows object ids. The check refuses an answer without either line,
+  a brief with no cover, and holds the brief to the same rules on figures, grey words and names as `ir.md`.
 - On by default in a feed run. `--no-ir` leaves it out. `/threats-it --ir <project>` writes it for an earlier
   project from its evidence, after closing the gaps it can read-only.
 - New scripts `ir_build.py` and `check_ir.py`. The check refuses a YES or NO without proof, a NO on part of the
