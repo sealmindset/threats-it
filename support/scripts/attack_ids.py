@@ -21,7 +21,7 @@ import urllib.error
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _common import failed, failures, finish, no_answer  # noqa: E402
+from _common import failed, failures, finish, no_answer, tls  # noqa: E402
 
 out_path, ids = sys.argv[1], sys.argv[2:]
 res = {"attack_version": None, "techniques": {}, "missing": [], "renumbered": []}
@@ -29,7 +29,7 @@ for tid in ids:
     path = tid.replace(".", "/")
     url = f"https://attack.mitre.org/techniques/{path}/"
     try:
-        page = urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=60).read().decode("utf-8", "replace")
+        page = urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=60, context=tls()).read().decode("utf-8", "replace")
     except urllib.error.HTTPError as e:
         if e.code == 404:  # the ID does not exist in the current version
             res["missing"].append({"id": tid, "error": str(e)})

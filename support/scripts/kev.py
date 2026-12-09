@@ -12,6 +12,9 @@ import os
 import sys
 import urllib.request
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _common import tls  # noqa: E402
+
 FEED = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
 FIELDS = ("cveID", "vendorProject", "product", "vulnerabilityName", "dateAdded", "dueDate", "knownRansomwareCampaignUse", "forensicTriage", "shortDescription", "notes")
 
@@ -24,7 +27,7 @@ ap.add_argument("--as-of", default="")
 a = ap.parse_args()
 
 req = urllib.request.Request(FEED, headers={"User-Agent": "Mozilla/5.0"})
-raw = urllib.request.urlopen(req, timeout=120).read()
+raw = urllib.request.urlopen(req, timeout=120, context=tls()).read()
 d = json.loads(raw)
 os.makedirs(a.outdir, exist_ok=True)
 path = os.path.join(a.outdir, f"cisa-kev-{d['catalogVersion']}.json")

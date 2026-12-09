@@ -23,7 +23,7 @@ import urllib.parse
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _common import GRAPH, NoRedirect, arg, failed, finish, graph_all, http, reason, save  # noqa: E402
+from _common import GRAPH, NoRedirect, arg, failed, finish, graph_all, http, reason, save, tls  # noqa: E402
 
 ASSESSMENTS = """securityresources
 | where type == 'microsoft.security/assessments'
@@ -40,7 +40,7 @@ def auditgithub(outdir, url, key, max_pages=200):
     u = urllib.parse.urlsplit(url)
     if u.scheme != "https" and u.hostname not in ("localhost", "127.0.0.1"):
         return save(outdir, name, "auditgithub", shown, 0, {"message": "refused: the API URL must be https"})
-    opener, items, counts = urllib.request.build_opener(NoRedirect), [], {}  # the key never follows a redirect
+    opener, items, counts = urllib.request.build_opener(NoRedirect, urllib.request.HTTPSHandler(context=tls())), [], {}  # the key never follows a redirect
     for page in range(1, max_pages + 1):
         q = urllib.parse.urlencode({"page": page, "page_size": 100, "status": "open", "include_snoozed": "true",
                                     "include_false_positives": "true"})

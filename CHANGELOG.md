@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.12.1 -- 2026-12-08
+
+- Fixed: on a Mac with Python from python.org, run as `python3 -I`, every lookup over HTTPS failed its certificate
+  check, because that Python has no certificate authorities of its own. The CISA KEV, MSRC and ATT&CK lookups
+  stopped, and every tenant read came back as "no answer". Only the vendor lookup worked.
+- Every script now uses the one way the vendor lookup already had: when Python has no authorities, it loads the
+  operating system's list. Certificate checking stays on. With no list on the machine, the request still fails, and
+  the script now says why and what to install.
+- Checked on macOS. Not checked on Windows.
+
 ## 1.12.0 -- 2026-12-05
 
 It can now say where each AI agent identity came from.
