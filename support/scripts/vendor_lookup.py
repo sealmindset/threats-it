@@ -19,25 +19,15 @@ import os
 import re
 import shutil
 import socket
-import ssl
 import subprocess
 import sys
 import urllib.error
 import urllib.request
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _common import tls  # noqa: E402
+
 TIMEOUT = 15
-
-
-def tls():
-    """Certificate checking always on. A Python with no authorities of its own (python.org's macOS build before its
-    certificate step is run) is given the operating system's list; it is never told to skip the check."""
-    ctx = ssl.create_default_context()
-    if not ctx.cert_store_stats()["x509_ca"]:
-        for bundle in ("/etc/ssl/cert.pem", "/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt"):
-            if os.path.isfile(bundle):
-                ctx.load_verify_locations(bundle)
-                break
-    return ctx
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):

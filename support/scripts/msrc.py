@@ -17,6 +17,9 @@ import sys
 import urllib.parse
 import urllib.request
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _common import tls  # noqa: E402
+
 API = "https://api.msrc.microsoft.com/sug/v2.0/en-US"
 ap = argparse.ArgumentParser()
 ap.add_argument("outdir")
@@ -31,7 +34,7 @@ def get(path, params, name):
     url = f"{API}/{path}?" + urllib.parse.urlencode(params, safe="$'")
     items = []
     while url:
-        d = json.loads(urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=120).read())
+        d = json.loads(urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=120, context=tls()).read())
         items += d.get("value", [])
         url = d.get("@odata.nextLink")
     json.dump(items, open(os.path.join(od, name + ".json"), "w"), indent=1)

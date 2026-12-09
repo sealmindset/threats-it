@@ -23,6 +23,7 @@ import json
 import os
 import re
 import socket
+import ssl
 import subprocess
 import sys
 import urllib.error
@@ -128,7 +129,25 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-_opener = urllib.request.build_opener(NoRedirect)
+def tls():
+    """Certificate checking always on. A Python with no authorities of its own (python.org's macOS build before its
+    certificate step is run) is given the operating system's list; it is never told to skip the check. Every HTTPS
+    request the scripts make uses this context. With no list to load, the request fails, and this says why."""
+    ctx = ssl.create_default_context()
+    if not ctx.cert_store_stats()["x509_ca"]:
+        bundles = ("/etc/ssl/cert.pem", "/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt")
+        for bundle in bundles:
+            if os.path.isfile(bundle):
+                ctx.load_verify_locations(bundle)
+                break
+        else:
+            print(f"threats-it: this Python has no certificate authorities and none of {', '.join(bundles)} exists, so "
+                  "every HTTPS request will fail its certificate check (the check stays on). Install the authorities "
+                  "(python.org on macOS: run its Install Certificates.command) and run again.", file=sys.stderr)
+    return ctx
+
+
+_opener = urllib.request.build_opener(NoRedirect, urllib.request.HTTPSHandler(context=tls()))
 
 
 def token(resource):
