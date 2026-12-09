@@ -15,6 +15,8 @@ nothing is written, so no ir.md from an earlier run is left looking like this on
 import glob, hashlib, json, os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import where as W  # noqa: E402  (where a reader looks; no published document names a file of this run)
 QUESTIONS = os.path.join(HERE, "..", "references", "ir-questions.json")
 ANSWERS = ("YES", "NO", "NOT PROVEN")
 
@@ -114,7 +116,7 @@ def assemble(root):
             problems.append(f"ir-head.json table {t.get('id')!r}: {t.get('file')!r} is missing, not under data/, or not a list of rows")
         tables.append(dict(t, rows=r or []))
     ir = {"head": head, "questions": [dict(q, answers=given.get(q["id"], [])) for q in questions],
-          "unknown_ids": sorted(set(given) - {q["id"] for q in questions}), "tables": tables}
+          "unknown_ids": sorted(set(given) - {q["id"] for q in questions}), "tables": tables, "root": root}
     return ir, problems
 
 
@@ -170,22 +172,26 @@ def code(s):
     return f"{tick}{s}{tick}"
 
 
-def proof_lines(p):
+def proof_lines(p, root=""):
+    """Where the analyst looks to confirm it, and what they should find there: never a file of this run. The saved
+    read behind each item is ours (check_ir.py holds the answer to it); the document gives the place, the query or call
+    keyed on ids, and the expectation."""
     kind, shows = p.get("kind"), p.get("shows", "")
+    expect = f" Expect: {p['expect']}" if p.get("expect") else ""
     if kind == "file":
-        return [f"- {shows}: {code(p.get('path'))} (SHA-256 {code(p.get('sha256_computed', 'file missing'))})"]
+        return [f"- {shows}: {p.get('url') or W.place(root, p.get('path'))}.{expect}"]
     if kind in ("query", "api"):
-        read = f"HTTP {p.get('status', 'not read')} · rows {p.get('rows') if p.get('rows') is not None else '-'}"
-        out = [f"- {shows}: {p.get('where', '')}, saved read {code(p.get('result'))} ({code(read)})"]
+        where = p.get("where") or W.place(root, p.get("result"))
         body = p.get("text") if kind == "query" else f"{p.get('method', 'GET')} {p.get('url', '')}"
+        out = [f"- {shows}: in {where}.{expect}"]
         if body:
             lang = "kql" if kind == "query" and not str(body).lstrip().startswith(("resources", "authorizationresources", "resourcecontainers")) else ""
             out += ["", f"  ```{lang}", *[f"  {line}" for line in str(body).splitlines()], "  ```", ""]
         return out
     if kind == "evidence":
-        return [f"- {shows}: {p.get('label', '')}, kept at {code(p.get('location'))} (SHA-256 {code(p.get('sha256'))})"]
+        return [f"- {shows}: {p.get('label', '')}, held by {p.get('holder') or 'the evidence owner'}.{expect}"]
     if kind == "portal":
-        return [f"- {shows}: {p.get('where', '')}, {code(p.get('id'))}"]
+        return [f"- {shows}: {p.get('where', '')}, {code(p.get('id'))}.{expect}"]
     return [f"- {shows} ({code(kind)}: not a known kind of proof)"]
 
 
@@ -195,8 +201,9 @@ def render(ir):
     out = ["---", f'title: "Incident response: {h.get("subject", "")}"', "---", "",
            f"# Incident response: {h.get('subject', '')}", "",
            f"As of {code(h.get('as_of'))}. Attack window searched: {code(win[0])} to {code(win[1])}. {h.get('scope', '')}", "",
-           "Each answer is **YES**, **NO** or **NOT PROVEN**. YES and NO carry proof you can re-run or open; NOT PROVEN "
-           "names the access or log that would settle it and what it would prove. Every figure here is in "
+           "Each answer is **YES**, **NO** or **NOT PROVEN**. Each says where in our systems to look to confirm it, "
+           "the query or call keyed on ids, and what you should find there; NOT PROVEN names the access or log that would "
+           "settle it and what it would prove. Every figure here is in "
            f"{h.get('companion', 'technical.md')}, the technical companion. People's names are only in "
            f"{h.get('appendix', 'appendix.md')}; this document uses object ids.", ""]
     acts = [(q, a) for q in ir["questions"] for a in q["answers"] if a.get("act")]
@@ -223,12 +230,12 @@ def render(ir):
             if a.get("proof"):
                 if a.get("answer") == "NO" and a.get("scope"):
                     out += [f"Scope searched: {a['scope'].get('searched', '')}", ""]
-                out += ["Proof:" if a.get("answer") != "NOT PROVEN" else "What we have:", ""]
+                out += ["Where to look:", ""]
                 for p in a["proof"]:
-                    out += proof_lines(p) if isinstance(p, dict) else [f"- {p}"]
+                    out += proof_lines(p, ir.get("root", "")) if isinstance(p, dict) else [f"- {p}"]
                 out.append("")
             if a.get("validate"):
-                out += ["Validate:", ""] + [f"{n}. {v}" for n, v in enumerate(a["validate"], 1)] + [""]
+                out += ["To confirm:", ""] + [f"{n}. {v}" for n, v in enumerate(a["validate"], 1)] + [""]
         out += tables_after(ir, q["id"], "ir")
     placed = {q["id"] for q in ir["questions"]}
     for t in ir.get("tables") or []:
@@ -243,8 +250,8 @@ def render(ir):
                            f"{code(a['clock']) if a.get('clock') else ''} |")
         out.append("")
     if h.get("clocks"):
-        out += ["## Evidence clocks", "", "| Evidence | Leaves its store | Read from |", "|---|---|---|"]
-        out += [f"| {c.get('evidence', '')} | {code(c.get('leaves'))} | {code(c.get('source'))} |" for c in sorted(h["clocks"], key=lambda c: str(c.get("leaves")))]
+        out += ["## Evidence clocks", "", "| Evidence | Leaves its store | Where it is kept |", "|---|---|---|"]
+        out += [f"| {c.get('evidence', '')} | {code(c.get('leaves'))} | {c.get('where') or W.place(ir.get('root', ''), c.get('source'))} |" for c in sorted(h["clocks"], key=lambda c: str(c.get("leaves")))]
         out.append("")
     out += ["## What these answers do not claim", "",
             "- A NO is given only where a search of the whole scope came back empty, or a measured fact rules YES out. "
@@ -313,9 +320,9 @@ def render_brief(ir):
                     out += [f"**Deadline:** {a['clock']}, when the record it needs is gone.", ""]
             out += [f"**For the security team:** {a.get('finding', '')}", ""]
             if a.get("proof"):
-                out += ["Proof:" if a.get("answer") != "NOT PROVEN" else "What we have:", ""]
+                out += ["Where the security team looks:", ""]
                 for p in a["proof"]:
-                    out += proof_lines(p) if isinstance(p, dict) else [f"- {p}"]
+                    out += proof_lines(p, ir.get("root", "")) if isinstance(p, dict) else [f"- {p}"]
                 out.append("")
         out += tables_after(ir, q["id"], "brief")
     placed = {q["id"] for q in ir["questions"]}
@@ -350,7 +357,7 @@ def main():
                 os.remove(os.path.join(root, stale))
         sys.exit(1)
     with open(os.path.join(root, "data", "derived", "ir.json"), "w", encoding="utf-8") as f:
-        json.dump(ir, f, indent=1, ensure_ascii=False)
+        json.dump({k: v for k, v in ir.items() if k != "root"}, f, indent=1, ensure_ascii=False)
     with open(os.path.join(root, "ir.md"), "w", encoding="utf-8") as f:
         f.write(render(ir))
     with open(os.path.join(root, "ir-brief.md"), "w", encoding="utf-8") as f:

@@ -207,6 +207,7 @@ cp "$split/TM2.good" "$split/data/derived/threats/TM2.json"
 # the build runs it first, so the PDF is made from the card files
 mkdir -p "$split/scripts"; cp "$T/templates/build.sh" "$split/scripts/build.sh"; rm -f "$split/data/derived/model.json" "$M"
 python3 -I "tests/stand-in/add_references.py" "$split"  # every report carries its references (tests/stand-in/add_references.py)
+python3 -I tests/stand-in/describe_sources.py "$split"   # where a reader finds each stand-in source
 say "the build puts the model together from the card files and makes the PDF" sh -c "PATH='$proj/bin':\"\$PATH\" THREATS_IT='$PWD/$T' sh '$split/scripts/build.sh' >/dev/null 2>&1 && [ -s '$split/dist/threat-model.pdf' ] && [ -s '$M' ]"
 R=$T/references
 flat() { tr '\n' ' ' | tr -s ' '; }

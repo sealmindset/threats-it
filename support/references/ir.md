@@ -2,8 +2,11 @@
 
 `ir.md` is written for a security operations analyst doing incident response, who finds the briefing too long and
 the technical companion too wide. It answers a fixed list of questions (`ir-questions.json`) in order, each with
-**YES**, **NO** or **NOT PROVEN**, and nothing in between. Every YES and NO carries proof the analyst can re-run
-or open; every NOT PROVEN says exactly what access or log would settle it and what that would prove.
+**YES**, **NO** or **NOT PROVEN**, and nothing in between. It is background and hints for the analyst's own
+investigation, not our evidence handed over: every answer says **where to look** in the organisation's own systems
+(the system, the query or call keyed on ids, the console path) and **what they should find there**; every NOT
+PROVEN says exactly what access or log would settle it and what that would prove. It never points at this run's
+files, folders, drive or repository (`report-standard.md`, "No local references").
 
 `ir-brief.md` gives the same answers in plain English, for the people who fund, decide and are asked about the
 work and have no technical background. It opens with a cover page: what happened, what normally happens, and how
@@ -50,24 +53,26 @@ there: every answer ends with how to validate it, and the leads they can act on 
   says what it changes: a cost, a decision, a deadline, a duty. Neither softens the answer: a NOT PROVEN is still
   "we cannot say yet", never "probably not". No grey words in either.
 
-## Proof that re-runs
+## Where to look
 
-Each proof item is one of:
+Each item under an answer (`proof` in the answer file) is one of the kinds below. The run keeps the saved read or
+file behind each one, and `check_ir.py` holds the answer to it; the document shows only where the analyst looks
+and what they should find (`expect`, optional: the figure or row they should see, which must be in `technical.md`).
 
-| `kind` | Fields | The builder adds |
+| `kind` | Fields | The document shows |
 |---|---|---|
-| `file` | `path` (under `data/`), `shows` | its SHA-256, computed from the file |
-| `query` | `result` (a saved read under `data/raw/`), `where` (workspace or service), `shows`; `text` when the paste-ready query differs from the one saved (for example keyed on an object id instead of a name); `empty: true` when the proof is that nothing came back | the status and row count, read from the saved file |
-| `api` | `result`, `method` and `url` (or taken from the saved file), `shows`; `empty` as above | the status and row count |
-| `evidence` | `label`, `location` (where the original is kept), `sha256`, `shows` | nothing: the hash must already be in `technical.md` or the generated appendix |
-| `portal` | `where` (the console path), `id` (incident number, object id, resource id), `shows` | nothing: the id must already be in `technical.md` or the generated appendix |
+| `file` | `path` (under `data/`, ours), `shows`, `url` when the file is a public page | the public URL and the day it was read (from `url`, or from the fetch log by `where.py`) |
+| `query` | `result` (a saved read under `data/raw/`, ours), `where` (workspace or service), `shows`; `text` when the paste-ready query differs from the one saved (keyed on an object id instead of a name); `empty: true` when the answer is that nothing came back | where to run it and the query |
+| `api` | `result`, `method` and `url` (or taken from the saved read), `shows`; `empty` as above | where, and the call |
+| `evidence` | `label` (what it is), `holder` (who keeps the original: a role, never a drive or folder), `shows`; `sha256` optional, kept in the file and never printed | what it is and who holds it |
+| `portal` | `where` (the console path), `id` (incident number, object id, resource id), `shows` | the path and the id; the id must be in `technical.md` or the appendix |
 
-- A `query` or `api` proof whose saved read did not answer (`http_status` not 200, or `partial`) is not proof.
-  Move the answer to NOT PROVEN with that read under `why`.
+- A `query` or `api` item whose saved read did not answer (`http_status` not 200, or `partial`) does not back an
+  answer. Move the answer to NOT PROVEN with that read under `why`.
 - Paste-ready queries are keyed on object ids, resource ids, incident numbers, addresses and app ids, never on a
   user principal name or display name. The names are in `appendix.md`.
-- `validate` lists the steps the analyst runs to confirm the answer: the query to paste and where, the portal
-  path to open, the file and the command that checks its hash. It is never "see the report".
+- `validate` lists the steps the analyst runs to confirm the answer in our systems: the query to paste and where,
+  the portal path to open. Never a file of this run, a hash of our copy or "see the report".
 
 ## Act now
 
@@ -102,7 +107,7 @@ Each line names the id to open, or the access to ask for. An `act` on a YES or N
 1. A standard question with no answer, an answer twice, an id that is not in the list or `extra`, or an answer that
    is not YES, NO or NOT PROVEN.
 2. A YES or NO with no proof; a proof whose file is missing or outside the project; a saved read that did not
-   answer; an `evidence` hash or `portal` id that neither `technical.md` nor the appendix holds.
+   answer; an `evidence` item with no `holder`; a `portal` id that neither `technical.md` nor the appendix holds.
 3. A NO on absence without `scope.complete` and at least one `empty` proof with zero rows; a NO with no `basis`.
 4. A NOT PROVEN without `why`, `needs` (each with `access` and `grants`) and `value`.
 5. A grey word in a finding, `why`, `value`, `shows` or `act`.
@@ -115,6 +120,8 @@ Each line names the id to open, or the access to ask for. An `act` on a YES or N
 9. An answer without `means` or `matters`; a brief with no `cover`; a grey word in `means`, `matters`, `act_plain`
    or the cover; a table whose file is missing or whose column names a key no row has. Rules 6 and 7 hold for
    `ir-brief.md` as they do for `ir.md`.
+10. A local reference in either document (`check_local.py`): a file, folder or drive of this run, the skill's
+   files, or a hash of our copy of anything.
 
 ## What it does not do
 

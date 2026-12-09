@@ -10,6 +10,7 @@ import datetime as dt, os, re, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import ir_build as B  # noqa: E402
+import check_local as L  # noqa: E402
 
 GREY = re.compile(r"\b(likely|unlikely|appears?|appeared|probably|possibly|perhaps|seems?|seemed|suggests?|suggested|"
                   r"apparently|might)\b", re.I)
@@ -157,19 +158,18 @@ def main():
                         fail.append(f"{where}: the paste-ready query names an email address: key it on the object id")
                 if k == "evidence":
                     sha = str(p.get("sha256") or "").lower()
-                    if not re.fullmatch(r"[0-9a-f]{64}", sha):
-                        fail.append(f"{where}: evidence {p.get('label')!r} has no SHA-256")
-                    elif sha not in tech.lower() and sha not in appendix.lower():
-                        fail.append(f"{where}: evidence hash {sha[:12]}… is not in {os.path.basename(comp_p)} or {os.path.basename(app_p)}")
-                    if not p.get("location") or not p.get("label"):
-                        fail.append(f"{where}: evidence needs label and location")
+                    if sha and not re.fullmatch(r"[0-9a-f]{64}", sha):
+                        fail.append(f"{where}: evidence {p.get('label')!r}: sha256 is not a SHA-256")
+                    if not p.get("label") or not p.get("holder"):
+                        fail.append(f"{where}: evidence needs label and holder (who keeps the original: a role, never a drive or folder)")
                 if k == "portal":
                     if not p.get("where") or not p.get("id"):
                         fail.append(f"{where}: portal proof needs where and id")
                     elif str(p["id"]) not in tech and str(p["id"]) not in appendix:
                         fail.append(f"{where}: portal id {p['id']!r} is not in {os.path.basename(comp_p)} or {os.path.basename(app_p)}")
-                if grey(p.get("shows")):
-                    fail.append(f"{where}: grey word {grey(p.get('shows'))!r} in a proof's shows")
+                for fld in ("shows", "expect"):
+                    if grey(p.get(fld)):
+                        fail.append(f"{where}: grey word {grey(p.get(fld))!r} in a proof's {fld}")
             if ans == "NO":
                 basis = a.get("basis")
                 if basis not in ("absence", "fact"):
@@ -282,6 +282,12 @@ def main():
         for src, nm in names_all:
             if nm.lower() in d.lower():
                 fail.append(f"{name} names a person from {src} ({nm[:2]}…): use the object id or a label")
+
+    # Rule 10: no local references (check_local.py): where to look, never a file, folder or drive of this run
+    found = L.check(root, [n for n, d in docs.items() if d is not None])
+    for name, lh in found.items():
+        for n, what in lh[:20]:
+            fail.append(f"{name} line {n}: {what}")
 
     # Rule 6: one set of figures, in both documents
     for name, d in docs.items():

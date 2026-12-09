@@ -217,7 +217,7 @@ def problems(root, t):
         out.append("the re-check needs a date after the snapshot and at least one trigger that would bring it forward")
     # Rule 6
     refs = tpra_build.refs_build.compute(root)
-    for name, text in tpra_build.render(t, tpra_build.refs_build.render(refs) if refs else None).items():
+    for name, text in tpra_build.render(t, tpra_build.refs_build.render(refs) if refs else None, root).items():
         path = os.path.join(root, name)
         if not os.path.isfile(path) or open(path, encoding="utf-8").read() != text:
             out.append(f"{name} is not what tpra_build.py writes from these files: run tpra_build.py, never edit it by hand")

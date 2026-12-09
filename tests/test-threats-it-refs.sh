@@ -35,6 +35,7 @@ def write(d, head=HEAD, model=MODEL, mhead=MHEAD, source=SOURCE):
     shutil.rmtree(d, ignore_errors=True)
     os.makedirs(os.path.join(d, "data/derived")); os.makedirs(os.path.join(d, os.path.dirname(SRC)))
     open(os.path.join(d, SRC), "w").write(source); open(os.path.join(d, "outside.txt"), "w").write(source)
+    json.dump({"sources.txt": "https://attack.mitre.org/ (read 2026-12-04)"}, open(os.path.join(d, "data/derived/places.json"), "w"))
     for name, obj in (("references-head.json", head), ("model.json", model), ("model-head.json", mhead), ("vex.json", VEX)):
         if obj is not None: json.dump(obj, open(os.path.join(d, "data/derived", name), "w"))
     texts = refs_build.render(refs_build.compute(d)) if head is not None else {"block": "", "bullet": "", "id_lines": []}
@@ -66,7 +67,7 @@ b = texts["block"]
 for name, text in [("the id line says the labels are the run's own, on a marked line", "Each threat has a label, TM-01 to TM-03. 'TM' stands for threat model; the labels are this run's own numbering, not a published standard's. <!-- id definition -->"),
                    ("the published ids are given with version and counts", "MITRE ATT&CK v20.1: 2 ids on 2 threats"),
                    ("the method is said to be the skill's own", "The method is the skill's own (references/threat-model.md)."),
-                   ("a used row cites its source, line and quote", '| MITRE ATT&CK v20.1 | Used | Technique ids come from it. | `data/raw/frameworks-2026-12-04/sources.txt` lines 2: "ATT&CK v20.1" |'),
+                   ("a used row cites where its source is and the quote, never the run's copy", '| MITRE ATT&CK v20.1 | Used | Technique ids come from it. | https://attack.mitre.org/ (read 2026-12-04): "ATT&CK v20.1" |'),
                    ("a same shape row states its limits", "| Attack trees | Same shape | A verdict works like an AND node. Limits: No tree was drawn. |"),
                    ("a source that could not be archived reads not assessed, and the row is kept", "| STRIDE | Not used | Named because a reader may expect it. | not assessed: its page could not be archived (HTTP 503) |")]:
     say(name, text in b, b)

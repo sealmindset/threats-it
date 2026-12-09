@@ -19,6 +19,18 @@ A feed run now answers the incident-response questions in black and white, for t
   each answer then says what it means and why it matters, ahead of the proof; a table (who, what access, on what,
   before and after) shows labels where `ir.md` shows object ids. The check refuses an answer without either line,
   a brief with no cover, and holds the brief to the same rules on figures, grey words and names as `ir.md`.
+- **No local references** (owner, 2026-12-09): no published document names a file, folder, drive or hash of the
+  run, the project, the repository or the skill. Each says where a reader looks instead: the system and the call or
+  query keyed on ids, the console path, or a public source's URL and the day it was read. New `where.py` writes
+  that place from each saved read (the builders of the threat model, the vendor assessment, the frameworks table
+  and the IR answers use it; `data/derived/places.json` describes what it cannot); new `check_local.py`, run by the
+  build, refuses a document that names one. In `ir.md` the proof becomes "Where to look" with what to expect;
+  evidence the organisation holds is named by what it is and who holds it. The markers of generated sections no
+  longer name a script or a file; old markers are taken and replaced.
+- **The briefing is the CEO page** (owner, 2026-12-09): should you be concerned, what this is about, impact and
+  blast radius, resolved or still under investigation and why, whether outside help is needed, what was considered
+  and found, and what is not claimed, one or two lines each, agreeing with `ir.md`. The behaviour-first detail and
+  the VEX table move to Part 0 of the technical companion.
 - On by default in a feed run. `--no-ir` leaves it out. `/threats-it --ir <project>` writes it for an earlier
   project from its evidence, after closing the gaps it can read-only.
 - New scripts `ir_build.py` and `check_ir.py`. The check refuses a YES or NO without proof, a NO on part of the

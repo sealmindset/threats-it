@@ -10,6 +10,16 @@ Every run ships a **pair**, written together from the same derived data, plus a 
 - **Coverage limits appear in the briefing**, in plain words. "No evidence of X" is not "X did not happen".
 - **Prove it or do not report it.** Each claim traces to an archived raw file, a transcribed source with provenance
   in `data/curated/`, or a query result in `data/raw/tenant-*/`. Every gap names the exact access that closes it.
+- **No local references** (owner, 2026-12-09). No published document (briefing, companion, appendix, `ir.md`,
+  `ir-brief.md`, the threat model's and the vendor assessment's documents, the test plan) names a file of the run,
+  a folder, the project, the repository, the skill's own files, the evidence drive or a hash of the run's copy of
+  anything. The trail behind each figure stays in `data/` and the project's git, where the checks read it. A
+  document says **where a reader looks** to confirm a figure: the system and the call or query keyed on ids
+  (Microsoft Graph, Azure Resource Graph, the Activity Log of a subscription, a Log Analytics workspace, Defender
+  advanced hunting), the console path and id, or a public source's URL and the day it was read. `where.py` writes
+  that place from the saved read; what it cannot describe goes in `data/derived/places.json`, written by the
+  analyst. Evidence the organisation holds (a file the vendor sent) is named by what it is and who holds it (a
+  role), never by where it is kept. `check_local.py` refuses a document that breaks this, and the build runs it.
 - **Write them together, not in sequence.** Derive figures once (scripts), then write both documents from the
   derived JSON. Never write the briefing from memory of the companion.
 - **Names go in a generated appendix** (servers, apps, repositories, accounts, IOCs, rule names). Generate it with a
@@ -19,14 +29,40 @@ Every run ships a **pair**, written together from the same derived data, plus a 
 - Scope words are evidence-bound: never "every", "all", "daily", "in use", "people" unless the query measured exactly
   that. Say "accounts" (not people), "about N" for dcount estimates, "N days in <workspace>" for coverage.
 
-## Leadership briefing (`briefing.md`) — short, behaviour-first
-It must not read like a newspaper. Order:
-1. **Header**: internal/confidential marking, snapshot date, read-only, names `technical.md`, `appendix.md`, OpenVEX file.
-2. **Bottom line** (5–6 bullets): IOC verdict for the organisation; what could not be checked; the detection-gap
+## Leadership briefing (`briefing.md`) — the CEO page
+The briefing is written for the chief executive and senior leadership (owner, 2026-12-09): the questions they ask
+first about any incident, answered in one or two lines each, in plain words. It agrees with `ir.md` answer for
+answer and figure for figure; it is the summary of those answers, never a separate judgement. Order:
+1. **Header**: internal/confidential marking, as-of date, read-only, and the other documents by name
+   (`technical.md`, `ir.md`, `ir-brief.md`, `appendix.md`, the OpenVEX file).
+2. **Should you be concerned?** The answer first: yes, no, or not yet known, and the one reason.
+3. **What is this about?** What happened, to whom, and what normally happens, with no technical background assumed.
+4. **Impact and blast radius.** What of ours was affected (data, accounts, systems) with the figures, and how far it
+   could reach from there.
+5. **Resolved, or still under investigation?** Contained, not contained, or the threat still active, said plainly;
+   when still open, the justification: what is not yet known, what would settle it, and the date by which the
+   evidence it needs is gone.
+6. **Do we need outside help?** Yes or no, and why: what only an outside party (the vendor, a forensic firm, a
+   regulator's process, Legal) can give.
+7. **What we considered.** One line per possibility looked at, including the grey ones a security operations team
+   would not usually take up (a credential the vendor holds, a data platform downstream, a change made inside our
+   own estate during the attack window, an alert nobody triaged): found, not found, or not yet provable, each as in
+   `ir.md`.
+8. **What we are not claiming** (required): coverage limits in the briefing's own words, "no sign of X" written out
+   as not the same as "X did not happen", read-only, and the generated line on method and frameworks (below).
+Any id of the run's own that the briefing names is defined by its generated line, on a line of its own. The
+generated line on method and frameworks goes under "What we are not claiming", not reworded. Minimum jargon;
+define any term in place. The behaviours table, the VEX table, the chains and the six questions the earlier
+briefing carried now open the companion, as its first part (below).
+
+## Technical companion (`technical.md`)
+**Part 0 — the full briefing**: what the briefing carried before it became the CEO page, the detail behind it,
+behaviour first (it must not read like a newspaper). In this order:
+1. **Bottom line** (5–6 bullets): IOC verdict for the organisation; what could not be checked; the detection-gap
    headline; "we do need to act — N items now" with sub-bullets; VEX status count.
    With any workspace or part not assessed (a failed query, a workspace with no access, a partial answer),
    the verdict line is scoped ("in the workspaces searched") and names what was not assessed; it never reads as clean for the whole organisation.
-3. **What the attackers did, and where <Org> stands** — one row per attacker *behaviour* (not product):
+2. **What the attackers did, and where <Org> stands** — one row per attacker *behaviour* (not product):
    `Attacker behaviour | Seen at <Org>? | Would we be alerted? | Our exposure`. Then one paragraph "Indicators checked"
    and one line on workspace-wide detection coverage. Then **Who could do this now**, one line per chain, from
    the chain's section 5 table: who it took before AI help (skill, time), who it takes with it, how fast an AI acting on its own could run
@@ -35,27 +71,21 @@ It must not read like a newspaper. Order:
    Then **What the small findings add up to** (`finding-chains.md`): the paths table with each path's status, and
    one line on leads. No steps. In a `chains` run this section leads the briefing. With it, the AI systems table
    (`ai-systems.md`).
-4. **Status of each item (VEX)** — `Status | Item | <Org> evidence | Action · owner · when`, Affected rows bold, "now"
+3. **Status of each item (VEX)** — `Status | Item | <Org> evidence | Action · owner · when`, Affected rows bold, "now"
    rows first. One-sentence VEX definition above the table.
-5. **The six questions, briefly** (required by the standard, 1–4 lines each): what is this; what is the problem;
+4. **The six questions, briefly** (required by the standard, 1–4 lines each): what is this; what is the problem;
    what if we don't act (specific clean-up cost); benefits beyond; what is involved (effort, sequence, purchases —
    list every possible cost, never "nothing to buy" unless proven); what we are not claiming (our own security
    testing left out of the hunt, by tool and count; coverage limits,
    inference vs evidence, staleness, retention clocks, read-only, and the account: its token held no directory
    role beyond read-only ones, or, when `access.json` has `identity.privileged_go_ahead` true, it held the roles
    in `identity.roles_not_read_only` and the analyst gave the go-ahead).
-Any id of the run's own that the briefing names (a threat, a VEX statement, an incident) is defined by its
-generated line, on a line of its own, with no verdict on it. Under "what we are not claiming" goes the one
-generated line that says the method is the skill's own, names only the frameworks that were **used**, and points
-to `technical.md`, under Frameworks (`frameworks.md`, section 7). Neither is reworded.
-Minimum jargon; define any term in place. No product deep-dives — those live in the companion.
 
-## Technical companion (`technical.md`)
 **Part A — <Org>** (when tenant evidence was collected):
 - S0 Method, identity and access (collector, snapshot, token claims, probe results with error text, workspaces with
   retention and Sentinel onboarding, licences). Then **Identifiers** and **Frameworks**: what each of
   the run's own ids means, the published ids cited with their version and counts, and the table `Framework |
-  Relation | In this report | Source and lines`, written by `refs_build.py` between its two marker lines and never
+  Relation | In this report | Source and quote`, written by `refs_build.py` between its two marker lines and never
   typed (`frameworks.md`). Then **What ran**: the one table of every search, where it ran
   and its result (found something / found nothing / FAILED / NOT ASSESSED with the reason), written by
   `what_ran.py` from the run's files between its two marker lines. It is in the companion, not the briefing, and

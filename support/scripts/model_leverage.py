@@ -24,8 +24,8 @@ TAGS = ("Technology", "Process", "People")
 EFFECTS = ("resolves", "reduces", "detects")
 CLASSES = ("susceptible", "not assessed", "not susceptible")
 WORDS = {"susceptible": "Susceptible", "not assessed": "Not assessed", "not susceptible": "Not susceptible"}
-START = "<!-- where to start: written by model_build.py from data/derived/leverage.json, do not edit -->"
-FULL = "<!-- mitigation leverage: written by model_build.py from data/derived/leverage.json, do not edit -->"
+START = "<!-- where to start: generated from the run's mitigation map, do not edit by hand -->"
+FULL = "<!-- mitigation leverage: generated from the run's mitigation map, do not edit by hand -->"
 END = "<!-- end of generated leverage text -->"
 TOP = 5
 
@@ -227,7 +227,7 @@ def render(model, projects, lev, id_lines=()):
          ["Every susceptible and every not-assessed pair is resolved by at least one project."]
     f += ["", "Each project's pairs are listed one by one in `leverage-appendix.md`.", END]
 
-    a = ["<!-- written by model_build.py from data/derived/leverage.json: do not edit -->",
+    a = ["<!-- generated from the run's mitigation map: do not edit by hand -->",
          f"# Mitigation leverage appendix: {model.get('subject')}", "",
          f"Every pair each project resolves, from the mitigation map. Pairs: {counts if T else 'none'}.", "",
          *[x for ln in id_lines for x in (ln, "")],  # what each id used below means (refs_build.py)

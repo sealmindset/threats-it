@@ -139,6 +139,7 @@ g="$proj/good"; mkdir -p "$g/scripts" "$proj/bin"; cp "$T/templates/build.sh" "$
 printf '%s\n' '#!/bin/sh' 'while [ $# -gt 1 ]; do [ "$1" = "-o" ] && out="$2"; shift; done; echo pdf > "$out"' > "$proj/bin/pandoc"; chmod +x "$proj/bin/pandoc"
 rm -f "$g/tpra.md"
 python3 -I "tests/stand-in/add_references.py" "$g"  # every report carries its references (tests/stand-in/add_references.py)
+python3 -I tests/stand-in/describe_sources.py "$g"   # where a reader finds each stand-in source
 say "the build puts the assessment together and makes the three PDFs" sh -c "PATH='$proj/bin':\"\$PATH\" THREATS_IT='$PWD/$T' sh '$g/scripts/build.sh' >/dev/null 2>&1 && [ -s '$g/dist/tpra.pdf' ] && [ -s '$g/dist/vendor-questions.pdf' ] && [ -s '$g/dist/conditions.pdf' ]"
 python3 -I -c 'import json,sys; p=sys.argv[1]; a=json.load(open(p)); a["conditions"]=[]; json.dump(a,open(p,"w"))' "$g/data/derived/tpra/areas/data-handling.json"
 say "the build fails when the check fails, and leaves no PDF" sh -c "! PATH='$proj/bin':\"\$PATH\" THREATS_IT='$PWD/$T' sh '$g/scripts/build.sh' >/dev/null 2>&1 && [ ! -e '$g/dist/tpra.pdf' ]"

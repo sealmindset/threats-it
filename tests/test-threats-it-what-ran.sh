@@ -33,7 +33,7 @@ srv = subprocess.Popen([sys.executable, "-I", SI + "/server.py", portf, scen])
 bad = False
 proj = tmp + "/proj"
 od = proj + "/data/raw/tenant-2026-12-01"
-START = "<!-- what ran: written by what_ran.py from the run's files, do not edit -->"
+START = "<!-- what ran: generated from the run's records, do not edit by hand -->"
 END = "<!-- end of what ran -->"
 
 

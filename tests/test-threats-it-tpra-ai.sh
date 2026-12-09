@@ -17,7 +17,12 @@ FILES = {"data/raw/sources/ai-page.txt": "the vendor's page on its AI features",
          "data/raw/sources/subprocessors.txt": "a model provider is listed",
          "data/raw/sources/product.txt": "the product page, no AI named",
          "data/raw/owner/intended-use.txt": "2026-12-07, the owner: we would send order records (confidential)",
-         "data/raw/tenant/apps.json": "[1]", "outside.txt": "not evidence"}
+         "data/raw/tenant/apps.json": "[1]", "outside.txt": "not evidence",
+         "data/derived/places.json": json.dumps({"ai-page.txt": "https://vendor.example/ai (read 2026-12-07)",
+                                                 "subprocessors.txt": "https://vendor.example/subprocessors (read 2026-12-07)",
+                                                 "product.txt": "https://vendor.example/product (read 2026-12-07)",
+                                                 "intended-use.txt": "the owner's statement of intended use, 2026-12-07",
+                                                 "apps.json": "Microsoft Graph, the tenant's enterprise apps"})}
 HEAD = {"vendor": "AI Example", "domains": ["ai.example"], "snapshot": "2026-12-07",
         "environment": {"status": "not found", "evidence": ["data/raw/tenant/apps.json"]},
         "leads": [], "recheck": {"date": "2027-06-07", "triggers": ["a new model provider"]},
@@ -76,7 +81,7 @@ for k in ("data-classification", "call-initiator", "transport-method", "secret-o
 d = case("a complete AI assessment passes", "", expect_ok=True)
 t, q = open(os.path.join(d, "tpra.md")).read(), open(os.path.join(d, "vendor-questions.md")).read()
 for name, ok in [("the ratings carry the AI area", "| AI in the solution | Medium |" in t),
-                 ("the report says what shows AI in the solution", "AI in the solution: yes, shown by `data/raw/sources/ai-page.txt`" in t),
+                 ("the report says what shows AI in the solution", "AI in the solution: yes, shown by https://vendor.example/ai (read 2026-12-07)" in t),
                  ("a settled concern reads as one", "| Training on our data | Settled: a concern |" in t),
                  ("a criterion not settled reads as asked", "| Where secrets are kept | Not settled: asked |" in t),
                  ("the open questions go to the vendor, grouped", "### How data moves, and whose secrets" in q

@@ -24,7 +24,8 @@ FILES = {"data/raw/reads/empty.json": rec(200, []), "data/raw/reads/rows.json": 
          "data/raw/reads/denied.json": rec(403, {"error": "denied"}),
          "data/raw/reads/user.json": {"name": "u", "kind": "graph", "request": "GET /users/x", "run_at": "x", "http_status": 200,
                                       "result": {"id": "1111", "userPrincipalName": "pat.example@corp.example", "displayName": "Pat Example"}},
-         "data/raw/sources/page.txt": "the vendor's incident page"}
+         "data/raw/sources/page.txt": "the vendor's incident page", "data/raw/sources/notes.txt": "an undescribed note",
+         "data/derived/places.json": {"page.txt": "https://vendor.example/incident (read 2026-12-09)"}}
 HEAD = {"subject": "Example breach", "as_of": "2026-12-09", "window": ["2026-11-26", "2026-12-01"], "companion": "technical.md",
         "appendix": "appendix.md", "scope": "One workspace, one window.",
         "people": [{"file": "data/raw/reads/user.json", "keys": ["userPrincipalName", "displayName"]}],
@@ -52,7 +53,7 @@ def answers():
                 "act": "Export sign-in records before 2026-12-26."}
     a["Q16"] = {"answer": "YES", "finding": "Incident 77435 is New.", "validate": ["Open incident 77435 in Sentinel."],
                 "proof": [{"kind": "portal", "where": "Microsoft Sentinel > Incidents", "id": "77435", "shows": "Status New."},
-                          {"kind": "evidence", "label": "page image", "location": "evidence drive", "sha256": SHA, "shows": "The page."}]}
+                          {"kind": "evidence", "label": "page image", "holder": "the evidence owner", "sha256": SHA, "shows": "The page."}]}
     for x in a.values():
         for k, v in PLAINS.items():
             x.setdefault(k, v)
@@ -103,11 +104,14 @@ case("an email address in ir.md is refused", "ir.md holds an email address",
      lambda h, a: a["Q2"].update(finding="Used by someone@corp.example."))
 case("a person's name in ir.md is refused", "ir.md names a person", lambda h, a: a["Q2"].update(finding="Pat Example holds it."))
 case("a figure not in technical.md is refused", "number '999' not found", lambda h, a: a["Q1"].update(finding="999 records were taken."))
-case("an evidence hash not in technical.md is refused", "is not in technical.md",
-     lambda h, a: a["Q16"]["proof"][1].update(sha256="cd" * 32))
+case("evidence without a holder is refused", "evidence needs label and holder",
+     lambda h, a: a["Q16"]["proof"][1].pop("holder"))
 case("a portal id not in technical.md is refused", "portal id '12345'", lambda h, a: a["Q16"]["proof"][0].update(id="12345"))
-case("an evidence hash held only by the appendix is accepted", "", lambda h, a: a["Q16"]["proof"][1].update(sha256="ef" * 32),
-     expect_ok=True, tech=TECH)
+case("a local path in a finding is refused", "local path", lambda h, a: a["Q2"].update(finding="Read from data/raw/reads/rows.json."))
+case("a file of the run named in a finding is refused", "a file of the run or the skill 'rows.json'",
+     lambda h, a: a["Q2"].update(finding="See rows.json for the sign-ins."))
+case("the evidence drive named in a finding is refused", "the evidence drive", lambda h, a: a["Q2"].update(finding="Kept on PRO-BLADE."))
+case("a source where.py cannot describe is refused", "could not describe", lambda h, a: a["Q1"]["proof"][0].update(path="data/raw/sources/notes.txt"))
 case("Q14 NO with evidence leaving within 30 days is refused", "Q14 is NO",
      lambda h, a: a.__setitem__("Q14", dict(copy.deepcopy(NOABS), finding="Nothing expires.")))
 case("an act on a YES with no proof is refused", "act on a YES needs proof",
@@ -140,8 +144,10 @@ d = os.path.join(proj, "p"); write(d, HEAD, answers()); run(d)
 doc = open(os.path.join(d, "ir.md")).read()
 import hashlib
 want = hashlib.sha256(open(os.path.join(d, "data/raw/sources/page.txt"), "rb").read()).hexdigest()
-for label, ok in (("the builder writes the file's SHA-256", want in doc),
-                  ("the builder writes the saved read's status and rows", "HTTP 200 · rows 0" in doc),
+for label, ok in (("ir.md never gives a file's hash", want not in doc and SHA not in doc),
+                  ("ir.md never names a saved read or a folder of the run", "data/" not in doc and "empty.json" not in doc and "rows.json" not in doc),
+                  ("a public source is given as its URL", "https://vendor.example/incident (read 2026-12-09)" in doc),
+                  ("each answer says where to look", "Where to look:" in doc),
                   ("the saved query is pasted as it ran", "SigninLogs | where UserId == 'x'" in doc),
                   ("act now leads the document", doc.index("## Act now") < doc.index("## Answers") < doc.index("## Q1.")),
                   ("the NOT PROVEN needs table is there", "## What the NOT PROVEN answers need" in doc),
@@ -153,7 +159,7 @@ q1 = brief[brief.index("## Q1."):brief.index("## Q2.")]
 for label, ok in (("the brief opens with what happened", brief.index("## What happened") < brief.index("## The answers at a glance")),
                   ("the brief says how our systems connect", "## How our systems connect to it" in brief and "Reads the vendor's export." in brief),
                   ("the brief puts what it means and why it matters ahead of the proof",
-                   q1.index("**What this means:**") < q1.index("**Why it matters:**") < q1.index("Proof:")),
+                   q1.index("**What this means:**") < q1.index("**Why it matters:**") < q1.index("Where the security team looks:")),
                   ("the brief names ir.md and technical.md", "ir.md" in brief and "technical.md" in brief),
                   ("the brief shows the table's labels, not object ids", "| account A | yes |" in brief and "3f2a9c1e" not in brief)):
     print(("ok  " if ok else "BAD ") + label); bad += not ok
@@ -173,6 +179,9 @@ chk "$T/templates/build.sh" 'ir_build.py' "the build writes ir.md"
 chk "$T/templates/build.sh" 'check_ir.py' "the build checks ir.md"
 chk "$T/templates/build.sh" 'conditions ir ir-brief; do' "the build renders dist/ir.pdf and dist/ir-brief.pdf"
 chk "$T/references/ir.md" '**What this means**' "the reference describes the plain-English brief"
+chk "$T/templates/build.sh" 'check_local.py' "the build refuses local references"
+chk "$T/references/report-standard.md" '**No local references**' "the standard forbids local references"
+chk "$T/references/report-standard.md" 'the CEO page' "the briefing is the CEO page"
 chk "$T/references/fact-check.md" 'Read `ir-brief.md` too' "the fact-check reads ir-brief.md"
 chk "$T/references/ir.md" '"No evidence of X" is not "NO".' "the reference says no evidence is not NO"
 chk "$T/references/fact-check.md" '14. Incident-response answers' "the fact-check reads ir.md"
