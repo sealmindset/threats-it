@@ -5,8 +5,8 @@ A Claude Code skill that answers "does this new threat affect us?" with proof.
 Give `/threats-it` a security advisory link, a pasted article, a list of CVEs or a list of attacker indicators. It
 archives the sources, checks every claim against the official records (CISA KEV, MSRC, the CVE record, vendor
 advisories), maps each attack to MITRE ATT&CK, searches your Microsoft tenant for the indicators and behaviours, measures
-your Sentinel detection coverage, writes VEX statements (plus OpenVEX), and builds two reports: a briefing for leaders
-and a technical companion for engineers, as Markdown and PDF. An independent fact-check runs before it calls anything
+your Sentinel detection coverage, writes VEX statements (plus OpenVEX), and builds a briefing for leaders (the CEO page),
+a technical companion for engineers and a generated appendix, as Markdown and PDF. An independent fact-check runs before it calls anything
 done. `/threats-it chains` looks at what your low and informational findings add up to, with no threat feed.
 `/threats-it model <subject>` lists every threat one of your systems, or a named technology, could face, and marks
 each one Susceptible, Not susceptible or Not assessed from read-only evidence in your tenant, AWS account and code.
@@ -57,17 +57,51 @@ value runs to the next flag, so quotes are optional.
 /threats-it https://example.com/advisory --model the customer API
 /threats-it model the customer API
 /threats-it --tpra example-vendor.com
+/threats-it --tpra example-vendor.com --ai
+/threats-it https://example.com/advisory --no-ir
 ```
 
 - **The subject and the vendor come from the feed.** The model is of the product the feed is mainly about, and
   the assessment is of that product's vendor. When that is not clear, it asks you once before it starts.
-- **It tells you what it chose before it starts**: the subject, the vendor, and the vendor's domains.
+- **It tells you what it chose before it starts**: the subject, the vendor and its domains, whether the AI part
+  of the vendor assessment runs, and whether the incident-response answers are written.
 - **A product the feed names is modelled only when it is found in your environment.** Otherwise the report says
   "not present, not modelled". A subject you name with `--model` always gets a model; when it is not found, the
   model is generic and carries no verdict.
 - **One model and one vendor per run.** Others the feed names are listed with the command that covers each.
+- **Every vendor assessment checks for AI.** When the vendor's solution uses AI, it answers thirty AI questions:
+  the data it needs, how data moves and whose secrets, whose AI and which models, whether our data trains them,
+  who else gets it, and what happens when the AI is wrong. `--ai` asks them all when you know it uses AI;
+  `--no-ai` leaves them out.
+- **The incident-response answers are black and white.** `ir.md` answers each incident-response question YES, NO
+  or NOT PROVEN, leads with what to act on now, gives every YES and NO proof to re-run, and says for every NOT
+  PROVEN which access or log would settle it. `ir-brief.md` gives the same answers in plain English, with what each
+  means and why it matters. People are named by object id; names stay in the appendix.
+- **The briefing is the CEO page**: should you be concerned, what this is about, impact and blast radius, resolved
+  or still under investigation and why, whether outside help is needed, what was considered and found, and what is
+  not claimed, one or two lines each, agreeing with `ir.md`. The detail (attacker behaviours, the VEX table, the
+  attack chains) opens the technical companion.
+- **No document points at your machine.** No published document names a file, folder, drive or hash of the run,
+  the project or the repository. Each says where a reader looks instead: the system and the call or query keyed on
+  ids, the console path, or a public source's URL and the day it was read.
 - **The threat model starts with "Where to start"**: the few projects that remove the most threats, in the
   order to fund them, so the reader does not face the whole list first.
+
+## What you get
+
+Each run is a project folder of Markdown documents, each with its PDF in `dist/`:
+
+| File | For |
+|---|---|
+| `briefing.md` | Leaders: should you be concerned, impact, resolved or not, outside help, what was considered, what is not claimed |
+| `technical.md` | Engineers: the full briefing first (behaviours, VEX table), then method, attack chains, every search and its result, exposure, detection coverage, gaps |
+| `appendix.md` | The names and identifiers behind every count, generated |
+| `ir.md`, `ir-brief.md` | The incident-response answers: for the SOC analyst, and in plain English |
+| `threat-model.md`, `threats-and-verdicts.md`, `leverage-and-coverage.md` | The threat model, when a subject was modelled |
+| `tpra.md`, `vendor-questions.md`, `conditions.md` | The vendor assessment, when a vendor was assessed |
+| `dist/openvex.json` | Machine-readable status for tooling |
+
+What each holds: [docs/overview.md](docs/overview.md#what-do-i-get).
 
 ## Install
 
@@ -99,6 +133,7 @@ You also need Python 3, the Azure CLI signed in with `az login` (read access to 
 
 - The sources you give it, and the official records it checks them against.
 - Your Microsoft tenant through Microsoft Graph, Log Analytics and Azure Resource Graph, with your `az login`.
+- For a threat model or a vendor assessment, also your AWS account and your code, read-only.
 - Findings your own security tools already hold (Secure Score, Defender, and optionally your AuditGitHub instance).
 - Your organisation profile, `~/.claude/threats-it/environment.md`.
 
@@ -113,6 +148,8 @@ and `--no-tpra` skips it. If it finds a real indicator it stops, tells you, keep
 
 Each assessment is a local git project under `~/threat-briefs/` that is never pushed. A projects folder that syncs to the cloud is refused, because tenant
 evidence must not go there.
+No published document names a file, folder, drive or hash of the run, the project or the repository: each
+says where a reader looks instead.
 
 The organisation profile maps your tenant and its gaps. It lives only at `~/.claude/threats-it/environment.md`: it
 is never committed, and the installer never reads, moves or overwrites it.
