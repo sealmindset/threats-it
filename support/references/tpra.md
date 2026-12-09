@@ -9,8 +9,12 @@ It runs two ways, and writes `tpra.md`, `vendor-questions.md` and `conditions.md
 - **Inside every threat-feed run** (phase 5d), unless `--no-tpra` was given: of the vendor of the product the
   feed is mainly about, or of the vendor named with `--tpra`. One vendor per project; every other vendor the
   feed names is listed with `/threats-it --tpra <vendor>`. Before the run starts the user is told which vendor
-  and domains will get the passive lookups of section 3. The briefing carries one line: the vendor, how many of
-  the seven areas are rated high, and where the assessment is. It never carries the ratings table.
+  and domains will get the passive lookups of section 3, and whether the AI part runs. The briefing carries one
+  line: the vendor, how many of its areas are rated high, and where the assessment is. It never carries the
+  ratings table.
+- **The AI part** (`references/tpra-ai.md`) runs in both, unless `--no-ai` was given: it settles whether the
+  vendor's solution uses AI and, when it does (or the owner says so with `--ai`), answers thirty criteria from
+  evidence or as questions for the vendor, in an eighth area, AI in the solution.
 
  The decision to use, keep or drop the vendor is the owner's; this report never makes it.
 
@@ -54,7 +58,7 @@ One entry per incident, with its date, what happened, and whose data.
 Every incident found is listed under Incident history. None is left out because it is unconfirmed, old or
 disputed; say which it is.
 
-## 5. The seven areas and their ratings
+## 5. The seven areas, the AI area, and their ratings
 
 | Key | Area | What it covers |
 |---|---|---|
@@ -65,6 +69,7 @@ disputed; say which it is.
 | `platform-exposure` | Platform exposure | Features of its product that let something happen on the customer's side (a script manager, app permissions, a payment page that loads third-party code), from its own documentation |
 | `resilience` | Resilience | Availability history, status page, recovery commitments |
 | `compliance-claims` | Compliance claims | Certifications and attestations it claims, and whether the claim can be seen (a report, a registry entry) |
+| `ai-use` | AI in the solution | Whether the solution uses AI, and the thirty AI criteria (`references/tpra-ai.md`); left out only with `--no-ai` |
 
 Each area is rated, and the rating is held to its findings:
 - **High**: a confirmed incident in this area, or an exposure of the organisation's own shown in tenant, AWS or
@@ -84,13 +89,16 @@ carry at least one condition that would lower the rating: a `contract` term to a
 **Write it in small files, one item per answer.** A whole report in one answer is long enough to be cut off.
 - `data/derived/tpra-head.json`: `vendor`, `domains`, `snapshot` (the date of the evidence), `environment`
   (`{status, evidence, reason}`), `instances` (each `{id, name, evidence}`, only when found), `leads` (each
-  `{url, archived}` or `{url, failed}`) and `recheck` (`{date, triggers}`). Write it when the vendor is settled.
+  `{url, archived}` or `{url, failed}`), `recheck` (`{date, triggers}`) and `ai` (whether the solution uses AI,
+  `references/tpra-ai.md`, section 2). Write it when the vendor is settled.
 - `data/derived/tpra/incidents/<id>.json`: one small file per incident, named by its id (`I1.json`): `id`,
   `title`, `date`, `summary`, `status` (`confirmed` or `reported`), `primary` (an evidence file or null) and
   `sources`.
 - `data/derived/tpra/areas/<key>.json`: one small file per area, named by its key: `area`, `rating`, `basis`
   (one or two sentences), `findings` (each `{kind, text, evidence}` or `{kind: "incident", incident, text}`),
   `conditions` (each `{kind, text}`), `questions`, and for not assessed `reason` and `closes`.
+- `data/derived/tpra/ai/<key>.json`: one small file per AI criterion, named by its key, when the solution uses AI
+  or the owner said so with `--ai` (`references/tpra-ai.md`, section 4).
 - `scripts/tpra_build.py <project>` puts `data/derived/tpra.json` together and writes `tpra.md`,
   `vendor-questions.md` and `conditions.md`. They are never typed by hand and never edited: change the small
   file and run it again. `scripts/check_tpra.py <project>` then refuses an assessment that claims more than its
@@ -98,9 +106,10 @@ carry at least one condition that would lower the rating: a `contract` term to a
 - **A run that stopped** picks up from what is on disk: run `tpra_build.py` to see what is there (it names a
   file that was cut off: write that one again), and go on with the areas not yet written.
 
-- `data/derived/references-head.json`: the method (`references/tpra.md`) and one row per published framework the
-  assessment really cites, each with its archived source (`frameworks.md`). The seven areas are the skill's own
-  list, not a published standard's, and the report says so. `tpra_build.py` puts the Identifiers paragraph (the
+- `data/derived/references-head.json`: the method (`references/tpra.md`, with `references/tpra-ai.md` when the AI
+  part ran) and one row per published framework the assessment really cites, each with its archived source
+  (`frameworks.md`). The areas and the AI criteria are the skill's own lists, not a published standard's, and the
+  report says so. `tpra_build.py` puts the Identifiers paragraph (the
   incident ids `I1`… are this run's own numbering) and the Frameworks table in the header of `tpra.md`;
   `check_refs.py` fails the build without them.
 

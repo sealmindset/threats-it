@@ -13,7 +13,9 @@ each one Susceptible, Not susceptible or Not assessed from read-only evidence in
 A feed run also writes a threat model of the product the feed is mainly about and a risk assessment of its vendor.
 `/threats-it --tpra <vendor>` assesses the risk of depending on one vendor: its incidents, how it handles data and
 access, and who it depends on in turn, rated by area, with the questions to send the vendor and the conditions
-for using it. Nothing of the vendor's is scanned or tested.
+for using it. When the vendor's solution uses AI, it also answers thirty AI questions: the data it needs, how data
+moves and whose secrets, whose AI and which models, whether our data trains them, who else gets it, and what happens
+when the AI is wrong (`--ai` asks them all, `--no-ai` leaves them out). Nothing of the vendor's is scanned or tested.
 
 More detail: [docs/overview.md](docs/overview.md).
 
@@ -30,6 +32,8 @@ More detail: [docs/overview.md](docs/overview.md).
 | `/threats-it model <subject>` | A threat model only, no feed |
 | `/threats-it --tpra <vendor> [links or notes]` | A vendor assessment only, no feed |
 | `/threats-it --model <subject> --tpra <vendor>` | A threat model and a vendor assessment, no feed |
+| `/threats-it --tpra <vendor> --ai` | A vendor assessment with every AI question answered, even when public material does not show AI |
+| `/threats-it <feed> --no-ai` | Everything, with the AI part of the vendor assessment left out |
 | `/threats-it chains` | What your low and informational findings add up to, no feed |
 | `/threats-it refresh <project>` | An earlier project again, on today's facts |
 | `/threats-it update` | Updates the skill and does nothing else |

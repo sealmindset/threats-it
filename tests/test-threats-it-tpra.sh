@@ -23,7 +23,8 @@ HEAD = {"vendor": "Shop Example", "domains": ["shop.example"], "snapshot": "2026
         "instances": [{"id": "U1", "name": "the storefront", "evidence": "data/raw/code/storefront.txt"}],
         "leads": [{"url": "https://news.example/a", "archived": "data/raw/sources/news-1.txt"},
                   {"url": "https://news.example/gone", "archived": None, "failed": "HTTP 404"}],
-        "recheck": {"date": "2027-06-04", "triggers": ["a new incident is published"]}}
+        "recheck": {"date": "2027-06-04", "triggers": ["a new incident is published"]},
+        "ai": {"status": "skipped", "flag": "--no-ai"}}  # the AI part has its own test: test-threats-it-tpra-ai.sh
 INCIDENTS = [{"id": "I1", "title": "App breach", "date": "2026-05", "summary": "Shopper data taken through an app.",
               "status": "confirmed", "primary": "data/raw/sources/vendor-notice.txt", "sources": ["data/raw/sources/news-1.txt"]},
              {"id": "I2", "title": "Second report", "date": "2026-08", "summary": "A further exposure was reported.",

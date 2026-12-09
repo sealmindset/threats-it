@@ -46,6 +46,8 @@ logs without changing anything, and writes two reports: one for leaders, one for
 | `/threats-it model <subject>` | A threat model only, no feed |
 | `/threats-it --tpra <vendor> [links or notes]` | A vendor assessment only, no feed |
 | `/threats-it --model <subject> --tpra <vendor>` | A threat model and a vendor assessment, no feed |
+| `/threats-it --tpra <vendor> --ai` | A vendor assessment with every AI question answered, even when public material does not show AI |
+| `/threats-it <feed> --no-ai` | Everything, with the AI part of the vendor assessment left out |
 | `/threats-it chains` | What your low and informational findings add up to, no feed |
 | `/threats-it refresh <project>` | An earlier project again, on today's facts |
 | `/threats-it update` | Updates the skill and does nothing else |
@@ -71,6 +73,10 @@ value runs to the next flag, so quotes are optional.
   "not present, not modelled". A subject you name with `--model` always gets a model; when it is not found, the
   model is generic and carries no verdict.
 - **One model and one vendor per run.** Others the feed names are listed with the command that covers each.
+- **Every vendor assessment checks for AI.** When the vendor's solution uses AI, it answers thirty AI questions:
+  the data it needs, how data moves and whose secrets, whose AI and which models, whether our data trains them,
+  who else gets it, and what happens when the AI is wrong. `--ai` asks them all when you know it uses AI;
+  `--no-ai` leaves them out.
 - **The threat model starts with "Where to start"**: the few projects that remove the most threats, in the
   order to fund them, so the reader does not face the whole list first.
 
@@ -86,7 +92,7 @@ the file paths and anything time-sensitive (fix deadlines, log retention running
 | `briefing.md` / `.pdf` | Leaders: the verdict, what attackers do and where you stand, the status table, six plain questions |
 | `technical.md` / `.pdf` | Engineers: method, attack chains, every query and result, exposure, detection coverage, gaps |
 | `appendix.md` / `.pdf` | Generated lists of names and identifiers behind every count. For AI agent identities: where each came from (a person, a product, a platform, unknown), and the person's name where one is on record |
-| `tpra.md`, `vendor-questions.md`, `conditions.md` / `.pdf` | Every feed run, and a `--tpra <vendor>` run: a third-party risk assessment of one vendor. Seven areas rated High, Medium, Low or Not assessed on evidence, incidents marked Confirmed or Reported, the questions to send the vendor, and the contract terms and settings behind the ratings. |
+| `tpra.md`, `vendor-questions.md`, `conditions.md` / `.pdf` | Every feed run, and a `--tpra <vendor>` run: a third-party risk assessment of one vendor. Seven areas, and an eighth for AI in the solution unless `--no-ai`, rated High, Medium, Low or Not assessed on evidence, thirty AI criteria each answered or asked, incidents marked Confirmed or Reported, the questions to send the vendor, and the contract terms and settings behind the ratings. |
 | `threats-and-verdicts.md` / `.pdf` | The one table of every threat with its verdict, per system. Threats are labelled `TM1`, `TM2`…: this run's own numbering |
 | `leverage-and-coverage.md` / `.pdf` | Which projects remove the most threats and in what order, what was covered, and what the model does not show |
 | `what-the-model-revealed.md` / `.pdf` | For readers who are not technical: each belief about the subject you asked the model to test, the model's answer (supported, not supported, partly, cannot say) and the threats it rests on. `/story-it` can tell it as a story |

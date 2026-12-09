@@ -38,6 +38,9 @@ secret store, a key with findings:read only. The key is never written into the p
 
 Code inventory: <dependency export path and date, or SBOM source> — check its date; a rescan beats a stale export.
 
+Data classification levels: <the organisation's scheme, for example public / internal / confidential / restricted,
+and what counts as each>                                    # the AI part of a vendor assessment places data at these
+
 Owners named in reports by role, not by person: <server team, endpoint team, network team, SOC, app owners…>.
 
 Email style (optional, for covering-email drafts): <length, bullets or not, sign-off>.

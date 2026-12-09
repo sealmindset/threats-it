@@ -9,14 +9,22 @@ Rule 1: the assessment names the vendor, its domains and a snapshot date. The en
 Rule 2: an incident is "confirmed" only with a primary source in evidence (the vendor, a regulator, a breach
         notice). Otherwise it is "reported", with at least one archived source. Every incident is a finding under
         Incident history: none is left out.
-Rule 3: all seven areas are there, once each, and nothing else. Every finding points at evidence. A finding about
-        the organisation's own exposure needs the vendor found in the environment and evidence from the tenant,
-        AWS or code.
+Rule 3: all seven areas are there, once each, and the AI area unless the AI part was skipped (--no-ai), and nothing
+        else. Every finding points at evidence. A finding about the organisation's own exposure needs the vendor found
+        in the environment and evidence from the tenant, AWS or code.
 Rule 4: "high" rests on a confirmed incident or on an exposure of the organisation's own; a reported incident
         alone never makes an area high. "medium" and "low" rest on at least one finding. "high" and "medium" carry
         a condition that would lower them. "not assessed" says why, who closes it, and asks the vendor a question.
 Rule 5: the re-check date is after the snapshot and names what would bring it forward.
 Rule 6: tpra.md, vendor-questions.md and conditions.md are exactly what tpra_build.py writes from these files.
+Rule 7: the head says whether the solution uses AI (references/tpra-ai.md): "involved" (the evidence that shows it),
+        "declared" (the owner said so with --ai), "not found" (the public material read is in evidence), "not
+        checked" (why) or "skipped" (--no-ai). When it is involved or declared, every AI criterion has one answer and
+        there is no other: "settled" with a finding in evidence, or "not settled" with why (its question goes to the
+        vendor). An answer from the owner's own statement is allowed only where the criterion says so, from a file
+        under data/raw/owner. With no settled answer the AI area is "not assessed"; with a settled concern it is not
+        "low". With AI not found or not checked the AI area is "not assessed" and there are no answers; with --no-ai
+        there is neither.
 """
 import datetime as dt
 import json
@@ -28,6 +36,7 @@ import tpra_build  # noqa: E402
 
 OWN = ("data/raw/tenant", "data/raw/aws", "data/raw/code")
 KINDS = ("incident", "exposure", "document", "lookup")
+AI_KINDS = ("exposure", "document", "lookup", "owner")
 
 
 def evidence(root, rel, under=("data/raw", "data/curated")):
@@ -44,6 +53,65 @@ def day(s):
         return dt.date.fromisoformat(s)
     except (TypeError, ValueError):
         return None
+
+
+def ai_rules(root, t, found, out):
+    """Rule 7. Returns (AI found in the solution, the settled answers, whether any settled answer is a concern)."""
+    ai, cat = t.get("ai") or {}, tpra_build.catalog()
+    st, answers = ai.get("status"), t.get("ai_answers") or []
+    crit = {c["key"]: c for c in cat["criteria"]}
+    if st not in tpra_build.AI_STATUS:
+        out.append("tpra-head.json must say whether the solution uses AI: ai.status is one of " + ", ".join(tpra_build.AI_STATUS)
+                   + " (references/tpra-ai.md)")
+        return False, [], False
+    if st == "involved" and not (ai.get("evidence") and all(evidence(root, e) for e in ai["evidence"])):
+        out.append("ai 'involved': the evidence that shows AI in the solution must be in evidence")
+    if st == "declared" and ai.get("by") != "--ai":
+        out.append("ai 'declared': only the owner declares it, with --ai (ai.by is \"--ai\")")
+    if st == "not found" and not (ai.get("evidence") and all(evidence(root, e) for e in ai["evidence"])):
+        out.append("ai 'not found': the public material that was read must be in evidence (a failed search is 'not checked')")
+    if st == "not checked" and not ai.get("reason"):
+        out.append("ai 'not checked' must say why")
+    if st == "skipped" and ai.get("flag") != "--no-ai":
+        out.append("ai 'skipped' is only for --no-ai (ai.flag is \"--no-ai\")")
+    if st not in ("involved", "declared"):
+        if answers:
+            out.append(f"ai '{st}': there are no AI answers to give; remove data/derived/tpra/ai/")
+        return False, [], False
+    keys = [x.get("criterion") for x in answers]
+    missing = [k for k in crit if k not in keys]
+    if missing:
+        out.append("every AI criterion needs one answer; missing: " + ", ".join(missing))
+    extra = [k for k in keys if k not in crit]
+    if extra:
+        out.append("an AI answer names no criterion of the skill's list: " + ", ".join(map(str, extra)))
+    settled, concern = [], False
+    for x in answers:
+        k = x.get("criterion")
+        if x.get("answer") == "settled":
+            kind = x.get("kind")
+            if kind not in AI_KINDS or not x.get("text"):
+                out.append(f"AI {k}: a settled answer needs text and a kind from {', '.join(AI_KINDS)}")
+                continue
+            if kind == "exposure" and not (found and evidence(root, x.get("evidence"), OWN)):
+                out.append(f"AI {k}: an exposure of the organisation's own needs the vendor found in the environment and evidence from the tenant, AWS or code")
+                continue
+            if kind == "owner" and not ((crit.get(k) or {}).get("owner_may_answer") and evidence(root, x.get("evidence"), ("data/raw/owner",))):
+                out.append(f"AI {k}: the owner's own statement settles only what the organisation decides itself, from a file under data/raw/owner")
+                continue
+            if kind in ("document", "lookup") and not evidence(root, x.get("evidence")):
+                out.append(f"AI {k}: a settled answer's evidence is not a non-empty file under data/raw or data/curated")
+                continue
+            if "concern" in x and not isinstance(x["concern"], bool):
+                out.append(f"AI {k}: concern is true or false")
+            settled.append(x)
+            concern = concern or x.get("concern") is True
+        elif x.get("answer") == "not settled":
+            if not x.get("reason"):
+                out.append(f"AI {k}: 'not settled' must say why public evidence did not settle it")
+        else:
+            out.append(f"AI {k}: answer must be 'settled' or 'not settled'")
+    return True, settled, concern
 
 
 def problems(root, t):
@@ -86,14 +154,25 @@ def problems(root, t):
             out.append(f"{iid}: a source is not a non-empty file under data/raw or data/curated")
     # Rule 3
     areas = [a.get("area") for a in t.get("areas") or []]
-    if sorted(areas) != sorted(tpra_build.AREAS):
-        out.append("the areas must be exactly these, once each: " + ", ".join(tpra_build.AREAS))
+    want = tpra_build.required_areas(t)
+    if sorted(areas) != sorted(want):
+        out.append("the areas must be exactly these, once each: " + ", ".join(want))
     used = set()
+    ai_found, settled, concern = ai_rules(root, t, found, out)
     for a in t.get("areas") or []:
         name, findings, rating = a.get("area"), a.get("findings") or [], a.get("rating")
         strong = False
+        if name == tpra_build.AI_AREA:  # the settled AI answers are this area's findings too
+            findings = findings + [{"kind": "ai answer", "text": x.get("text")} for x in settled]
+            strong = any(x.get("kind") == "exposure" and x.get("concern") is True for x in settled)
+            if not settled and rating != "not assessed":
+                out.append(f"{name}: with no AI criterion settled by evidence (or no AI found), the AI area is 'not assessed'")
+            if concern and rating == "low":
+                out.append(f"{name}: a settled AI answer is a concern, so the AI area cannot be 'low'")
         for f in findings:
             kind = f.get("kind")
+            if kind == "ai answer":
+                continue  # checked by ai_rules()
             if kind not in KINDS or not f.get("text"):
                 out.append(f"{name}: a finding needs text and a kind from {', '.join(KINDS)}")
             elif kind == "incident":
@@ -110,8 +189,12 @@ def problems(root, t):
             elif not evidence(root, f.get("evidence")):
                 out.append(f"{name}: a finding's evidence is not a non-empty file under data/raw or data/curated")
         # Rule 4
+        asks = a.get("questions")
+        if name == tpra_build.AI_AREA:  # the screening question, or each criterion not settled, goes to the vendor too
+            asks = asks or tpra_build.ai_status(t) in ("not found", "not checked") or any(
+                x.get("answer") == "not settled" for x in t.get("ai_answers") or [])
         if rating == "not assessed":
-            if not (a.get("reason") and a.get("closes") and a.get("questions")):
+            if not (a.get("reason") and a.get("closes") and asks):
                 out.append(f"{name}: 'not assessed' must say why, who closes it, and ask the vendor at least one question")
         elif rating in ("high", "medium", "low"):
             if not a.get("basis") or not findings:

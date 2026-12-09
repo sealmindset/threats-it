@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.13.0 -- 2026-12-08
+
+A vendor assessment now checks whether the vendor's solution uses AI, and if it does, asks what that means for your data.
+
+- Every vendor assessment first settles, from the vendor's own material and your environment, whether its
+  solution uses AI. A product name alone never counts.
+- When it does, thirty criteria in six groups are answered, each from evidence or as a question for the vendor:
+  the data it needs and at which of your classification levels; who starts each exchange and how data is sent
+  (API, webhook, SFTP, managed file transfer, plain FTP, email); whose secrets, how they were exchanged, where each
+  side keeps them and how often they are rotated; whether the AI is the vendor's, a provider's or yours; which
+  models (built by the vendor, open-weight, or closed such as Claude or GPT); whether your data trains them and
+  whether a model trained for you is part of the deliverable; who else gets your data; how wrong answers and drift
+  are caught and escalated; and assurance, rights, incident notice, AI laws and exit.
+- The answers go into an eighth area, AI in the solution, rated like the other seven. A settled concern keeps it
+  off Low. The open questions go to `vendor-questions.md`, grouped.
+- `--ai` asks every question even when public material does not show AI. `--no-ai` leaves the AI part out, and the
+  report says so.
+- `check_tpra.py` refuses an AI answer with no evidence, an owner's word used for a fact about the vendor, and "no
+  AI" where the material was not read.
+- The profile can now record your data classification levels.
+- A vendor assessment built with an earlier version needs `ai` in `tpra-head.json` before it builds again.
+
 ## 1.12.1 -- 2026-12-08
 
 - Fixed: on a Mac with Python from python.org, run as `python3 -I`, every lookup over HTTPS failed its certificate

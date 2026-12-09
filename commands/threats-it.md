@@ -1,7 +1,7 @@
 ---
 name: threats-it
-description: Turn any threat feed — a threat-brief or advisory URL, pasted article, CVE list, IOC list or incident write-up — into a verified, organisation-specific assessment. Archives sources raw, verifies every CVE against MSRC/CISA KEV/NVD/vendor advisories, maps each attack into ATT&CK-verified attack chains with stage-by-stage flow diagrams, hunts the IOCs and behaviours read-only in the Microsoft tenant (Graph, Log Analytics, Resource Graph), measures Sentinel detection coverage, writes VEX statements (plus OpenVEX), and ships the leadership briefing + technical companion + generated appendix as Markdown and PDF, closed by an independent fact-check. Also builds a threat model of a subject (`/threats-it model <subject>`): every threat it could face, and for each one whether the organisation's own copy is susceptible, decided only by read-only evidence. A threat-feed run does all three by default (`--no-model` and `--no-tpra` skip a part; `/threats-it help` lists every form). And a third-party risk assessment of one vendor (`/threats-it --tpra <vendor>`): its incidents, how it handles data and access, who it depends on, rated by area on evidence, with questions for the vendor and conditions for using it. Only when the user asks -- they run /threats-it, or ask "does this threat affect us", "do we have IOCs for X", "VEX for this advisory", "attack chain for CVE-X", "threat model for X", "vendor risk assessment for X" -- never start it on your own.
-argument-hint: "<feed> [--model <subject>] [--tpra <vendor>] [--no-model] [--no-tpra] | model <subject> | --tpra <vendor> | chains | refresh <project> | update | help"
+description: Turn any threat feed — a threat-brief or advisory URL, pasted article, CVE list, IOC list or incident write-up — into a verified, organisation-specific assessment. Archives sources raw, verifies every CVE against MSRC/CISA KEV/NVD/vendor advisories, maps each attack into ATT&CK-verified attack chains with stage-by-stage flow diagrams, hunts the IOCs and behaviours read-only in the Microsoft tenant (Graph, Log Analytics, Resource Graph), measures Sentinel detection coverage, writes VEX statements (plus OpenVEX), and ships the leadership briefing + technical companion + generated appendix as Markdown and PDF, closed by an independent fact-check. Also builds a threat model of a subject (`/threats-it model <subject>`): every threat it could face, and for each one whether the organisation's own copy is susceptible, decided only by read-only evidence. A threat-feed run does all three by default (`--no-model` and `--no-tpra` skip a part; `/threats-it help` lists every form). And a third-party risk assessment of one vendor (`/threats-it --tpra <vendor>`): its incidents, how it handles data and access, who it depends on, rated by area on evidence, with questions for the vendor and conditions for using it; when the vendor's solution uses AI, thirty AI criteria are answered too (`--ai`, `--no-ai`). Only when the user asks -- they run /threats-it, or ask "does this threat affect us", "do we have IOCs for X", "VEX for this advisory", "attack chain for CVE-X", "threat model for X", "vendor risk assessment for X" -- never start it on your own.
+argument-hint: "<feed> [--model <subject>] [--tpra <vendor>] [--no-model] [--no-tpra] [--ai | --no-ai] | model <subject> | --tpra <vendor> [--ai | --no-ai] | chains | refresh <project> | update | help"
 allowed-tools:
   - Read
   - Write
@@ -37,11 +37,12 @@ assessment of one vendor, `references/tpra.md`), or `update` (no feed: update th
 **A threat feed runs all three parts by default:** the analysis of the feed, a threat model (phase 5c) and a vendor assessment (phase 5d), in one project. Flags only name a part's target or switch a part off.
 - **What is modelled and who is assessed comes from the feed:** the model is of the product the feed is mainly about, and the assessment is of that product's vendor. Every other product and vendor the feed names is listed, not dropped, with the command that covers it.
 - **Unclear means ask, once, before anything starts:** the feed is about several products equally, names none, or the product has no vendor to assess (the organisation's own system, a community project). One question, with what was found; never a guess.
-- **Say what was chosen before starting,** in one line: the subject, the vendor and its domains, that the vendor's public systems get passive lookups only, and that `--no-model` or `--no-tpra` skips a part.
+- **Say what was chosen before starting,** in one line: the subject, the vendor and its domains, that the vendor's public systems get passive lookups only, whether the AI part of the vendor assessment runs, and that `--no-model`, `--no-tpra` or `--no-ai` skips a part.
 - `--model <subject>` names the subject yourself, whether or not the feed names it. `--tpra <vendor>` names the vendor yourself. A flag's value runs to the next flag.
 - `--no-model` skips the threat model. `--no-tpra` skips the vendor assessment and every lookup of the vendor. A part that was skipped is said to be skipped, with the flag, where its result would be.
+- **The vendor assessment's AI part runs by default** (`references/tpra-ai.md`): it settles from evidence whether the vendor's solution uses AI and, when it does, answers thirty criteria (the data it needs, how data moves and whose secrets, whose AI and which models, training on our data and onward sharing, wrong answers, drift and escalation, assurance and terms). `--ai` says the solution uses AI, so every criterion is answered even when public material does not show it. `--no-ai` skips the AI part.
 - With no feed: `model <subject>`, `--tpra <vendor>`, or both together (`--model <subject> --tpra <vendor>`, one project, no analysis). A bare name that is neither a feed nor after a flag: ask what it is (one question).
-- The flags do not go with `chains`, `refresh`, `update` or `help`, and `--no-model` does not go with `--model` (nor `--no-tpra` with `--tpra`): say so and stop, nothing started.
+- The flags do not go with `chains`, `refresh`, `update` or `help`, and `--no-model` does not go with `--model` (nor `--no-tpra` with `--tpra`, nor `--no-ai` with `--ai`). `--ai` and `--no-ai` go only with a vendor assessment: not with `--no-tpra`, and not in a run that assesses no vendor (`model <subject>` alone). Say so and stop, nothing started.
 
 <step name="help">
 
@@ -58,6 +59,8 @@ assessment of one vendor, `references/tpra.md`), or `update` (no feed: update th
 | `/threats-it model <subject>` | A threat model only, no feed |
 | `/threats-it --tpra <vendor> [links or notes]` | A vendor assessment only, no feed |
 | `/threats-it --model <subject> --tpra <vendor>` | A threat model and a vendor assessment, no feed |
+| `/threats-it --tpra <vendor> --ai` | A vendor assessment with every AI question answered, even when public material does not show AI |
+| `/threats-it <feed> --no-ai` | Everything, with the AI part of the vendor assessment left out |
 | `/threats-it chains` | What your low and informational findings add up to, no feed |
 | `/threats-it refresh <project>` | An earlier project again, on today's facts |
 | `/threats-it update` | Updates the skill and does nothing else |
@@ -75,6 +78,10 @@ value runs to the next flag, so quotes are optional.
   "not present, not modelled". A subject you name with `--model` always gets a model; when it is not found, the
   model is generic and carries no verdict.
 - **One model and one vendor per run.** Others the feed names are listed with the command that covers each.
+- **Every vendor assessment checks for AI.** When the vendor's solution uses AI, it answers thirty AI questions:
+  the data it needs, how data moves and whose secrets, whose AI and which models, whether our data trains them,
+  who else gets it, and what happens when the AI is wrong. `--ai` asks them all when you know it uses AI;
+  `--no-ai` leaves them out.
 - **The threat model starts with "Where to start"**: the few projects that remove the most threats, in the
   order to fund them, so the reader does not face the whole list first.
 
@@ -157,7 +164,7 @@ and `weasyprint` for PDFs. No tenant access → run phases 0–4 and 6–9 as a 
 | `model_build.py <project>` | Threat model: puts `model.json` together from `model-head.json` and one small file per card in `data/derived/threats/`, and writes `threat-model.md` (the cards), `threats-and-verdicts.md` (the table) and `leverage-and-coverage.md` from it; a card file that was cut off is named and nothing is left from the earlier run |
 | `vendor_lookup.py <domain> <outdir>` | Vendor assessment: the passive lookups allowed against a vendor's own domain, once each (DNS, TLS certificate, home page headers, `security.txt`); no redirect followed, nothing retried; a lookup that did not answer is named and the script exits 3 |
 | `tpra_build.py <project>` | Vendor assessment: puts `tpra.json` together from `tpra-head.json` and one small file per incident and per area in `data/derived/tpra/`, and writes `tpra.md`, `vendor-questions.md` and `conditions.md` from it |
-| `check_tpra.py <project>` | Vendor assessment: "confirmed" needs a primary source, a reported incident alone never makes an area high, an exposure of ours needs tenant, AWS or code evidence, every rating has a finding, and the three documents are exactly what the script wrote |
+| `check_tpra.py <project>` | Vendor assessment: "confirmed" needs a primary source, a reported incident alone never makes an area high, an exposure of ours needs tenant, AWS or code evidence, every rating has a finding, every AI criterion is answered from evidence or asked, and the three documents are exactly what the script wrote |
 | `model_leverage.py` | Threat model: not run by hand. Used by `model_build.py` and `check_model.py` to work out, from the mitigation map, which projects resolve the most threat and instance pairs and in what order to fund them |
 | `check_model.py <project>` | Threat model: every verdict rests on a check in evidence, "not assessed" otherwise; verified technique ids; examples with an archived source or none; every category covered; the last round added nothing |
 | `refs_build.py <project>` | Writes `data/derived/references.json` and, into the documents, what the run's own ids mean and the Frameworks table, from the derived data and `references-head.json`. Never typed |
@@ -293,9 +300,12 @@ for the vendor read-only in the tenant, the AWS account and the code (a name mat
 the passive lookups with `vendor_lookup.py` and nothing beyond them. Grade each incident Confirmed (a primary
 source: the vendor, a regulator, a breach notice) or Reported, not confirmed. Rate the seven areas High, Medium,
 Low or Not assessed, each on its findings, with the conditions that would lower it and the questions public
-evidence could not settle. Write `data/derived/tpra-head.json` and one small file per incident and per area in
+evidence could not settle. Unless `--no-ai` was given, settle whether the vendor's solution uses AI and, when it
+does or `--ai` says so, answer every AI criterion from evidence or as a question for the vendor, in the eighth
+area (`references/tpra-ai.md`). Write `data/derived/tpra-head.json` and one small file per incident and per area in
 `data/derived/tpra/`, one item per answer, never the whole report at once; `tpra_build.py` then writes
-`tpra.json`, `tpra.md`, `vendor-questions.md` and `conditions.md`, and `check_tpra.py` must pass. A run that
+`tpra.json`, `tpra.md`, `vendor-questions.md` and `conditions.md`, and `check_tpra.py` must pass (the AI answers
+go one per criterion in `data/derived/tpra/ai/`). A run that
 stopped goes on from the files on disk. Never scan or test anything of the vendor's, never send the questions to
 the vendor, never say whether to use the vendor, and never publish without the ask in that reference.
 

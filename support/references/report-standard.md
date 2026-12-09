@@ -89,7 +89,7 @@ the organisation. Each path with its status, what must be in place before anyone
 
 ## Vendor assessment (`tpra.md`, `vendor-questions.md`, `conditions.md`) — every threat-feed run, and a `--tpra` run
 `references/tpra.md`. Its own three files and PDFs, written by `tpra_build.py` from the assessment's small files
-and never by hand: the Identifiers paragraph and the Frameworks table, the ratings for the seven areas, the incidents with their status, each area with its findings,
+and never by hand: the Identifiers paragraph and the Frameworks table, the ratings for the seven areas and, unless `--no-ai`, the AI area with its thirty criteria (`tpra-ai.md`), the incidents with their status, each area with its findings,
 conditions and open questions, the re-check date, and what it does not show. No briefing, technical companion or
 VEX is written in a `--tpra` run with no feed. In a threat-feed run the three files sit beside the report pair.
 

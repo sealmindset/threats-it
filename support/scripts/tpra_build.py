@@ -7,9 +7,11 @@ carries the whole report and a run that stops keeps what it wrote:
   data/derived/tpra-head.json              vendor, domains, snapshot, environment, instances, leads, recheck
   data/derived/tpra/incidents/<id>.json    one incident each; the file name is its id (I1.json)
   data/derived/tpra/areas/<area>.json      one risk area each; the file name is its key (AREAS below)
+  data/derived/tpra/ai/<criterion>.json    one answer per AI criterion (references/tpra-ai-criteria.json), when the
+                                           solution uses AI or the owner said it does (--ai); none with --no-ai
 This script writes four files from them, and nothing in them is typed by hand:
   data/derived/tpra.json    the head, every incident and every area: what check_tpra.py checks
-  tpra.md                   the ratings, the incidents, each area with its evidence, the re-check
+  tpra.md                   the ratings, the incidents, each area with its evidence, the AI criteria, the re-check
   vendor-questions.md       what public evidence could not settle, as questions for the vendor
   conditions.md             the conditions behind the ratings: contract terms to ask for, settings to change
 A file that is not valid JSON or whose id or area is not its file name stops the script (exit 1) with the file
@@ -26,7 +28,12 @@ import refs_build  # noqa: E402
 
 AREAS = {"incident-history": "Incident history", "data-handling": "Data handling",
          "access-integration": "Access and integration", "fourth-parties": "Fourth parties",
-         "platform-exposure": "Platform exposure", "resilience": "Resilience", "compliance-claims": "Compliance claims"}
+         "platform-exposure": "Platform exposure", "resilience": "Resilience", "compliance-claims": "Compliance claims",
+         "ai-use": "AI in the solution"}
+AI_AREA = "ai-use"
+AI_STATUS = ("involved", "declared", "not found", "not checked", "skipped")
+ANSWER = {"settled": "Settled", "not settled": "Not settled: asked"}
+CRITERIA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "references", "tpra-ai-criteria.json")
 WORDS = {"high": "High", "medium": "Medium", "low": "Low", "not assessed": "Not assessed"}
 STATUS = {"confirmed": "Confirmed", "reported": "Reported, not confirmed"}
 MADE = ("data/derived/tpra.json", "tpra.md", "vendor-questions.md", "conditions.md")
@@ -37,6 +44,21 @@ NOT_SHOWN = ("This is built from what is public and from read-only evidence, on 
              "report is false. An incident nobody has published is not here. A rating is a judgement held to the "
              "evidence listed under it, not a measurement, and it is not a decision to use or drop the vendor: that "
              "is the owner's.")
+
+
+def catalog():
+    """The AI criteria every assessment answers (references/tpra-ai.md), as the skill ships them."""
+    with open(CRITERIA, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def ai_status(t):
+    return (t.get("ai") or {}).get("status")
+
+
+def required_areas(t):
+    """The seven areas, and the AI area unless the AI part was skipped with --no-ai."""
+    return [k for k in AREAS if k != AI_AREA or ai_status(t) != "skipped"]
 
 
 def order(name):
@@ -64,6 +86,11 @@ def load(root):
     found = {os.path.basename(p)[:-5]: p for p in glob.glob(os.path.join(d, "tpra", "areas", "*.json"))}
     t["areas"] = [read(root, found[k], "area") for k in AREAS if k in found]
     t["areas"] += [read(root, found[k], "area") for k in sorted(found) if k not in AREAS]  # check_tpra.py names these
+    keys = [c["key"] for c in catalog()["criteria"]]
+    got = {os.path.basename(p)[:-5]: p for p in glob.glob(os.path.join(d, "tpra", "ai", "*.json"))}
+    t["ai_answers"] = [read(root, got[k], "criterion") for k in keys if k in got]
+    t["ai_answers"] += [read(root, got[k], "criterion") for k in sorted(got) if k not in keys]  # check_tpra.py names these
+    t["ai_criteria_version"] = catalog()["version"]
     return t
 
 
@@ -86,6 +113,64 @@ def finding(f, incidents):
     return f"- {f.get('text')} ({f.get('kind')}) Evidence: `{f.get('evidence')}`"
 
 
+def ai_line(t):
+    ai = t.get("ai") or {}
+    st, ev = ai.get("status"), ticks(ai.get("evidence") or [])
+    if st == "involved":
+        return (f"AI in the solution: yes, shown by {ev}. Every AI question (`references/tpra-ai.md`) is answered below "
+                "from evidence or put to the vendor.")
+    if st == "declared":
+        return ("AI in the solution: the owner says it does (`--ai`)" + (f"; the public material read was {ev}" if ai.get("evidence") else "")
+                + ". Every AI question (`references/tpra-ai.md`) is answered below from evidence or put to the vendor.")
+    if st == "not found":
+        return (f"AI in the solution: no use of AI was found in the vendor's public material ({ev}). That is not the same as "
+                "none: the vendor is asked, and the AI questions go with the question.")
+    if st == "not checked":
+        return f"AI in the solution: not checked. {ai.get('reason')} The vendor is asked, and the AI questions go with the question."
+    if st == "skipped":
+        return "AI in the solution: not assessed in this run (`--no-ai`)."
+    return "AI in the solution: not stated."
+
+
+def ai_table(t):
+    cat = catalog()
+    crit = {c["key"]: c for c in cat["criteria"]}
+    group = {g["key"]: g["name"] for g in cat["groups"]}
+    rows = ["**AI criteria** (the skill's own list, `references/tpra-ai.md`):", "",
+            "| Group | Criterion | Answer | What the evidence says | Evidence |", "|---|---|---|---|---|"]
+    for x in t.get("ai_answers") or []:
+        c = crit.get(x.get("criterion")) or {}
+        ans = ANSWER.get(x.get("answer"), x.get("answer"))
+        if x.get("answer") == "settled" and x.get("concern"):
+            ans += ": a concern"
+        said = x.get("text") if x.get("answer") == "settled" else x.get("reason")
+        rows.append(f"| {cell(group.get(c.get('group'), c.get('group')))} | {cell(c.get('title', x.get('criterion')))} | {ans} | "
+                    f"{cell(said)} | {ticks([x.get('evidence')]) if x.get('answer') == 'settled' else 'asked'} |")
+    return rows + [""]
+
+
+def ai_questions(t, a):
+    """The AI area's questions: its own, then every criterion not settled (or, with no AI found, the screening
+    question and every criterion), grouped as the criteria are."""
+    cat = catalog()
+    out = ["## AI in the solution", ""]
+    own = list(a.get("questions") or [])
+    st = ai_status(t)
+    if st in ("not found", "not checked"):
+        own.append(cat["screening"])
+        open_ = [(c, c["question"]) for c in cat["criteria"]]
+    else:
+        ans = {x.get("criterion"): x for x in t.get("ai_answers") or []}
+        open_ = [(c, (ans[c["key"]].get("question") or c["question"])) for c in cat["criteria"]
+                 if c["key"] in ans and (ans[c["key"]].get("answer") != "settled" or ans[c["key"]].get("question"))]
+    out += [f"{n}. {q}" for n, q in enumerate(own, 1)] + ([""] if own else [])
+    for g in cat["groups"]:
+        qs = [q for c, q in open_ if c["group"] == g["key"]]
+        if qs:
+            out += [f"### {g['name']}", "", *[f"{n}. {q}" for n, q in enumerate(qs, 1)], ""]
+    return out if len(out) > 2 else []
+
+
 def render(t, refs=None):
     """The three documents, as {file name: text}. refs: refs_build.render()'s texts, for the header of tpra.md."""
     env, snap, areas = t.get("environment") or {}, t.get("snapshot"), t.get("areas") or []
@@ -100,6 +185,7 @@ def render(t, refs=None):
                 "No exposure of the organisation's own is claimed anywhere below."]
     else:
         out += [f"The environment was not checked: {env.get('reason')} No exposure of the organisation's own is claimed anywhere below."]
+    out += ["", ai_line(t)]
     if refs:
         out += ["", refs["block"]]
     out += ["", "## Ratings", "", "| Area | Rating | Why |", "|---|---|---|"]
@@ -119,6 +205,8 @@ def render(t, refs=None):
             out += [f"Not assessed: {a.get('reason')} Closes it: {a.get('closes')}", ""]
         else:
             out += [str(a.get("basis")), ""]
+        if a.get("area") == AI_AREA and t.get("ai_answers"):
+            out += ai_table(t)
         out += ["**Findings:**", *([finding(f, incidents) for f in a.get("findings") or []] or ["- none"]), "",
                 "**Conditions that would lower it:**",
                 *([f"- ({c.get('kind')}) {c.get('text')}" for c in a.get("conditions") or []] or ["- none"]), "",
@@ -136,7 +224,9 @@ def render(t, refs=None):
           f"The conditions behind the ratings for {head}. Contract terms are for the vendor to agree; settings are the organisation's own to change.", ""]
     for a in areas:
         title = AREAS.get(a.get("area"), a.get("area"))
-        if a.get("questions"):
+        if a.get("area") == AI_AREA:
+            qs += ai_questions(t, a)
+        elif a.get("questions"):
             qs += [f"## {title}", "", *[f"{n}. {q}" for n, q in enumerate(a["questions"], 1)], ""]
         for kind, label in (("contract", "Contract terms to ask for"), ("setting", "Settings to change on our side")):
             rows = [c.get("text") for c in a.get("conditions") or [] if c.get("kind") == kind]

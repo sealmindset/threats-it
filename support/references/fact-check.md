@@ -67,6 +67,11 @@ Check claim by claim. Flag:
    the vendor's page says it; any sign that something of the vendor's was scanned, signed in to or tested. Also
    flag: an incident in an archived source that the assessment leaves out; a finding whose evidence file does not
    say what the finding says; a condition that would not lower the rating it sits under.
+   For the AI part (`references/tpra-ai.md`), flag as high: AI called present in the solution from a product name
+   or marketing that names no mechanism; a criterion settled by what AI products usually do, or by a model
+   provider's general terms with no evidence this vendor uses that provider on those terms; a vendor's page worded
+   as fact rather than as the vendor's claim; an owner's statement settling a fact about the vendor; "no AI" where
+   the status is not found or not checked; a model, provider or region named that the evidence does not name.
 13. Identifiers and frameworks: read `data/derived/references.json`. Flag as high: a framework called used,
    followed, applied or drawn on whose row is not "used"; "based on", "complies with" or "aligned to" anywhere; a
    same shape or comparable row with no limits, or whose limits leave out a real difference; a quote that is not
