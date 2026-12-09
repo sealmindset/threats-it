@@ -62,8 +62,8 @@ Each proof item is one of:
 
 An answer with `act` puts one line at the top of `ir.md` under "Act now", in question order. Use it for what
 the analyst can confirm and escalate today: an exposed credential still valid, an untriaged incident on an
-account in scope, evidence that expires soon, a lead nobody has followed. Each line names the id to open. An
-`act` with no proof and no clock is refused.
+account in scope, evidence that expires soon, a lead nobody has followed, a NOT PROVEN that one request would settle.
+Each line names the id to open, or the access to ask for. An `act` on a YES or NO with no proof is refused.
 
 ## Files
 

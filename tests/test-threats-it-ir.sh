@@ -97,7 +97,10 @@ case("an evidence hash held only by the appendix is accepted", "", lambda h, a: 
      expect_ok=True, tech=TECH)
 case("Q14 NO with evidence leaving within 30 days is refused", "Q14 is NO",
      lambda h, a: a.__setitem__("Q14", dict(copy.deepcopy(NOABS), finding="Nothing expires.")))
-case("an act with no proof and no clock is refused", "act needs proof", lambda h, a: a["Q7"].update(act="Do it.", clock=None))
+case("an act on a YES with no proof is refused", "act on a YES needs proof",
+     lambda h, a: a["Q1"].update(act="Do it.", proof=[]))
+case("an act on a NOT PROVEN without a clock is accepted", "", lambda h, a: a["Q7"].update(act="Ask for the access.", clock=None),
+     expect_ok=True)
 case("a hand-edited ir.md is refused", "differs from what ir_build.py writes",
      edit=lambda d: open(os.path.join(d, "ir.md"), "a").write("\nedited\n"))
 case("an answer for a question not in the list is refused", "not a question in the list",

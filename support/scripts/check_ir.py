@@ -160,8 +160,8 @@ def main():
                     fail.append(f"{where}: a NOT PROVEN needs needs, each with access and grants")
             if a.get("clock") and not date(a["clock"]):
                 fail.append(f"{where}: clock {a['clock']!r} is not a date (YYYY-MM-DD)")
-            if a.get("act") and not ((ans in ("YES", "NO") and proof) or (ans == "NOT PROVEN" and a.get("clock"))):
-                fail.append(f"{where}: act needs proof, or a NOT PROVEN with a clock")
+            if a.get("act") and ans in ("YES", "NO") and not proof:
+                fail.append(f"{where}: act on a {ans} needs proof")
             for k in ("finding", "why", "value", "act"):
                 if grey(a.get(k)):
                     fail.append(f"{where}: grey word {grey(a.get(k))!r} in {k}: if that is the honest word, the answer is NOT PROVEN")
