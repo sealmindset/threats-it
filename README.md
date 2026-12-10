@@ -21,6 +21,9 @@ compromised? data taken? contained? would we see it again?) answered YES, NO or 
 proof to re-run, every NOT PROVEN with the access or log that would settle it, and `ir-brief.md`, the same answers in
 plain English with what each means and why it matters (`--no-ir` leaves both out; `/threats-it --ir <project>` writes
 them for an earlier project).
+When an ExtraHop appliance is set up, a feed run also searches its network detections, devices and connection
+records for the feed's indicators, read-only, and writes `ndr.md` and `ndr-brief.md` (`--no-ndr` leaves that search
+out; `--ndr` runs only it, for a feed or an earlier project).
 
 More detail: [docs/overview.md](docs/overview.md).
 
@@ -28,7 +31,7 @@ More detail: [docs/overview.md](docs/overview.md).
 
 | You type | What runs |
 |---|---|
-| `/threats-it <feed>` | Everything: the analysis of the feed, a threat model, a vendor risk assessment, and the incident-response answers |
+| `/threats-it <feed>` | Everything: the analysis of the feed, a threat model, a vendor risk assessment, the incident-response answers, the messages for the CSIRT channel, and the ExtraHop network detection search when it is set up |
 | `/threats-it <feed> --no-tpra` | The analysis and the threat model. Nothing of the vendor's is looked up |
 | `/threats-it <feed> --no-model` | The analysis and the vendor assessment |
 | `/threats-it <feed> --no-model --no-tpra` | The analysis only |
@@ -69,7 +72,8 @@ value runs to the next flag, so quotes are optional.
 - **The subject and the vendor come from the feed.** The model is of the product the feed is mainly about, and
   the assessment is of that product's vendor. When that is not clear, it asks you once before it starts.
 - **It tells you what it chose before it starts**: the subject, the vendor and its domains, whether the AI part
-  of the vendor assessment runs, and whether the incident-response answers are written.
+  of the vendor assessment runs, whether the incident-response answers are written, and whether ExtraHop is searched
+  (or that it is not set up).
 - **A product the feed names is modelled only when it is found in your environment.** Otherwise the report says
   "not present, not modelled". A subject you name with `--model` always gets a model; when it is not found, the
   model is generic and carries no verdict.
@@ -91,7 +95,8 @@ value runs to the next flag, so quotes are optional.
   searches its detections, devices and connection records for the feed's indicators, read-only, and writes `ndr.md`
   (every detection and device by id, what could not be read and what closes it) and `ndr-brief.md` (the same in plain
   English). When it is not set up, the run says so and the documents say "not searched", never "nothing found".
-  `--no-ndr` leaves it out; `--ndr` runs only it.
+  `--no-ndr` leaves it out; `--ndr` runs only it. It is set up once, in `~/.claude/threats-it/extrahop.json` on your
+  machine only; the README's Install section says how.
 - **The briefing is the CEO page**: should you be concerned, what this is about, impact and blast radius, resolved
   or still under investigation and why, whether outside help is needed, what was considered and found, and what is
   not claimed, one or two lines each, agreeing with `ir.md`. The detail (attacker behaviours, the VEX table, the
@@ -146,20 +151,52 @@ If you also have make-it: a make-it older than its release that drops /threats-i
 You also need Python 3, the Azure CLI signed in with `az login` (read access to the tenant), and `pandoc` and
 `weasyprint` for the PDFs. With no tenant access it still runs the research and writes a generic assessment.
 
+### ExtraHop (optional)
+
+To search an ExtraHop appliance (network detection and response) in every threat run, create
+`~/.claude/threats-it/extrahop.json` on your machine:
+
+```json
+{
+  "url": "https://<the appliance's name>",
+  "ca_file": "~/.claude/threats-it/extrahop-ca.pem",
+  "key_file": "~/.claude/threats-it/extrahop.env"
+}
+```
+
+- `url`: `https://` and the name the appliance's certificate carries. `http://` is refused, except to 127.0.0.1
+  for the tests.
+- `ca_file`: the certificate authorities that sign that certificate (PEM), when Python's own list does not hold
+  them. Leave it out otherwise.
+- `key_file`: a file holding the line `EXTRAHOP_API_KEY=...`, an ExtraHop REST API key whose user can read
+  detections and devices. `chmod 600` it. The key is sent only in the request header, and never written into a
+  project, a saved read or a report.
+- `pin_sha256`: only for an appliance whose certificate has expired, and only after its owner has confirmed the
+  certificate's SHA-256 fingerprint. The chain and the name are still checked, and the key is sent only when the
+  certificate is that exact one. Every saved read records how the certificate was checked.
+
+The environment can set the same things instead (`EXTRAHOP_URL`, `EXTRAHOP_API_KEY`, `EXTRAHOP_CA_FILE`,
+`EXTRAHOP_PIN_SHA256`), and `THREATS_IT_EXTRAHOP` names another settings file. To try it, run
+`/threats-it <feed> --ndr`: it searches ExtraHop and nothing else. With nothing set up, a threat run says ExtraHop is
+not set up and goes on.
+
 ## What it reads
 
 - The sources you give it, and the official records it checks them against.
 - Your Microsoft tenant through Microsoft Graph, Log Analytics and Azure Resource Graph, with your `az login`.
 - For a threat model or a vendor assessment, also your AWS account and your code, read-only.
 - Findings your own security tools already hold (Secure Score, Defender, and optionally your AuditGitHub instance).
-- Optionally your ExtraHop appliance (network detection and response), read-only through its REST API: its
-  detections, devices and, where the appliance keeps them, flow, DNS and HTTP records. Set up in
-  `~/.claude/threats-it/extrahop.json`; records kept in RevealX 360 are reported as not assessed.
+- Your ExtraHop appliance (network detection and response), when it is set up: read-only through its REST API, its
+  detections, devices and, where the appliance keeps them, flow, DNS and HTTP records. Every threat run searches it
+  unless `--no-ndr`. Records kept in RevealX 360 are reported as not assessed, with the access that would close the
+  gap.
 - Your organisation profile, `~/.claude/threats-it/environment.md`.
 
-## Read-only in the tenant
+## Read-only in the tenant and on ExtraHop
 
 It only reads: GET requests and queries. It changes nothing and probes none of your public endpoints.
+On ExtraHop it sends GET requests and the search calls only, refuses any other call before it is sent, and changes
+nothing on the appliance.
 It never emails a vendor, signs in to, scans or tests anything of a vendor's. A vendor assessment reads the
 vendor's public pages, DNS records and certificate, and nothing more; the run names the vendor before it starts,
 and `--no-tpra` skips it. If it finds a real indicator it stops, tells you, keeps the evidence and fixes nothing.
@@ -172,12 +209,14 @@ No published document names a file, folder, drive or hash of the run, the projec
 says where a reader looks instead.
 
 The organisation profile maps your tenant and its gaps. It lives only at `~/.claude/threats-it/environment.md`: it
-is never committed, and the installer never reads, moves or overwrites it.
+is never committed, and the installer never reads, moves or overwrites it. The ExtraHop settings and key file kept
+beside it in `~/.claude/threats-it/` are treated the same way. `ndr.md` and `ndr-brief.md` print no user or device
+name from ExtraHop: they give detection and device ids, and ExtraHop shows the names.
 
 ## Tests
 
-`bash tests/test-<name>.sh` for each file in `tests/`. They run the scripts against a stand-in tenant on
-127.0.0.1 (`tests/stand-in/`); nothing contacts a real tenant.
+`bash tests/test-<name>.sh` for each file in `tests/`. They run the scripts against a stand-in tenant and a
+stand-in ExtraHop appliance on 127.0.0.1 (`tests/stand-in/`); nothing contacts a real tenant or appliance.
 
 ## History
 

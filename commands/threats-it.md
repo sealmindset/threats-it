@@ -53,7 +53,7 @@ assessment of one vendor, `references/tpra.md`), or `--ir <project>` (no feed: t
 
 | You type | What runs |
 |---|---|
-| `/threats-it <feed>` | Everything: the analysis of the feed, a threat model, a vendor risk assessment, and the incident-response answers |
+| `/threats-it <feed>` | Everything: the analysis of the feed, a threat model, a vendor risk assessment, the incident-response answers, the messages for the CSIRT channel, and the ExtraHop network detection search when it is set up |
 | `/threats-it <feed> --no-tpra` | The analysis and the threat model. Nothing of the vendor's is looked up |
 | `/threats-it <feed> --no-model` | The analysis and the vendor assessment |
 | `/threats-it <feed> --no-model --no-tpra` | The analysis only |
@@ -94,7 +94,8 @@ value runs to the next flag, so quotes are optional.
 - **The subject and the vendor come from the feed.** The model is of the product the feed is mainly about, and
   the assessment is of that product's vendor. When that is not clear, it asks you once before it starts.
 - **It tells you what it chose before it starts**: the subject, the vendor and its domains, whether the AI part
-  of the vendor assessment runs, and whether the incident-response answers are written.
+  of the vendor assessment runs, whether the incident-response answers are written, and whether ExtraHop is searched
+  (or that it is not set up).
 - **A product the feed names is modelled only when it is found in your environment.** Otherwise the report says
   "not present, not modelled". A subject you name with `--model` always gets a model; when it is not found, the
   model is generic and carries no verdict.
@@ -116,7 +117,8 @@ value runs to the next flag, so quotes are optional.
   searches its detections, devices and connection records for the feed's indicators, read-only, and writes `ndr.md`
   (every detection and device by id, what could not be read and what closes it) and `ndr-brief.md` (the same in plain
   English). When it is not set up, the run says so and the documents say "not searched", never "nothing found".
-  `--no-ndr` leaves it out; `--ndr` runs only it.
+  `--no-ndr` leaves it out; `--ndr` runs only it. It is set up once, in `~/.claude/threats-it/extrahop.json` on your
+  machine only; the README's Install section says how.
 - **The briefing is the CEO page**: should you be concerned, what this is about, impact and blast radius, resolved
   or still under investigation and why, whether outside help is needed, what was considered and found, and what is
   not claimed, one or two lines each, agreeing with `ir.md`. The detail (attacker behaviours, the VEX table, the

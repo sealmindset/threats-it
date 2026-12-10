@@ -22,7 +22,9 @@ all").
   in a `--ndr` project skips the report-pair and references checks (there is no pair, and the pair makes up no ids).
 - `what_ran.py`: the table of what ran carries the ExtraHop rows (detections, devices, records), "not set up" included.
 - New `references/ndr.md`; the skill, help, README, overview, `tenant-assessment.md`, `report-standard.md` and
-  `fact-check.md` (item 16) describe it. The ExtraHop stand-in moved to `tests/stand-in/extrahop_standin.py`, shared
+  `fact-check.md` (item 16) describe it. The help's first row and "what it chose" line name ExtraHop; the README's
+  Install section says how to set it up (`extrahop.json`, its four settings, the environment names), and its
+  read-only, data and tests sections cover the appliance. The ExtraHop stand-in moved to `tests/stand-in/extrahop_standin.py`, shared
   by `test-threats-it-extrahop.sh` and the new `test-threats-it-ndr.sh`.
 
 ## 1.16.0 -- 2026-12-10
