@@ -28,74 +28,13 @@ def check(name, ok):
     print(("ok   " if ok else "FAIL ") + name)
     bad |= not ok
 
-# ---- the stand-in ------------------------------------------------------------------------------------------------
-MODE, SEEN = {}, []
-IOC_IP, NEAR, DOMAIN = "203.0.113.9", "203.0.113.90", "bad.example.net"
-DETS = [{"id": i, "type": "standin", "participants": [{"object_type": "ipaddr", "ipaddr": f"10.1.{i // 250}.{i % 250}"}]}
-        for i in range(1500)]
-DETS[1234]["participants"].append({"object_type": "ipaddr", "ipaddr": IOC_IP})
-DETS[5]["participants"].append({"object_type": "ipaddr", "ipaddr": NEAR})        # must not match 203.0.113.9
-DETS[77]["properties"] = {"host": "WWW.BAD.Example.NET"}                            # matches the domain, any case
-
-class H(http.server.BaseHTTPRequestHandler):
-    def log_message(self, *a):
-        pass
-    def answer(self, status, obj):
-        raw = json.dumps(obj).encode()
-        self.send_response(status)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(raw)))
-        self.end_headers()
-        self.wfile.write(raw)
-    def handle_one(self):
-        n = int(self.headers.get("Content-Length") or 0)
-        body = json.loads(self.rfile.read(n)) if n else {}
-        auth = self.headers.get("Authorization") or ""
-        SEEN.append({"method": self.command, "path": self.path, "auth": auth, "body": body})
-        if MODE.get("all"):
-            return self.answer(*MODE["all"])
-        p = self.path
-        if p == "/api/v1/extrahop":
-            return self.answer(200, {"platform": "extrahop", "version": "9.9.9"})
-        if p == "/api/v1/networks":
-            return self.answer(200, [{"id": 1}])
-        if p == "/api/v1/threatcollections":
-            return self.answer(200, [])
-        if p == "/api/v1/detections/search":
-            if MODE.get("det_status"):   # an error that repeats the key back
-                return self.answer(MODE["det_status"], {"error_message": f"boom, you sent {auth}"})
-            off, lim = body.get("offset", 0), body.get("limit", 100)
-            return self.answer(200, DETS[off:off + lim])
-        if p == "/api/v1/devices/search":
-            return self.answer(200, [{"id": 9, "ipaddr4": IOC_IP}])
-        if p == "/api/v1/records/search":
-            if MODE.get("records") is None:
-                return self.answer(422, {"error_message": "You must query for records from RevealX Cloud Control Plane."})
-            term = (body.get("filter") or {}).get("operand")
-            rows = [r for r in MODE["records"] if term is None or term.lower() in json.dumps(r).lower()]
-            return self.answer(200, {"records": rows, "total": len(rows)})
-        return self.answer(404, {"error_message": "no such path"})
-    do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = handle_one
-
-class Quiet(http.server.ThreadingHTTPServer):
-    def handle_error(self, request, client_address):
-        pass   # a refused client hangs up after the handshake: expected, not a fault of the stand-in
-
-def serve(ctx=None):
-    httpd = Quiet(("127.0.0.1", 0), H)
-    if ctx:
-        httpd.socket = ctx.wrap_socket(httpd.socket, server_side=True)
-    threading.Thread(target=httpd.serve_forever, daemon=True).start()
-    return httpd
+# ---- the stand-in (shared with test-threats-it-ndr.sh) ------------------------------------------------------------
+sys.path.insert(0, os.path.join(os.path.dirname(S), "..", "tests", "stand-in"))
+import extrahop_standin as SI  # noqa: E402
+from extrahop_standin import MODE, SEEN, IOC_IP, NEAR, DOMAIN, serve  # noqa: E402
 
 def run(name, args, url, pin="", ca="", key=KEY):
-    od = os.path.join(T, name)
-    env = dict(os.environ, EXTRAHOP_URL=url, EXTRAHOP_API_KEY=key, EXTRAHOP_PIN_SHA256=pin, EXTRAHOP_CA_FILE=ca,
-               THREATS_IT_EXTRAHOP=os.path.join(T, "no-such-settings.json"))   # never this Mac's own settings
-    SEEN.clear()
-    r = subprocess.run([sys.executable, "-I", os.path.join(S, "extrahop.py"), od] + args, env=env,
-                       capture_output=True, text=True, timeout=120)
-    return r.returncode, r.stdout + r.stderr, od
+    return SI.run(S, T, name, args, url, pin, ca, key)
 
 def js(od, name):
     with open(os.path.join(od, name), encoding="utf-8") as f:

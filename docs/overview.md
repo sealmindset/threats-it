@@ -7,8 +7,8 @@
 `/threats-it` takes a threat warning — a security advisory, a news article, a list of flaws (CVEs) or a list of
 attacker fingerprints (indicators) — and finds out what it means for **your** organisation. It reads the sources,
 checks every claim against the official records, looks for the attacker's fingerprints in your Microsoft cloud
-logs without changing anything, and writes a briefing for leaders (the CEO page) and a technical companion for
-engineers.
+logs (and in your ExtraHop network detection, when it is set up) without changing anything, and writes a
+briefing for leaders (the CEO page) and a technical companion for engineers.
 
 > **In one sentence:** Paste the link; get back "has this happened here, would we notice, how exposed are we" —
 > with every number traceable to saved evidence.
@@ -23,6 +23,8 @@ engineers.
 - **A new threat lands** and someone asks "does this affect us?" — before anyone has had time to read ten articles.
 - **Checking for indicators**: the attacker addresses, user agents, file hashes or apps named in the research are
   searched across every log workspace you can read, and the report says exactly which logs and how many days.
+- **Checking the network too**: when ExtraHop is set up, the same indicators are searched in its detections and
+  devices, and the report counts how many of the detections in that window are assigned to no one.
 - **Correcting the news**: sources go stale fast ("not exploited" on Monday, on the government's exploited list on
   Tuesday). The skill checks each claim on the day and keeps a corrections table.
 - **Explaining how the attack works**: each attack becomes a step-by-step diagram, with the point where your
@@ -38,7 +40,7 @@ engineers.
 
 | You type | What runs |
 |---|---|
-| `/threats-it <feed>` | Everything: the analysis of the feed, a threat model, a vendor risk assessment, and the incident-response answers |
+| `/threats-it <feed>` | Everything: the analysis of the feed, a threat model, a vendor risk assessment, the incident-response answers, the messages for the CSIRT channel, and the ExtraHop network detection search when it is set up |
 | `/threats-it <feed> --no-tpra` | The analysis and the threat model. Nothing of the vendor's is looked up |
 | `/threats-it <feed> --no-model` | The analysis and the vendor assessment |
 | `/threats-it <feed> --no-model --no-tpra` | The analysis only |
@@ -51,7 +53,10 @@ engineers.
 | `/threats-it <feed> --no-ai` | Everything, with the AI part of the vendor assessment left out |
 | `/threats-it <feed> --no-ir` | Everything, without the incident-response answers for the SOC analyst |
 | `/threats-it <feed> --no-dm` | Everything, without the messages for the CSIRT channel |
+| `/threats-it <feed> --no-ndr` | Everything, without the ExtraHop network detection search |
 | `/threats-it --ir <project>` | The incident-response answers for an earlier project, from its evidence |
+| `/threats-it <feed> --ndr` | Only the ExtraHop network detection search, for the indicators in the feed |
+| `/threats-it --ndr <project>` | Only the ExtraHop network detection search, for an earlier project's indicators |
 | `/threats-it chains` | What your low and informational findings add up to, no feed |
 | `/threats-it refresh <project>` | An earlier project again, on today's facts |
 | `/threats-it update` | Updates the skill and does nothing else |
@@ -70,12 +75,14 @@ value runs to the next flag, so quotes are optional.
 /threats-it --tpra example-vendor.com
 /threats-it --tpra example-vendor.com --ai
 /threats-it https://example.com/advisory --no-ir
+/threats-it https://example.com/advisory --ndr
 ```
 
 - **The subject and the vendor come from the feed.** The model is of the product the feed is mainly about, and
   the assessment is of that product's vendor. When that is not clear, it asks you once before it starts.
 - **It tells you what it chose before it starts**: the subject, the vendor and its domains, whether the AI part
-  of the vendor assessment runs, and whether the incident-response answers are written.
+  of the vendor assessment runs, whether the incident-response answers are written, and whether ExtraHop is searched
+  (or that it is not set up).
 - **A product the feed names is modelled only when it is found in your environment.** Otherwise the report says
   "not present, not modelled". A subject you name with `--model` always gets a model; when it is not found, the
   model is generic and carries no verdict.
@@ -93,6 +100,12 @@ value runs to the next flag, so quotes are optional.
   by area (the attack, post-incident hygiene, still open) so the list reads as leads for the teams that own them.
   Evidence clocks stay out of the messages. Once you record what you posted, `CSIRT.md` gives the CSIRT team the
   record behind each one and where to verify it. `--no-dm` leaves them out.
+- **ExtraHop is searched when it is set up.** When an ExtraHop appliance is set up for the skill, every threat run
+  searches its detections, devices and connection records for the feed's indicators, read-only, and writes `ndr.md`
+  (every detection and device by id, what could not be read and what closes it) and `ndr-brief.md` (the same in plain
+  English). When it is not set up, the run says so and the documents say "not searched", never "nothing found".
+  `--no-ndr` leaves it out; `--ndr` runs only it. It is set up once, in `~/.claude/threats-it/extrahop.json` on your
+  machine only; the README's Install section says how.
 - **The briefing is the CEO page**: should you be concerned, what this is about, impact and blast radius, resolved
   or still under investigation and why, whether outside help is needed, what was considered and found, and what is
   not claimed, one or two lines each, agreeing with `ir.md`. The detail (attacker behaviours, the VEX table, the
@@ -118,6 +131,8 @@ the file paths and anything time-sensitive (fix deadlines, log retention running
 | `tpra.md`, `vendor-questions.md`, `conditions.md` / `.pdf` | Every feed run, and a `--tpra <vendor>` run: a third-party risk assessment of one vendor. Seven areas, and an eighth for AI in the solution unless `--no-ai`, rated High, Medium, Low or Not assessed on evidence, thirty AI criteria each answered or asked, incidents marked Confirmed or Reported, the questions to send the vendor, and the contract terms and settings behind the ratings. |
 | `ir.md` / `.pdf` | The SOC analyst: every incident-response question answered YES, NO or NOT PROVEN, what to act on now first, proof to re-run for each YES and NO (saved reads, hashed files, incident numbers, object ids, paste-ready queries), and for each NOT PROVEN the access or log that would settle it, who grants it and what it would prove. Every feed run unless `--no-ir`, and a `--ir <project>` run |
 | `ir-brief.md` / `.pdf` | Readers with no technical background: the same answers in plain English, from the same files as `ir.md`. A cover page (what happened, how our systems connect to it and how we know), then for each answer what it means and why it matters, ahead of the proof; tables (who, what access, on what, before and after) with labels in place of ids |
+| `ndr.md` / `.pdf` | The SOC analyst: what ExtraHop holds that names the threat's indicators, by detection and device id, every read with its status, what could not be read and what closes it, and the rest of the window (detections assigned to no one) |
+| `ndr-brief.md` / `.pdf` | Readers with no technical background: the same search in plain English, from the same files as `ndr.md` |
 | `dm.md` / `.pdf` | You, the analyst: the messages for the CSIRT channel, drafted from the answers for you to post (the skill never posts). A lead-in that counts the leads by area, one lead per message as a flag to triage or a precaution to take, what you posted word for word, and, for your visibility only, the evidence clocks and the decisions that belong to others. Unless `--no-ir` or `--no-dm` |
 | `CSIRT.md` / `.pdf` | The CSIRT team, once you record what you posted: for each part, the record behind it, where to look in your own systems and what to expect there, by label and object id |
 | `threats-and-verdicts.md` / `.pdf` | The one table of every threat with its verdict, per system. Threats are labelled `TM1`, `TM2`…: this run's own numbering |
@@ -138,6 +153,8 @@ All evidence stays in the project folder (`data/`), which is a local git reposit
 - Quote a figure it cannot trace to a saved source or a query result.
 - Name a file, folder, drive or hash of your machine in a published document. Each says where a reader looks:
   the system and the call or query, the console path, or a public URL and the day it was read.
+- Change anything on your ExtraHop appliance, or use one whose certificate fails its check. An expired certificate
+  is used only when it is the exact one you pinned, after its owner confirmed it.
 - Treat "no evidence found" as "it did not happen" — the reports say which logs were searched and for how long.
 
 ---
@@ -148,3 +165,5 @@ All evidence stays in the project folder (`data/`), which is a local git reposit
 - Install `pandoc` and `weasyprint` for the PDFs.
 - On the first run the skill creates your organisation profile at `~/.claude/threats-it/environment.md` from the
   template. It stays on your machine only, because it maps your logs and gaps.
+- Optional: to search ExtraHop in every threat run, set it up in `~/.claude/threats-it/extrahop.json` (the README's
+  Install section says how). It stays on your machine only, beside the profile.

@@ -123,6 +123,14 @@ and never by hand: the Identifiers paragraph and the Frameworks table, the ratin
 conditions and open questions, the re-check date, and what it does not show. No briefing, technical companion or
 VEX is written in a `--tpra` run with no feed. In a threat-feed run the three files sit beside the report pair.
 
+## Network detection (`ndr.md`, `ndr-brief.md`) — when ExtraHop was searched, and a `--ndr` run
+`references/ndr.md`. Its own pair, written by `ndr_build.py` from `data/derived/ndr-head.json` and the saved reads,
+never by hand, and held to them by `check_ndr.py`: `ndr.md` is the technical companion (every detection and device
+naming an indicator by id, every read with its status, what was not assessed and what closes it), `ndr-brief.md` the
+plain-English briefing that names it, with every figure from it. No user or device name is printed. A `--ndr` run
+writes this pair and no other. In a threat-feed run it sits beside the report pair, and `technical.md` reports what
+ExtraHop named by id.
+
 ## Threat model (`threat-model.md`) — when a subject was modelled
 `references/threat-model.md`. Three files, each with its PDF, written by `model_build.py` from the model's small
 files and never by hand. `threat-model.md`: header, the Identifiers paragraph and the Frameworks table
