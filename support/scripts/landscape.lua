@@ -1,17 +1,22 @@
 -- landscape.lua -- pandoc filter used by pdf_build.py.
--- Numbers every table in document order (attribute data-t). Tables named in LANDSCAPE ("3,7") are put in a Div of
--- class "landscape", which pdf.css sends to a landscape page; a top-level table takes the heading and short lead-in
--- just before it along, so a heading is never left alone at the foot of a portrait page. Adjacent landscape tables
--- share one Div. Tables named in LANDSCAPE_TIGHT also get class "tight" (pdf.css lets them break inside long words).
+-- Numbers every table in document order (attribute data-t). A table named in LANDSCAPE ("3,7") is put in a Div of
+-- class "landscape" (a Letter landscape page); one named in LEDGER as well goes in a Div of class "ledger" instead (an
+-- 11x17 landscape page). A top-level table takes the heading and lead-in just before it along, so a heading is never
+-- left alone at the foot of a portrait page. Adjacent tables bound for the same page size share one Div. A table named
+-- in LANDSCAPE_TIGHT also gets class "tight" (a smaller font, and breaks inside long words where it still does not fit).
 local function ids(var)
   local s = {}
   for n in (os.getenv(var) or ""):gmatch("%d+") do s[tonumber(n)] = true end
   return s
 end
-local wanted, tight = ids("LANDSCAPE"), ids("LANDSCAPE_TIGHT")
+local wanted, ledger, tight = ids("LANDSCAPE"), ids("LEDGER"), ids("LANDSCAPE_TIGHT")
 
-local function is_landscape_div(b)
-  return b and b.tag == "Div" and b.attr.classes:includes("landscape")
+local function kind(id)
+  return ledger[id] and "ledger" or "landscape"
+end
+
+local function is_div(b, class)
+  return b and b.tag == "Div" and b.attr.classes:includes(class)
 end
 
 function Pandoc(doc)
@@ -30,7 +35,8 @@ function Pandoc(doc)
     local id = b.tag == "Table" and tonumber(b.attr.attributes["data-t"]) or nil
     if id and wanted[id] then
       placed[id] = true
-      if is_landscape_div(out[#out]) then
+      local class = kind(id)
+      if is_div(out[#out], class) then
         out[#out].content:insert(b)
       else
         local take = pandoc.Blocks({})
@@ -43,7 +49,7 @@ function Pandoc(doc)
         end
         if out[#out] and out[#out].tag == "Header" then take:insert(1, out:remove()) end
         take:insert(b)
-        out:insert(pandoc.Div(take, pandoc.Attr("", { "landscape" })))
+        out:insert(pandoc.Div(take, pandoc.Attr("", { class })))
       end
     else
       out:insert(b)
@@ -56,7 +62,7 @@ function Pandoc(doc)
       local id = tonumber(t.attr.attributes["data-t"])
       if id and wanted[id] and not placed[id] then
         placed[id] = true
-        return pandoc.Div({ t }, pandoc.Attr("", { "landscape" }))
+        return pandoc.Div({ t }, pandoc.Attr("", { kind(id) }))
       end
     end,
   })

@@ -150,7 +150,7 @@ The update downloads and runs the installer from the repository's main branch, a
 
 **Output (in `${THREATS_IT_HOME:-~/threat-briefs}/<YYYY-MM-DD>-<slug>/`, a local git repo, never pushed and never in a folder that syncs to the cloud):**
 `briefing.md` + `technical.md` + generated `appendix.md`, `threat-model.md` + `threats-and-verdicts.md` + `leverage-and-coverage.md` (and `what-the-model-revealed.md` when beliefs were put to it) when a subject was modelled, `tpra.md` + `vendor-questions.md` + `conditions.md` when a vendor was assessed, `ir.md` + `ir-brief.md` (the incident-response answers, for the SOC analyst and in plain English) unless `--no-ir`, `dm.md` (the messages for the CSIRT channel, drafts) unless `--no-ir` or `--no-dm`, and `CSIRT.md` once a message is recorded as posted,
-`dist/*.pdf` for each (portrait, with any table too wide for a portrait page on a landscape page of its own), `dist/openvex.json`, all evidence in `data/`, build scripts in `scripts/`. Optionally a covering-email draft in the reply.
+`dist/*.pdf` for each (portrait, with any table too wide for a portrait page on a landscape page of its own: Letter, or 11x17 when Letter is too narrow), `dist/openvex.json`, all evidence in `data/`, build scripts in `scripts/`. Optionally a covering-email draft in the reply.
 
 **Organisation profile:** `${THREATS_IT_PROFILE:-~/.claude/threats-it/environment.md}` — tenant, workspaces, known
 assets, owners, naming. Local only, **never committed anywhere** (it maps the organisation's gaps). First run: create it
