@@ -197,6 +197,7 @@ and `weasyprint` for PDFs. No tenant access → run phases 0–4 and 6–9 as a 
 | `openvex.py vex.json out.json --author … --id-base …` | Validate VEX statements and render OpenVEX v0.2.0 |
 | `agent_origins.py <dir> [--days N]` | Where each AI agent identity came from: a person, a product, a platform or unknown, on a record and never on a name; what would settle the rest. People's names go in `appendix.md` only (`--names-outside <project>` checks) |
 | `findings_sources.py <dir> [--since D]` | Findings the organisation's tools already hold, every rating: Secure Score, Defender for Cloud assessments, Defender XDR alerts and incidents, AuditGitHub (`AUDITGITHUB_API_URL` / `AUDITGITHUB_API_KEY`); each source saved with its status |
+| `extrahop.py <dir> access \| hunt ioc.json [--since D --until D]` | Network detection and response (NDR): read-only ExtraHop REST API reads (GET, and POST only to its search endpoints). `access`: the appliance's version, networks, threat collections, and what the key can search. `hunt`: every detection in the window (paged), those naming an IOC, devices with an IOC address, and flow, DNS and HTTP records naming one when the appliance holds records; records kept in RevealX 360 (HTTP 422) are NOT ASSESSED (exit 4), closed by RevealX 360 REST API access. Settings from `EXTRAHOP_*` or `~/.claude/threats-it/extrahop.json` (local, never committed); an expired appliance certificate is used only when it is the pinned one (`EXTRAHOP_PIN_SHA256`), and the key is sent only after that check |
 | `check_paths.py <project>` | Paths built from small findings: every link in evidence and confirmed, status "not exercised" unless a person's test record says otherwise, a break and a test plan per path |
 | `model_build.py <project>` | Threat model: puts `model.json` together from `model-head.json` and one small file per card in `data/derived/threats/`, and writes `threat-model.md` (the cards), `threats-and-verdicts.md` (the table) and `leverage-and-coverage.md` from it; a card file that was cut off is named and nothing is left from the earlier run |
 | `vendor_lookup.py <domain> <outdir>` | Vendor assessment: the passive lookups allowed against a vendor's own domain, once each (DNS, TLS certificate, home page headers, `security.txt`); no redirect followed, nothing retried; a lookup that did not answer is named and the script exits 3 |
@@ -216,7 +217,7 @@ and `weasyprint` for PDFs. No tenant access → run phases 0–4 and 6–9 as a 
 | `check_pair.py briefing.md technical.md [headline.json]` | Briefing figures/dates/CVEs ⊂ companion; headline values pinned; the table of what ran is there once and matches the run's files |
 
 **A failed query is not a result.** `attack_ids.py`, `tenant_access.py`, `hunt.py`, `hunt_web.py`, `exposure.py`, `agent_origins.py`,
-`sentinel_coverage.py` and `findings_sources.py` follow one rule: a query that did not answer is named at the end of
+`sentinel_coverage.py`, `findings_sources.py` and `extrahop.py` follow one rule: a query that did not answer is named at the end of
 the output and listed in the script's summary JSON as `failed_queries`, and whatever was built on it reads
 `NOT ASSESSED` or `FAILED` there, never an empty list, a zero or "false". A query that answered with nothing in it
 is a real "none" and is reported as one. The exit status says which case it is:
@@ -228,6 +229,9 @@ is a real "none" and is reported as one. The exit status says which case it is:
   Do not stop and do not ask: tell the user in one line which workspaces these are, and run the next script. In
   both documents each one is listed as "not assessed (no access)" under what could not be checked, with who can
   grant the access; it never counts toward "N workspaces searched", and nothing is "none" or clean for it.
+  `extrahop.py`'s exit 4 is the same for a part of ExtraHop the key may not read (401 or 403) or records kept in
+  RevealX 360 (422): each is printed as `NOT ASSESSED: <part> (...). Closes with <the access>.`, and is "not
+  assessed" in both documents, never "no network detections" or clean.
 - **Exit 3: stop and ask.** Something failed that a re-run can fix or the user must decide on: no workspace at all
   is readable; the workspace list failed; a 429, a 5xx, a timeout, a cut-off or partial answer (`PARTIAL:` shows
   the rows that came, and that part is "not fully assessed"); a refused Graph or Resource Graph call; a redirect;
@@ -294,7 +298,7 @@ the profile) is never a chain, an indicator or a finding: `references/tenant-ass
 
 **5 — Organisation assessment (read-only).** After each script follow "A failed query is not a result" above: exit 4
 names workspaces with no access and the run goes on; exit 3 stops and asks before the next one (a `STOP:` line about the account's role has its own two answers, above). Follow `references/tenant-assessment.md`: `tenant_access.py` →
-`ioc.json` → `hunt.py` (+ `hunt_web.py` for web-borne threats) → `presence.json` + `exposure.py` (with the MSRC fix map for any exploited Windows CVE) →
+`ioc.json` → `hunt.py` (+ `hunt_web.py` for web-borne threats; + `extrahop.py access` then `extrahop.py hunt` when the profile names an ExtraHop appliance) → `presence.json` + `exposure.py` (with the MSRC fix map for any exploited Windows CVE) →
 `chains.json` + `sentinel_coverage.py` → targeted follow-ups (a project `scripts/tenant/collect.py` for anything the
 standard scripts do not reach, such as runtime versions or web-server logs). Copy outputs to
 `data/raw/tenant-<date>/`; after any follow-up re-run the whole snapshot. Derive `data/derived/<org>.json` with a

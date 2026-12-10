@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.16.0 -- 2026-12-10
+
+Network detection and response: ExtraHop (owner, 2026-12-10: "let's add that to our ability from an NDR perspective").
+
+- New `extrahop.py`, read-only by construction: GET, and POST only to the ExtraHop REST API's search endpoints
+  (detections, devices, records, metrics, activity maps); anything else is refused before a connection is opened.
+  `access` reads the appliance's version, networks, threat collections and what the key can search; `hunt ioc.json`
+  reads every detection in the window (paged), keeps those naming an IOC (an address matches whole, a domain in any
+  case), finds devices with an IOC address, and searches flow, DNS and HTTP records when the appliance holds them.
+- Records kept in RevealX 360 (HTTP 422 "query for records from RevealX Cloud Control Plane") and parts the key may
+  not read (401, 403) are NOT ASSESSED with what closes each, exit 4; any other failure is FAILED, exit 3, and the
+  detections are marked not complete, never "none".
+- The key goes in the Authorization header only: no saved read, printed line or error text carries it, even when the
+  service repeats it back. Settings come from `EXTRAHOP_*` or `~/.claude/threats-it/extrahop.json` (local only).
+- TLS: the certificate is checked against the CA file given (or this Python's list). One exception, for an appliance
+  whose certificate has expired: when expiry is the only fault and the certificate is exactly the pinned one
+  (`EXTRAHOP_PIN_SHA256`), the connection is used, and the key is sent only after that check. Every saved read says
+  how TLS was checked. `test-threats-it-tls.sh` allows this one line and no other.
+- New test `test-threats-it-extrahop.sh` (47 checks, against a stand-in on 127.0.0.1, with stand-in certificates for
+  the TLS cases). The skill, `tenant-assessment.md`, the profile template and the README describe it.
+
 ## 1.15.2 -- 2026-12-10
 
 A table too wide for a Letter landscape page goes to an 11x17 landscape page (17 inches wide) instead of being set

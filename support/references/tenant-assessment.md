@@ -21,6 +21,15 @@ evidence (export the rows), and do not remediate.
 3. `hunt.py <outdir> ioc.json` — per workspace, only queries whose tables exist, each over full retention. Includes
    the **audit sweep of every app-initiated operation** (not a hand-picked list) and app-only privileged Graph writes,
    classified by the owner tenant of the initiating app.
+   **Network detection and response:** when the profile names an ExtraHop appliance, run `extrahop.py <outdir>
+   access`, then `extrahop.py <outdir> hunt ioc.json` (same window). Read-only: GET, and POST to the search
+   endpoints only. It reads every detection in the window and keeps those naming an IOC (participants and
+   properties; an address matches whole), the devices with an IOC address, and flow, DNS and HTTP records naming
+   one when the appliance holds them. Records kept in RevealX 360 answer 422 and are NOT ASSESSED (exit 4): they
+   close with read access to the RevealX 360 REST API. A detection is what ExtraHop saw on the traffic its sensors
+   watch, for as long as it keeps it; no detection is never proof that nothing happened. Detections the appliance
+   raised for other reasons (its own threat intelligence, exploit signatures) are leads for the analyst, reported
+   with their counts and status, not as this threat's indicators unless they name one.
 4. `exposure.py <outdir> presence.json --fixmap <msrc.json> --cve <CVE> --since <date>` — takeover / bulk Graph
    permissions (outside and own apps), credentials on outside service principals, roles held by service principals
    and by groups, long-lived certificates, recent credentials, product presence (Resource Graph regex + enterprise-app

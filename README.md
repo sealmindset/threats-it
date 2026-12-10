@@ -142,6 +142,9 @@ You also need Python 3, the Azure CLI signed in with `az login` (read access to 
 - Your Microsoft tenant through Microsoft Graph, Log Analytics and Azure Resource Graph, with your `az login`.
 - For a threat model or a vendor assessment, also your AWS account and your code, read-only.
 - Findings your own security tools already hold (Secure Score, Defender, and optionally your AuditGitHub instance).
+- Optionally your ExtraHop appliance (network detection and response), read-only through its REST API: its
+  detections, devices and, where the appliance keeps them, flow, DNS and HTTP records. Set up in
+  `~/.claude/threats-it/extrahop.json`; records kept in RevealX 360 are reported as not assessed.
 - Your organisation profile, `~/.claude/threats-it/environment.md`.
 
 ## Read-only in the tenant
