@@ -9,12 +9,13 @@ line of the weasyprint command, which can import the weasyprint module.
 1. pandoc writes HTML, numbering every table (landscape.lua, next to this script).
 2. WeasyPrint lays it out once with word-level wrapping in tables (no breaks inside words). Every table wider than
    the portrait text area goes to a landscape page, with the heading and lead-in before it.
-3. A table still wider than the landscape text area is marked "tight": a smaller font (7.8pt), and it may break
-   inside long words (ids, URLs) where it still does not fit.
-4. The final layout is checked: if any table is still wider than its page, nothing is written and the exit is 1.
+3. A table still wider than a Letter landscape page goes to an 11x17 landscape page (17 inches wide) instead.
+4. A table still wider than that is marked "tight": a smaller font (7.8pt), and it may break inside long words (ids,
+   URLs) where it still does not fit.
+5. The final layout is checked: if any table is still wider than its page, nothing is written and the exit is 1.
 
-Prints one line: the tables, how many went landscape and how many of those are tight, the pages, and which are
-landscape. With no weasyprint module in this Python, or with THREATS_IT_PDF=portrait (the tests that replace pandoc
+Prints one line: the tables, how many went landscape (how many of those to 11x17, how many tight), the pages, and
+which are Letter landscape and which 11x17. With no weasyprint module in this Python, or with THREATS_IT_PDF=portrait (the tests that replace pandoc
 with a stub set it), it uses pandoc's own weasyprint engine instead, portrait only, and says so on that line.
 """
 import argparse, os, subprocess, sys, tempfile
@@ -37,17 +38,26 @@ MEASURE = "th, td, th *, td * { overflow-wrap: normal !important; word-break: no
 PAGES = """<style>
 @page portrait { }
 @page landscape { size: Letter landscape; margin: 0.6in 0.6in; }
+@page ledger { size: 17in 11in; margin: 0.6in 0.6in; }
 body > * { page: portrait; }
 body > .landscape, .landscape { page: landscape; }
+body > .ledger, .ledger { page: ledger; }
 table.tight { font-size: 7.8pt; }
 table.tight th, table.tight td, table.tight th *, table.tight td * { overflow-wrap: anywhere; }
 </style>
 """
 SLACK = 0.5   # CSS px a table may exceed the text area by (rounding)
+LEDGER_PX = 1200   # a page wider than this (CSS px) is 11x17 landscape (1632); Letter landscape is 1056
 
 
-def html_of(md, css, title, wanted=(), tight=()):
-    env = dict(os.environ, LANDSCAPE=",".join(map(str, sorted(wanted))), LANDSCAPE_TIGHT=",".join(map(str, sorted(tight))))
+def size_of(pb_or_page):
+    w, h = pb_or_page.width, pb_or_page.height
+    return "portrait" if w <= h else "11x17" if w > LEDGER_PX else "landscape"
+
+
+def html_of(md, css, title, wanted=(), ledger=(), tight=()):
+    j = lambda xs: ",".join(map(str, sorted(xs)))
+    env = dict(os.environ, LANDSCAPE=j(wanted), LEDGER=j(ledger), LANDSCAPE_TIGHT=j(tight))
     fd, out = tempfile.mkstemp(suffix=".html")
     os.close(fd)
     fd, head = tempfile.mkstemp(suffix=".html")
@@ -82,7 +92,7 @@ def too_wide(doc):
     for n, b, pb in tables(doc):
         x = b.border_box_x() + b.border_width() - (pb.content_box_x() + pb.width)
         if x > SLACK:
-            over[n] = (max(x, over.get(n, (0,))[0]), "landscape" if pb.width > pb.height else "portrait")
+            over[n] = (max(x, over.get(n, (0,))[0]), size_of(pb))
     return over
 
 
@@ -130,12 +140,15 @@ def main():
         first = render(h, True)
         total = {n for n, _, _ in tables(first)}
         wide = set(too_wide(first))
-        tight = set()
-        if wide:
+        ledger, tight = set(), set()
+        if wide:   # Letter landscape; then 11x17 for what still does not fit; then tight for what does not fit that
             h = html_of(a.md, a.css, title, wide); tmp.append(h)
-            tight = set(too_wide(render(h, True)))
-            if tight:
-                h = html_of(a.md, a.css, title, wide, tight); tmp.append(h)
+            ledger = set(too_wide(render(h, True)))
+            if ledger:
+                h = html_of(a.md, a.css, title, wide, ledger); tmp.append(h)
+                tight = set(too_wide(render(h, True)))
+                if tight:
+                    h = html_of(a.md, a.css, title, wide, ledger, tight); tmp.append(h)
         final = render(h, False)
         bad = too_wide(final)
         if bad:
@@ -143,10 +156,13 @@ def main():
                 print(f"FAILED: {a.pdf}: table {n} is {x:.0f}px wider than its {o} page", file=sys.stderr)
             return 1
         final.write_pdf(a.pdf)
-        land = [i + 1 for i, p in enumerate(final.pages) if p.width > p.height]
+        land = [i + 1 for i, p in enumerate(final.pages) if size_of(p) == "landscape"]
+        big = [i + 1 for i, p in enumerate(final.pages) if size_of(p) == "11x17"]
         print(f"built {a.pdf}: {len(total)} tables, {len(wide)} on landscape pages"
+              + (f", {len(ledger)} of them 11x17" if ledger else "")
               + (f" ({len(tight)} in a smaller font, breaking inside long words where needed)" if tight else "")
-              + f"; {len(final.pages)} pages" + (f", landscape: {spans(land)}" if land else ""))
+              + f"; {len(final.pages)} pages" + (f", landscape: {spans(land)}" if land else "")
+              + (f", 11x17: {spans(big)}" if big else ""))
         return 0
     except subprocess.CalledProcessError as e:
         print(f"FAILED: {a.pdf}: " + (f"pandoc exited {e.returncode}" if e.returncode else "pandoc wrote no HTML"), file=sys.stderr)

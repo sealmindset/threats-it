@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.15.2 -- 2026-12-10
+
+A table too wide for a Letter landscape page goes to an 11x17 landscape page (17 inches wide) instead of being set
+smaller with breaks inside words (owner, 2026-12-10: "What about expanding the page size like to 11x17 when
+necessary?").
+
+- `pdf_build.py` tries portrait, then Letter landscape, then 11x17 landscape. Only a table too wide even for 11x17 is
+  set in a smaller font and breaks inside long words. The build still stops if any table is cut off.
+- The build line names the 11x17 pages apart from the Letter landscape ones. Printed on Letter paper, an 11x17 page
+  is scaled down to fit.
+- `test-threats-it-pdf-landscape.sh` checks the page sizes run portrait, Letter landscape, portrait, 11x17, portrait,
+  11x17.
+
 ## 1.15.1 -- 2026-12-10
 
 PDFs are portrait where a table fits and landscape where it does not (owner, 2026-12-10: "the documents only do

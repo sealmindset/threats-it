@@ -2,7 +2,8 @@
 # PDFs are portrait where a table fits and landscape where it does not (support/scripts/pdf_build.py, landscape.lua):
 #   - a narrow table stays on a portrait page; a table too wide for portrait goes to a landscape page, with its
 #     heading and lead-in, and the page turns back to portrait after it;
-#   - a table too wide even for landscape is set smaller and breaks inside long words, so no column is cut off;
+#   - a table too wide for Letter landscape goes to an 11x17 landscape page;
+#   - a table too wide even for 11x17 is set smaller and breaks inside long words, so no column is cut off;
 #   - without the weasyprint module it still builds, portrait only, and says so.
 # The layout checks need pandoc and a Python with the weasyprint module; without them they are skipped (said so).
 set -euo pipefail
@@ -16,6 +17,10 @@ cp "$TI/templates/pdf.css" "$t/scripts/pdf.css"
 # 11 columns of 11-character words: about 121 characters a row, wider than portrait (about 98), narrower than
 # landscape (about 144) at the template's 8.5pt table font
 row="|$(for i in 01 02 03 04 05 06 07 08 09 10 11; do printf ' Storage.c%s |' "$i"; done)"
+# 16 such columns: about 176 characters, wider than Letter landscape, narrower than 11x17 (about 260)
+row16="|$(for i in $(seq -w 1 16); do printf ' Storage.c%s |' "$i"; done)"
+head16="|$(for i in $(seq 1 16); do printf ' h%s |' "$i"; done)"
+sep16="|$(for i in $(seq 1 16); do printf -- '---|'; done)"
 long=$(printf 'x%.0s' $(seq 1 300))
 cat > "$t/doc.md" <<EOF
 ---
@@ -42,7 +47,15 @@ Back to portrait.
 |---|---|
 | three | four |
 
-## Too wide even for landscape
+## Wider still
+
+$head16
+$sep16
+$row16
+
+Back to portrait again.
+
+## Too wide even for 11x17
 
 | id | note |
 |---|---|
@@ -54,20 +67,23 @@ WP_PY=$(sed -n '1s/^#! *//p' "$(command -v weasyprint 2>/dev/null || echo /dev/n
 if command -v pandoc >/dev/null && [ -n "$WP_PY" ] && "$WP_PY" -E -P -c 'import weasyprint' 2>/dev/null; then
   set +e; out=$(cd "$t" && "$WP_PY" -E -P "$TI/scripts/pdf_build.py" doc.md doc.pdf --css scripts/pdf.css 2>"$t/err"); rc=$?; set -e
   check "it builds (exit 0)" [ "$rc" = 0 ]
-  check "it counts the 4 tables" grep -q ": 4 tables" <<<"$out"
-  check "the 2 tables too wide for portrait go landscape" grep -q "2 on landscape pages" <<<"$out"
-  check "the one too wide for landscape is set smaller" grep -q "(1 in a smaller font" <<<"$out"
-  check "pages 2 and 4 are landscape, of 4 (got: $out)" grep -q "; 4 pages, landscape: 2, 4$" <<<"$out"
+  check "it counts the 5 tables" grep -q ": 5 tables" <<<"$out"
+  check "the 3 tables too wide for portrait go landscape, 2 of them 11x17" grep -q "3 on landscape pages, 2 of them 11x17" <<<"$out"
+  check "the one too wide for 11x17 is set smaller" grep -q "(1 in a smaller font" <<<"$out"
+  check "page 2 is Letter landscape, pages 4 and 6 are 11x17, of 6 (got: $out)" grep -q "; 6 pages, landscape: 2, 11x17: 4, 6$" <<<"$out"
   if command -v pdfinfo >/dev/null; then
-    o=$(pdfinfo -f 1 -l 99 "$t/doc.pdf" | awk '/^Page +[0-9]+ size:/{ printf ($4 > $6 ? "L" : "P") }')
-    check "the PDF itself runs portrait, landscape, portrait, landscape (got $o)" [ "$o" = PLPL ]
+    # P portrait Letter, L Letter landscape (792 x 612 pt), X 11x17 landscape (1224 x 792 pt)
+    o=$(pdfinfo -f 1 -l 99 "$t/doc.pdf" | awk '/^Page +[0-9]+ size:/{ printf ($4 <= $6 ? "P" : $4 > 1000 ? "X" : "L") }')
+    check "the PDF itself runs P L P X P X (got $o)" [ "$o" = PLPXPX ]
   else
     echo "skip reading the PDF's own page sizes: pdfinfo is not installed here"
   fi
-  html=$(cd "$t" && LANDSCAPE=2 pandoc doc.md --from markdown+pipe_tables+yaml_metadata_block --to html5 --lua-filter "$TI/scripts/landscape.lua")
+  html=$(cd "$t" && LANDSCAPE=2,4 LEDGER=4 pandoc doc.md --from markdown+pipe_tables+yaml_metadata_block --to html5 --lua-filter "$TI/scripts/landscape.lua")
   heading_moves() { tr '\n' ' ' <<<"$html" | grep -Eq 'class="landscape"> *<h2[^>]*>A wide table</h2> *<p>What follows'; }
   check "the heading and lead-in go with the table" heading_moves
-  numbered() { [ "$(grep -o 'data-t="[0-9]*"' <<<"$html" | tr '\n' ' ')" = 'data-t="1" data-t="2" data-t="3" data-t="4" ' ]; }
+  numbered() { [ "$(grep -o 'data-t="[0-9]*"' <<<"$html" | tr '\n' ' ')" = 'data-t="1" data-t="2" data-t="3" data-t="4" data-t="5" ' ]; }
+  ledger_class() { tr '\n' ' ' <<<"$html" | grep -Eq 'class="ledger"> *<h2[^>]*>Wider still</h2>'; }
+  check "a table bound for 11x17 is wrapped as such, with its heading" ledger_class
   check "every table is numbered in order" numbered
 else
   echo "skip layout checks: pandoc or a Python with the weasyprint module is not installed here"
