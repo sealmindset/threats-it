@@ -12,7 +12,7 @@ You are fact-checking a security report before it reaches leadership. Do NOT edi
 Report plainly (`~/.claude/threats-it-support/references/asking.md`, A message to the owner): a few short lines in plain words, names not bare ids.
 Sort what you find (same file, A review sorts its findings): important, at most five minor, already there; file no follow-up cards.
 Folder: <project path>
-Under review: briefing.md (whole file); technical.md <part/sections>; ir.md and ir-brief.md (whole files) when there are any.
+Under review: briefing.md (whole file); technical.md <part/sections>; ir.md and ir-brief.md (whole files) when there are any; dm.md and CSIRT.md (whole files) when there are any.
 Evidence (the ONLY acceptable evidence): data/derived/*.json; data/raw/** (archived source, MSRC, KEV, tenant
 snapshot — each tenant file has request/http_status/result); data/curated/*.json (transcribed sources with
 provenance); scripts/** (to see exactly what each query and classification does).
@@ -88,6 +88,12 @@ Check claim by claim. Flag:
    companion's statement of the same fact. Read `ir-brief.md` too: flag as high a `means` or `matters` stronger or
    softer than its answer (a NOT PROVEN told as "no", a YES told as "maybe"), a cover or connection stated as fact
    with no record or owner's word behind it, or a table row that differs from the file it is drawn from.
+15. Messages for the CSIRT channel: read `dm.md`, `CSIRT.md` when there is one, and `data/derived/dm/`. Flag as high:
+   a message whose words go beyond its record ("used" where the record shows only "obtained" or "held") with no
+   limit saying so; a message whose record does not say what the message says; a "where to look" in `CSIRT.md`
+   that would not show what its expectation says; a lead the answers hold that no message raises and no decision
+   lists, when a team other than ours must act on it. Flag as medium: two messages raising the same thing; a
+   message that is the full answer rather than one lead.
 Be adversarial and specific; skip style. Output a severity-ordered list (high/medium/low): file:line, quoted claim,
 problem, evidence. End with "checked N claims, flagged M".
 ```

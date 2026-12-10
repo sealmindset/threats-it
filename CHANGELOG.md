@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.15.0 -- 2026-12-09
+
+A run now drafts the messages for the CSIRT channel from its incident-response answers (owner, 2026-12-09, asking
+whether there was a `--csirt` or `--dm` flag or it was automatic; chosen: automatic, `--no-dm` skips).
+
+- New `dm.md` (and its PDF): one lead per message, for the team that owns it, as a flag ("Should be triaged to
+  answer ...") or a precaution ("... should be ... as a precaution, in case ..."), plain text in the analyst's voice.
+  A lead-in goes first and counts the messages by area: could tell us more about the attack, post-incident hygiene,
+  still leaves us open. Without it, a list reads as too much, or as the team's job done for them.
+- Evidence clocks and preservation are never a message: they are the security operations team's to raise. `dm.md`
+  lists them, and the decisions no message raises, for the analyst's visibility only.
+- The skill never posts. When the analyst says what was posted, it is recorded word for word, and the build writes
+  `CSIRT.md` (and its PDF) for the CSIRT team: for each posted part, the record behind it, where to look in our own
+  systems and what to expect there, by label and object id, and the evidence clocks with what to preserve.
+- `technical.md` gets the section "Behind each message": each message's area, kind, record, the answers it raises
+  and when it was posted.
+- New `dm_build.py` and `check_dm.py`. The check refuses:
+  - a message that raises no answer;
+  - a flag or precaution not in its form;
+  - an evidence clock as a message;
+  - markdown, a label ("user B"), a name or an email address in a message;
+  - a grey word in a record;
+  - a posted lead-in whose counts are not its parts';
+  - a figure not in `technical.md` outside the generated section;
+  - a local reference;
+  - a document changed by hand.
+- On by default in every feed run and every `--ir <project>` run. `--no-dm` leaves the messages out, and `--no-ir`
+  leaves them out too. The help, the README and the overview list `--no-dm`.
+- The fact-check reads the messages: a word that goes beyond its record with no limit saying so is high.
+- A project made with an earlier version gets the messages only after `dm-head.json` and the message files are
+  written and its `scripts/build.sh` has the two new steps and `dm CSIRT` in its PDF list (copy them from
+  `templates/build.sh`).
+
 ## 1.14.1 -- 2026-12-09
 
 The help, the README and the overview now say what 1.14.0 changed.

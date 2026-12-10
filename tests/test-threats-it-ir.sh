@@ -179,7 +179,7 @@ PY
 C=commands/threats-it.md
 chk() { if grep -qF -- "$2" "$1"; then echo "ok  $3"; else echo "BAD $3"; fail=1; fi; }
 chk "$C" '[--no-ir]' "argument-hint carries --no-ir with a feed"
-chk "$C" '| --ir <project> |' "argument-hint carries --ir <project> on its own"
+chk "$C" '| --ir <project> [--no-dm] |' "argument-hint carries --ir <project> on its own (but for --no-dm)"
 chk "$C" '--ir <project>' "the command takes --ir <project>"
 chk "$C" '**7b — Incident-response answers.**' "phase 7b is in the command"
 chk "$C" '| `/threats-it <feed> --no-ir` |' "help lists --no-ir"
@@ -193,7 +193,7 @@ done
 chk "$C" 'nor `--no-ir` with `--ir`' "--ir and --no-ir conflict"
 chk "$T/templates/build.sh" 'ir_build.py' "the build writes ir.md"
 chk "$T/templates/build.sh" 'check_ir.py' "the build checks ir.md"
-chk "$T/templates/build.sh" 'conditions ir ir-brief; do' "the build renders dist/ir.pdf and dist/ir-brief.pdf"
+chk "$T/templates/build.sh" 'conditions ir ir-brief dm CSIRT; do' "the build renders dist/ir.pdf and dist/ir-brief.pdf"
 chk "$T/references/ir.md" '**What this means**' "the reference describes the plain-English brief"
 chk "$T/templates/build.sh" 'check_local.py' "the build refuses local references"
 chk "$T/references/report-standard.md" '**No local references**' "the standard forbids local references"

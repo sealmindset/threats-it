@@ -6,7 +6,7 @@ set -eu
 cd "$(dirname "$0")/.."
 SKILL="${THREATS_IT:-$HOME/.claude/threats-it-support}"
 # Whatever step fails below, no PDF or OpenVEX file from an earlier run may be left looking like this run's result.
-rm -f dist/briefing.pdf dist/technical.pdf dist/appendix.pdf dist/test-plan.pdf dist/threat-model.pdf dist/threats-and-verdicts.pdf dist/leverage-and-coverage.pdf dist/what-the-model-revealed.pdf dist/leverage-appendix.pdf dist/tpra.pdf dist/vendor-questions.pdf dist/conditions.pdf dist/ir.pdf dist/ir-brief.pdf dist/openvex.json
+rm -f dist/briefing.pdf dist/technical.pdf dist/appendix.pdf dist/test-plan.pdf dist/threat-model.pdf dist/threats-and-verdicts.pdf dist/leverage-and-coverage.pdf dist/what-the-model-revealed.pdf dist/leverage-appendix.pdf dist/tpra.pdf dist/vendor-questions.pdf dist/conditions.pdf dist/ir.pdf dist/ir-brief.pdf dist/dm.pdf dist/CSIRT.pdf dist/openvex.json
 
 # Project-specific derivation steps (create these per threat; each reads data/raw and writes data/derived)
 for step in scripts/extract.py scripts/assess.py scripts/appendix.py; do
@@ -32,6 +32,9 @@ fi
 if [ -f data/derived/ir-head.json ]; then  # incident-response answers: ir.md for the SOC analyst, ir-brief.md in plain English (references/ir.md), from one file per question
   python3 -I "$SKILL/scripts/ir_build.py" .
 fi
+if [ -f data/derived/dm-head.json ]; then  # the messages for the CSIRT channel (references/dm.md): drafted from the answers, never posted; CSIRT.md once one is recorded as posted
+  python3 -I "$SKILL/scripts/dm_build.py" .
+fi
 # What the run's own ids mean and which published frameworks it relates to: written from the derived data into
 # data/derived/references.json and technical.md (the model and the vendor assessment got theirs above).
 python3 -I "$SKILL/scripts/refs_build.py" .
@@ -52,12 +55,15 @@ python3 -I "$SKILL/scripts/check_refs.py" .
 if [ -f data/derived/ir-head.json ]; then  # after the pair: ir.md's figures must be in technical.md as the build left it
   python3 -I "$SKILL/scripts/check_ir.py" .
 fi
+if [ -f data/derived/dm-head.json ]; then  # each message against its record, in the analyst's form; dm.md and CSIRT.md exactly as written
+  python3 -I "$SKILL/scripts/check_dm.py" .
+fi
 python3 -I "$SKILL/scripts/agent_origins.py" --names-outside .   # a person's name from the agent trace: appendix.md only
 
 # No published document names a file, folder or drive of this run: where to look, never where we keep it
 python3 -I "$SKILL/scripts/check_local.py" .
 mkdir -p dist
-for doc in briefing technical appendix test-plan threat-model threats-and-verdicts leverage-and-coverage what-the-model-revealed leverage-appendix tpra vendor-questions conditions ir ir-brief; do
+for doc in briefing technical appendix test-plan threat-model threats-and-verdicts leverage-and-coverage what-the-model-revealed leverage-appendix tpra vendor-questions conditions ir ir-brief dm CSIRT; do
   [ -f "$doc.md" ] || continue
   log=$(mktemp)
   if ! pandoc "$doc.md" --from markdown+pipe_tables+yaml_metadata_block --standalone \
