@@ -23,8 +23,8 @@ evidence (export the rows), and do not remediate.
    classified by the owner tenant of the initiating app.
    **Network detection (ExtraHop), phase 5e:** unless `--no-ndr`, when ExtraHop is set up, run `extrahop.py
    data/raw/ndr-<date> access`, then `extrahop.py data/raw/ndr-<date> hunt ioc.json` (same window), and write
-   `data/derived/ndr-head.json`: `references/ndr.md`. Not set up is recorded and reported as not searched, never as
-   none. Detections the appliance raised for other reasons (its own threat intelligence, exploit signatures) are
+   `data/derived/ndr-head.json`: `references/ndr.md`. Each console set up (the appliance, RevealX 360) is searched
+   and reported on its own. Not set up is recorded and reported as not searched, never as none. Detections the appliance raised for other reasons (its own threat intelligence, exploit signatures) are
    leads for the analyst, counted in `ndr.md`, not this threat's indicators unless they name one.
 4. `exposure.py <outdir> presence.json --fixmap <msrc.json> --cve <CVE> --since <date>` — takeover / bulk Graph
    permissions (outside and own apps), credentials on outside service principals, roles held by service principals
