@@ -62,6 +62,20 @@ Back to portrait again.
 | $long | short |
 EOF
 
+# --- Windows paths print as written: pandoc's raw_tex would read "\inetpub" as a LaTeX command and drop it -----
+FROM=$(sed -n 's/^FROM = "\(.*\)"$/\1/p' "$TI/scripts/pdf_build.py")
+check "pdf_build.py reads Markdown with raw_tex off (got $FROM)" grep -q -- '-raw_tex' <<<"$FROM"
+if command -v pandoc >/dev/null; then
+  cat > "$t/paths.md" <<'EOF'
+Path C:\inetpub\wwwroot\web.config and \Windows\WinSxS\x86 on one line.
+EOF
+  ph=$(pandoc "$t/paths.md" --from "$FROM" --to html5)
+  check "a Windows path prints as written" grep -qF 'C:\inetpub\wwwroot\web.config' <<<"$ph"
+  check "a path that starts with a backslash prints as written" grep -qF '\Windows\WinSxS\x86' <<<"$ph"
+else
+  echo "skip the Windows path render: pandoc is not installed here"
+fi
+
 # --- layout, where pandoc and weasyprint are installed --------------------------------------------------
 WP_PY=$(sed -n '1s/^#! *//p' "$(command -v weasyprint 2>/dev/null || echo /dev/null)")
 if command -v pandoc >/dev/null && [ -n "$WP_PY" ] && "$WP_PY" -E -P -c 'import weasyprint' 2>/dev/null; then
@@ -78,7 +92,7 @@ if command -v pandoc >/dev/null && [ -n "$WP_PY" ] && "$WP_PY" -E -P -c 'import 
   else
     echo "skip reading the PDF's own page sizes: pdfinfo is not installed here"
   fi
-  html=$(cd "$t" && LANDSCAPE=2,4 LEDGER=4 pandoc doc.md --from markdown+pipe_tables+yaml_metadata_block --to html5 --lua-filter "$TI/scripts/landscape.lua")
+  html=$(cd "$t" && LANDSCAPE=2,4 LEDGER=4 pandoc doc.md --from "$FROM" --to html5 --lua-filter "$TI/scripts/landscape.lua")
   heading_moves() { tr '\n' ' ' <<<"$html" | grep -Eq 'class="landscape"> *<h2[^>]*>A wide table</h2> *<p>What follows'; }
   check "the heading and lead-in go with the table" heading_moves
   numbered() { [ "$(grep -o 'data-t="[0-9]*"' <<<"$html" | tr '\n' ' ')" = 'data-t="1" data-t="2" data-t="3" data-t="4" data-t="5" ' ]; }

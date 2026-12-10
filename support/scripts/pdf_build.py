@@ -28,7 +28,10 @@ except ImportError:
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LUA = os.path.join(HERE, "landscape.lua")
-FROM = "markdown+pipe_tables+yaml_metadata_block"
+# raw_tex off: with it on, pandoc reads a backslash word as a LaTeX command and drops it, so a Windows path such as
+# C:\inetpub\wwwroot\web.config lost "\inetpub" and "\wwwroot" in the PDF (seen 2026-12-10). The PDF is built from HTML,
+# where raw LaTeX never printed anyway, so nothing else changes.
+FROM = "markdown-raw_tex+pipe_tables+yaml_metadata_block"
 # Measuring: break between words only, so a table "fits" only when no word or id has to be cut to fit it.
 MEASURE = "th, td, th *, td * { overflow-wrap: normal !important; word-break: normal !important; }"
 # Put in the document itself (pandoc --include-in-header), after pdf.css: a stylesheet passed to WeasyPrint's render()
