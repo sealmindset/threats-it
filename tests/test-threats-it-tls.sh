@@ -64,8 +64,14 @@ sys.exit(bad)
 PY
 
 say() { if "${@:2}"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi; }
-off="$(grep -rnE 'CERT_NONE|check_hostname *= *False|_create_unverified_context' "$S" || true)"
-say "no script turns certificate checking off" [ -z "$off" ]
+OFF='CERT_NONE|check_hostname *= *False|_create_unverified_context'
+off="$(grep -rnE --include='*.py' "$OFF" "$S" | grep -v "^$S/extrahop.py:" || true)"
+say "no script turns certificate checking off (extrahop.py's pinned certificate aside, below)" [ -z "$off" ]
+# The one exception (owner, 2026-12-10, "Pin this certificate"): extrahop.py reads an appliance certificate that has
+# expired without the CA check, and sends nothing on that connection unless expiry was the only fault and the
+# certificate is exactly the pinned one. One line, proved end to end by test-threats-it-extrahop.sh.
+say "extrahop.py turns checking off on one line only, its pinned-certificate read" [ "$(grep -cE "$OFF" "$S/extrahop.py")" = 1 ]
+say "and that file has the pin rule the extrahop test proves" grep -q 'return verify_code == 10 and bool(pin) and fingerprint == pin' "$S/extrahop.py"
 own="$(grep -lE 'def tls\(' "$S"/*.py || true)"
 say "tls() is defined in _common.py and nowhere else" [ "$own" = "$S/_common.py" ]
 opens="$(grep -nE 'urlopen\(|build_opener\(' "$S"/*.py || true)"

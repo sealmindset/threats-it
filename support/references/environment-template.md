@@ -33,6 +33,12 @@ Own security tooling (never reported as an attacker; `tenant-assessment.md`): Au
 service-principal id <id>, source addresses <ranges>, repository <org/repo>; <other scanners, pen-test accounts and
 windows, MDR tooling, each with the identifiers that prove an event is theirs>.
 
+Network detection and response (NDR): ExtraHop <platform, version> at https://<appliance name> (the name its
+certificate carries). Settings in ~/.claude/threats-it/extrahop.json, local only: url, ca_file (the CAs that sign
+its certificate), key_file (a file with EXTRAHOP_API_KEY=...), and pin_sha256 only while its certificate has
+expired and its owner has confirmed the fingerprint. Records kept on the appliance or in RevealX 360: <which>.
+The key's ExtraHop user and role: <…>. The key is never written into the profile, a project or a report.
+
 AuditGitHub findings: export AUDITGITHUB_API_URL=<https address of the API> and AUDITGITHUB_API_KEY from a
 secret store, a key with findings:read only. The key is never written into the profile, a project or a report.
 
