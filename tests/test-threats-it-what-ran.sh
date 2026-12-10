@@ -8,6 +8,7 @@
 #           as found nothing, was removed, or is there twice; a report with no run files needs no table.
 # No real tenant, no real az; pandoc is a stub that copies the Markdown, so the "PDF" can be read back.
 set -euo pipefail
+export THREATS_IT_PDF=portrait   # pandoc is a stub here: the PDF step builds the old way (layout: test-threats-it-pdf-landscape.sh)
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root"
 TI="$root/support"
 SI="$root/tests/stand-in"

@@ -10,6 +10,7 @@
 #     the tenant, until the analyst's go-ahead is passed back, which access.json then records.
 # pandoc and az are stubs, and the scripts run against the stand-in on 127.0.0.1 (tests/stand-in/): no real tenant.
 set -euo pipefail
+export THREATS_IT_PDF=portrait   # pandoc is a stub here: the PDF step builds the old way (layout: test-threats-it-pdf-landscape.sh)
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root"
 TI="$root/support"
 SI="$root/tests/stand-in"

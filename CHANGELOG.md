@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.15.1 -- 2026-12-10
+
+PDFs are portrait where a table fits and landscape where it does not (owner, 2026-12-10: "the documents only do
+portrait, and there are quite a few tables that need to be landscape as the columns are cut off").
+
+- New `pdf_build.py` and `landscape.lua`, used by `templates/build.sh` for every document. Each document is laid out
+  once with tables wrapping between words only; a table wider than the portrait page goes to a landscape page, with
+  the heading and lead-in before it, and the next page turns back to portrait.
+- A table still too wide on a landscape page is set in a smaller font and may break inside long words (ids, URLs).
+  If any table is still wider than its page, the build stops and names it; a cut-off column is never published.
+- Each document's build line says how many tables went landscape and which pages are landscape.
+- Without a Python that has the weasyprint module, or with `THREATS_IT_PDF=portrait`, the PDF is built as before,
+  portrait only, and the build line says so.
+- New test `test-threats-it-pdf-landscape.sh`; the tests that replace pandoc with a stub build the old way.
+
 ## 1.15.0 -- 2026-12-09
 
 A run now drafts the messages for the CSIRT channel from its incident-response answers (owner, 2026-12-09, asking
