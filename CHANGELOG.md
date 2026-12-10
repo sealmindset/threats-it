@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.18.1 -- 2026-12-10
+
+Windows paths print as written in the PDFs.
+
+- `pdf_build.py` reads Markdown with pandoc's `raw_tex` extension off. With it on, a backslash word such as `\inetpub`
+  was taken for a LaTeX command and dropped, so `C:\inetpub\wwwroot\web.config` lost two folders in the PDF while the
+  Markdown was right (seen in an IIS assessment, 2026-12-10). The PDF is built from HTML, where raw LaTeX never
+  printed, so nothing else changes.
+- `test-threats-it-pdf-landscape.sh` checks the setting always, and renders two Windows paths when pandoc is
+  installed; the layout check now reads the input format from `pdf_build.py` instead of repeating it.
+
 ## 1.18.0 -- 2026-12-10
 
 RevealX 360, ExtraHop's cloud console, searched beside the appliance (owner, 2026-12-10: "Noted that the /threats-it
