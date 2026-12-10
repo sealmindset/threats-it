@@ -63,12 +63,16 @@ python3 -I "$SKILL/scripts/agent_origins.py" --names-outside .   # a person's na
 # No published document names a file, folder or drive of this run: where to look, never where we keep it
 python3 -I "$SKILL/scripts/check_local.py" .
 mkdir -p dist
+# Portrait where a table fits, landscape where it does not ($SKILL/scripts/pdf_build.py). It runs under the Python
+# named on the weasyprint command's first line, which has the weasyprint module; without one it builds portrait only
+# and says so.
+WP_PY=$(sed -n '1s/^#! *//p' "$(command -v weasyprint 2>/dev/null || echo /dev/null)")
+[ -n "$WP_PY" ] && "$WP_PY" -E -P -c 'import weasyprint' 2>/dev/null || WP_PY=python3
 for doc in briefing technical appendix test-plan threat-model threats-and-verdicts leverage-and-coverage what-the-model-revealed leverage-appendix tpra vendor-questions conditions ir ir-brief dm CSIRT; do
   [ -f "$doc.md" ] || continue
   log=$(mktemp)
-  if ! pandoc "$doc.md" --from markdown+pipe_tables+yaml_metadata_block --standalone \
-    --css scripts/pdf.css --metadata pagetitle="$doc" --pdf-engine=weasyprint -o "dist/$doc.pdf" 2>"$log" ||
-    [ ! -s "dist/$doc.pdf" ]; then  # pandoc failed, or it left an empty PDF or none
+  if ! "$WP_PY" -E -P "$SKILL/scripts/pdf_build.py" "$doc.md" "dist/$doc.pdf" --css scripts/pdf.css 2>"$log" ||
+    [ ! -s "dist/$doc.pdf" ]; then  # the build failed, or it left an empty PDF or none
     grep -v '^WARNING' "$log" >&2 || true
     rm -f "$log" "dist/$doc.pdf"
     echo "FAILED: dist/$doc.pdf was not built" >&2
@@ -76,5 +80,4 @@ for doc in briefing technical appendix test-plan threat-model threats-and-verdic
   fi
   grep -v '^WARNING' "$log" || true
   rm -f "$log"
-  echo "built dist/$doc.pdf"
 done

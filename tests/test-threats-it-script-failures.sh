@@ -8,6 +8,7 @@
 #     failed is reported as FAILED, apart from the hits, instead of reading "IOC hits: none".
 # curl and pandoc are replaced by stubs on PATH, so nothing here needs a network, pandoc or Azure.
 set -euo pipefail
+export THREATS_IT_PDF=portrait   # pandoc is a stub here: the PDF step builds the old way (layout: test-threats-it-pdf-landscape.sh)
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root"
 TI="$root/support"
 fail=0
