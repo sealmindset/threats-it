@@ -24,7 +24,8 @@ import glob, hashlib, os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL = os.path.dirname(HERE)
 DOCS = ("briefing", "technical", "appendix", "ir", "ir-brief", "threat-model", "threats-and-verdicts", "leverage-and-coverage",
-        "what-the-model-revealed", "leverage-appendix", "tpra", "vendor-questions", "conditions", "test-plan", "dm", "CSIRT")
+        "what-the-model-revealed", "leverage-appendix", "tpra", "vendor-questions", "conditions", "test-plan", "dm", "CSIRT",
+        "ndr", "ndr-brief")
 PUBLISHED = {f"{d}.{x}" for d in DOCS for x in ("md", "pdf")} | {"openvex.json"}
 UNDESCRIBED = "a record of this run (not described)"
 PATH = re.compile(r"(?<![\w.-])(?:\./)?(?:data|scripts|dist)/[\w./*<>{}-]*|(?:/Users|/Volumes|/home|/private/tmp|/tmp)/[^\s`|)]*|~/[^\s`|)]*")

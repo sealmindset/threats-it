@@ -41,7 +41,10 @@ More detail: [docs/overview.md](docs/overview.md).
 | `/threats-it <feed> --no-ai` | Everything, with the AI part of the vendor assessment left out |
 | `/threats-it <feed> --no-ir` | Everything, without the incident-response answers for the SOC analyst |
 | `/threats-it <feed> --no-dm` | Everything, without the messages for the CSIRT channel |
+| `/threats-it <feed> --no-ndr` | Everything, without the ExtraHop network detection search |
 | `/threats-it --ir <project>` | The incident-response answers for an earlier project, from its evidence |
+| `/threats-it <feed> --ndr` | Only the ExtraHop network detection search, for the indicators in the feed |
+| `/threats-it --ndr <project>` | Only the ExtraHop network detection search, for an earlier project's indicators |
 | `/threats-it chains` | What your low and informational findings add up to, no feed |
 | `/threats-it refresh <project>` | An earlier project again, on today's facts |
 | `/threats-it update` | Updates the skill and does nothing else |
@@ -60,6 +63,7 @@ value runs to the next flag, so quotes are optional.
 /threats-it --tpra example-vendor.com
 /threats-it --tpra example-vendor.com --ai
 /threats-it https://example.com/advisory --no-ir
+/threats-it https://example.com/advisory --ndr
 ```
 
 - **The subject and the vendor come from the feed.** The model is of the product the feed is mainly about, and
@@ -83,6 +87,11 @@ value runs to the next flag, so quotes are optional.
   by area (the attack, post-incident hygiene, still open) so the list reads as leads for the teams that own them.
   Evidence clocks stay out of the messages. Once you record what you posted, `CSIRT.md` gives the CSIRT team the
   record behind each one and where to verify it. `--no-dm` leaves them out.
+- **ExtraHop is searched when it is set up.** When an ExtraHop appliance is set up for the skill, every threat run
+  searches its detections, devices and connection records for the feed's indicators, read-only, and writes `ndr.md`
+  (every detection and device by id, what could not be read and what closes it) and `ndr-brief.md` (the same in plain
+  English). When it is not set up, the run says so and the documents say "not searched", never "nothing found".
+  `--no-ndr` leaves it out; `--ndr` runs only it.
 - **The briefing is the CEO page**: should you be concerned, what this is about, impact and blast radius, resolved
   or still under investigation and why, whether outside help is needed, what was considered and found, and what is
   not claimed, one or two lines each, agreeing with `ir.md`. The detail (attacker behaviours, the VEX table, the
@@ -103,6 +112,7 @@ Each run is a project folder of Markdown documents, each with its PDF in `dist/`
 | `technical.md` | Engineers: the full briefing first (behaviours, VEX table), then method, attack chains, every search and its result, exposure, detection coverage, gaps |
 | `appendix.md` | The names and identifiers behind every count, generated |
 | `ir.md`, `ir-brief.md` | The incident-response answers: for the SOC analyst, and in plain English |
+| `ndr.md`, `ndr-brief.md` | The ExtraHop network detection search: by detection and device id, and in plain English |
 | `dm.md`, `CSIRT.md` | The messages for the CSIRT channel, drafted for you to post; then, for the CSIRT team, the record behind each posted one and where to verify it |
 | `threat-model.md`, `threats-and-verdicts.md`, `leverage-and-coverage.md` | The threat model, when a subject was modelled |
 | `tpra.md`, `vendor-questions.md`, `conditions.md` | The vendor assessment, when a vendor was assessed |

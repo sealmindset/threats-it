@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.17.0 -- 2026-12-10
+
+`--ndr` and `--no-ndr` (owner, 2026-12-10: "is there a flag --ndr / --no-ndr to run just the only the ExtraHop part,
+not the whole run (--ndr). But run ExtraHop as default with the rest of the threat hunt. And --no-ndr to not run it at
+all").
+
+- **By default** a threat-feed run searches ExtraHop (phase 5e) whenever it is set up: `~/.claude/threats-it/extrahop.json`,
+  or `EXTRAHOP_URL` and a key. In 1.16.0 it ran only when the profile named an appliance. Not set up: one line says
+  so, `extrahop.py` records `{"set_up": false}` (no path in it), and the table of what ran and the documents say
+  network detection was not searched, never that nothing was found.
+- **`--no-ndr`** leaves it out; every place its result would be says it was skipped.
+- **`<feed> --ndr`** runs only the ExtraHop search for the feed's indicators (scaffold, archive, extract, search,
+  write); **`--ndr <project>`** does it for an earlier project's indicators. `--ndr` goes with a feed or a project and
+  nothing else; never with `--no-ndr`.
+- New `ndr_build.py` writes `ndr.md` (every detection and device naming an indicator by id, every read with its
+  status, what was not assessed and what closes it, how many detections in the window are assigned to no one) and
+  `ndr-brief.md` (the same in plain English, every figure from `ndr.md`). No user or device name is printed.
+- New `check_ndr.py`: the two documents are exactly what the script writes, one set of figures, the brief names its
+  companion, no names, no local references. `build.sh` runs both, renders `dist/ndr.pdf` and `dist/ndr-brief.pdf`, and
+  in a `--ndr` project skips the report-pair and references checks (there is no pair, and the pair makes up no ids).
+- `what_ran.py`: the table of what ran carries the ExtraHop rows (detections, devices, records), "not set up" included.
+- New `references/ndr.md`; the skill, help, README, overview, `tenant-assessment.md`, `report-standard.md` and
+  `fact-check.md` (item 16) describe it. The ExtraHop stand-in moved to `tests/stand-in/extrahop_standin.py`, shared
+  by `test-threats-it-extrahop.sh` and the new `test-threats-it-ndr.sh`.
+
 ## 1.16.0 -- 2026-12-10
 
 Network detection and response: ExtraHop (owner, 2026-12-10: "let's add that to our ability from an NDR perspective").

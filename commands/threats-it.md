@@ -1,7 +1,7 @@
 ---
 name: threats-it
-description: Turn any threat feed — a threat-brief or advisory URL, pasted article, CVE list, IOC list or incident write-up — into a verified, organisation-specific assessment. Archives sources raw, verifies every CVE against MSRC/CISA KEV/NVD/vendor advisories, maps each attack into ATT&CK-verified attack chains with stage-by-stage flow diagrams, hunts the IOCs and behaviours read-only in the Microsoft tenant (Graph, Log Analytics, Resource Graph), measures Sentinel detection coverage, writes VEX statements (plus OpenVEX), and ships the leadership briefing + technical companion + generated appendix as Markdown and PDF, closed by an independent fact-check. Also builds a threat model of a subject (`/threats-it model <subject>`): every threat it could face, and for each one whether the organisation's own copy is susceptible, decided only by read-only evidence. A threat-feed run does all of these by default, and answers the incident-response questions for the SOC analyst in `ir.md`: YES, NO or NOT PROVEN, each with where to look in our own systems and what to expect there, each NOT PROVEN with the access that would settle it, with the same answers in plain English in `ir-brief.md` (`--no-model`, `--no-tpra` and `--no-ir` skip a part; `/threats-it --ir <project>` adds the answers to an earlier project; `/threats-it help` lists every form). And a third-party risk assessment of one vendor (`/threats-it --tpra <vendor>`): its incidents, how it handles data and access, who it depends on, rated by area on evidence, with questions for the vendor and conditions for using it; when the vendor's solution uses AI, thirty AI criteria are answered too (`--ai`, `--no-ai`). Only when the user asks -- they run /threats-it, or ask "does this threat affect us", "do we have IOCs for X", "VEX for this advisory", "attack chain for CVE-X", "threat model for X", "vendor risk assessment for X" -- never start it on your own.
-argument-hint: "<feed> [--model <subject>] [--tpra <vendor>] [--no-model] [--no-tpra] [--ai | --no-ai] [--no-ir] [--no-dm] | model <subject> | --tpra <vendor> [--ai | --no-ai] | --ir <project> [--no-dm] | chains | refresh <project> | update | help"
+description: Turn any threat feed — a threat-brief or advisory URL, pasted article, CVE list, IOC list or incident write-up — into a verified, organisation-specific assessment. Archives sources raw, verifies every CVE against MSRC/CISA KEV/NVD/vendor advisories, maps each attack into ATT&CK-verified attack chains with stage-by-stage flow diagrams, hunts the IOCs and behaviours read-only in the Microsoft tenant (Graph, Log Analytics, Resource Graph), measures Sentinel detection coverage, writes VEX statements (plus OpenVEX), and ships the leadership briefing + technical companion + generated appendix as Markdown and PDF, closed by an independent fact-check. Also builds a threat model of a subject (`/threats-it model <subject>`): every threat it could face, and for each one whether the organisation's own copy is susceptible, decided only by read-only evidence. A threat-feed run does all of these by default, and answers the incident-response questions for the SOC analyst in `ir.md`: YES, NO or NOT PROVEN, each with where to look in our own systems and what to expect there, each NOT PROVEN with the access that would settle it, with the same answers in plain English in `ir-brief.md` (`--no-model`, `--no-tpra`, `--no-ir` and `--no-ndr` skip a part; `/threats-it --ir <project>` adds the answers to an earlier project; when an ExtraHop appliance is set up its network detections are searched too, and `--ndr` runs only that search; `/threats-it help` lists every form). And a third-party risk assessment of one vendor (`/threats-it --tpra <vendor>`): its incidents, how it handles data and access, who it depends on, rated by area on evidence, with questions for the vendor and conditions for using it; when the vendor's solution uses AI, thirty AI criteria are answered too (`--ai`, `--no-ai`). Only when the user asks -- they run /threats-it, or ask "does this threat affect us", "do we have IOCs for X", "VEX for this advisory", "attack chain for CVE-X", "threat model for X", "vendor risk assessment for X" -- never start it on your own.
+argument-hint: "<feed> [--model <subject>] [--tpra <vendor>] [--no-model] [--no-tpra] [--ai | --no-ai] [--no-ir] [--no-dm] [--no-ndr] | <feed> --ndr | --ndr <project> | model <subject> | --tpra <vendor> [--ai | --no-ai] | --ir <project> [--no-dm] | chains | refresh <project> | update | help"
 allowed-tools:
   - Read
   - Write
@@ -32,19 +32,20 @@ every claim is no broader than what was measured. Support files live in `~/.clau
 "refresh <project>", or `chains` (no feed: what the organisation's low and informational findings add up to,
 `references/finding-chains.md`), or `model <subject>` (no feed: a threat model of one of the organisation's
 systems or of a named technology, `references/threat-model.md`), or `--tpra <vendor>` with optional links or notes (no feed: a third-party risk
-assessment of one vendor, `references/tpra.md`), or `--ir <project>` (no feed: the incident-response answers for an earlier project, from its evidence, `references/ir.md`, and the messages for the CSIRT channel drawn from them, `references/dm.md`), or `update` (no feed: update this skill, the step below), or `help` (show how to run it, the step below). If nothing is given, ask for the threat source (one question).
+assessment of one vendor, `references/tpra.md`), or `--ir <project>` (no feed: the incident-response answers for an earlier project, from its evidence, `references/ir.md`, and the messages for the CSIRT channel drawn from them, `references/dm.md`), or `<feed> --ndr` (only the ExtraHop network detection search, for the feed's indicators: the `ndr` step below), or `--ndr <project>` (the same for an earlier project's indicators), or `update` (no feed: update this skill, the step below), or `help` (show how to run it, the step below). If nothing is given, ask for the threat source (one question).
 
 **A threat feed runs all four parts by default:** the analysis of the feed, a threat model (phase 5c), a vendor assessment (phase 5d) and the incident-response answers (phase 7b) with the messages for the CSIRT channel drawn from them (phase 7c), in one project. Flags only name a part's target or switch a part off.
 - **What is modelled and who is assessed comes from the feed:** the model is of the product the feed is mainly about, and the assessment is of that product's vendor. Every other product and vendor the feed names is listed, not dropped, with the command that covers it.
 - **Unclear means ask, once, before anything starts:** the feed is about several products equally, names none, or the product has no vendor to assess (the organisation's own system, a community project). One question, with what was found; never a guess.
-- **Say what was chosen before starting,** in one line: the subject, the vendor and its domains, that the vendor's public systems get passive lookups only, whether the AI part of the vendor assessment runs, whether the incident-response answers and the messages are written, and that `--no-model`, `--no-tpra`, `--no-ai`, `--no-ir` or `--no-dm` skips a part.
+- **Say what was chosen before starting,** in one line: the subject, the vendor and its domains, that the vendor's public systems get passive lookups only, whether the AI part of the vendor assessment runs, whether the incident-response answers and the messages are written, whether ExtraHop is searched (set up or not), and that `--no-model`, `--no-tpra`, `--no-ai`, `--no-ir`, `--no-dm` or `--no-ndr` skips a part.
 - `--model <subject>` names the subject yourself, whether or not the feed names it. `--tpra <vendor>` names the vendor yourself. A flag's value runs to the next flag.
 - `--no-model` skips the threat model. `--no-tpra` skips the vendor assessment and every lookup of the vendor. A part that was skipped is said to be skipped, with the flag, where its result would be.
 - **The vendor assessment's AI part runs by default** (`references/tpra-ai.md`): it settles from evidence whether the vendor's solution uses AI and, when it does, answers thirty criteria (the data it needs, how data moves and whose secrets, whose AI and which models, training on our data and onward sharing, wrong answers, drift and escalation, assurance and terms). `--ai` says the solution uses AI, so every criterion is answered even when public material does not show it. `--no-ai` skips the AI part.
 - **The incident-response answers are written by default** (`ir.md`, `references/ir.md`), for a security operations analyst who needs black and white: the questions in `references/ir-questions.json` (is it real, are we exposed, exploited, compromised, was data taken, were secrets exposed and used, did it spread or persist, is it contained, is evidence about to expire, would we see it again, are related alerts untriaged), each answered YES, NO or NOT PROVEN. YES and NO carry proof the analyst can re-run (a saved read, a hashed file, an incident number, an object id, a paste-ready query keyed on ids); NO only when a search of the whole scope came back empty or a measured fact rules YES out; NOT PROVEN names the exact right or log needed, who grants it, why it is missing and what it would prove. The same answers go into `ir-brief.md` in plain English for readers with no technical background: a cover page (what happened, how our systems connect to it), then for each answer what it means and why it matters, ahead of the proof. `--no-ir` skips both. `--ir <project>` writes them for an earlier project, closing the gaps it can read-only first.
 - **The messages for the CSIRT channel are drafted by default** (`dm.md`, `references/dm.md`), from the incident-response answers: one lead per message, as a flag ("Should be triaged to answer ...") or a precaution ("... should be ... as a precaution, in case ..."), plain text in the analyst's voice, opened by a lead-in that counts the messages by area (could tell us more about the attack, post-incident hygiene, still leaves us open) so the list reads as leads for the teams that own them, never as their job done for them. Evidence clocks and preservation are the security operations team's to raise: never a message, listed in `dm.md` for the analyst's visibility. The skill never posts, sends or contacts anyone. Once the analyst says what was posted, it is recorded word for word in `data/curated/dm-sent.json` and the build writes `CSIRT.md` for the CSIRT team: the record behind each part, where to look and what to expect, by label and object id. `--no-dm` skips them; `--no-ir` skips them too.
+- **Network detection (ExtraHop) runs by default when it is set up** (phase 5e, `references/ndr.md`): set up means `~/.claude/threats-it/extrahop.json` (or `EXTRAHOP_URL` and a key) is there. The feed's indicators are searched in ExtraHop's detections, devices and connection records, read-only, and `ndr.md` and `ndr-brief.md` are written. Not set up: one line says so, `extrahop.py` records it, and the documents say network detection was not searched, never that nothing was found. `--no-ndr` skips it; `--ndr` runs only it.
 - With no feed: `model <subject>`, `--tpra <vendor>`, or both together (`--model <subject> --tpra <vendor>`, one project, no analysis). A bare name that is neither a feed nor after a flag: ask what it is (one question).
-- The flags do not go with `chains`, `refresh`, `update` or `help`, and `--no-model` does not go with `--model` (nor `--no-tpra` with `--tpra`, nor `--no-ai` with `--ai`, nor `--no-ir` with `--ir`). `--ir <project>` goes with nothing but `--no-dm`, `--no-ir` only with a feed, and `--no-dm` only with a feed or `--ir <project>`. `--ai` and `--no-ai` go only with a vendor assessment: not with `--no-tpra`, and not in a run that assesses no vendor (`model <subject>` alone). Say so and stop, nothing started.
+- The flags do not go with `chains`, `refresh`, `update` or `help`, and `--no-model` does not go with `--model` (nor `--no-tpra` with `--tpra`, nor `--no-ai` with `--ai`, nor `--no-ir` with `--ir`, nor `--no-ndr` with `--ndr`). `--ndr` goes with a feed or a project and nothing else; `--no-ndr` only with a feed. `--ir <project>` goes with nothing but `--no-dm`, `--no-ir` only with a feed, and `--no-dm` only with a feed or `--ir <project>`. `--ai` and `--no-ai` go only with a vendor assessment: not with `--no-tpra`, and not in a run that assesses no vendor (`model <subject>` alone). Say so and stop, nothing started.
 
 <step name="help">
 
@@ -65,7 +66,10 @@ assessment of one vendor, `references/tpra.md`), or `--ir <project>` (no feed: t
 | `/threats-it <feed> --no-ai` | Everything, with the AI part of the vendor assessment left out |
 | `/threats-it <feed> --no-ir` | Everything, without the incident-response answers for the SOC analyst |
 | `/threats-it <feed> --no-dm` | Everything, without the messages for the CSIRT channel |
+| `/threats-it <feed> --no-ndr` | Everything, without the ExtraHop network detection search |
 | `/threats-it --ir <project>` | The incident-response answers for an earlier project, from its evidence |
+| `/threats-it <feed> --ndr` | Only the ExtraHop network detection search, for the indicators in the feed |
+| `/threats-it --ndr <project>` | Only the ExtraHop network detection search, for an earlier project's indicators |
 | `/threats-it chains` | What your low and informational findings add up to, no feed |
 | `/threats-it refresh <project>` | An earlier project again, on today's facts |
 | `/threats-it update` | Updates the skill and does nothing else |
@@ -84,6 +88,7 @@ value runs to the next flag, so quotes are optional.
 /threats-it --tpra example-vendor.com
 /threats-it --tpra example-vendor.com --ai
 /threats-it https://example.com/advisory --no-ir
+/threats-it https://example.com/advisory --ndr
 ```
 
 - **The subject and the vendor come from the feed.** The model is of the product the feed is mainly about, and
@@ -107,6 +112,11 @@ value runs to the next flag, so quotes are optional.
   by area (the attack, post-incident hygiene, still open) so the list reads as leads for the teams that own them.
   Evidence clocks stay out of the messages. Once you record what you posted, `CSIRT.md` gives the CSIRT team the
   record behind each one and where to verify it. `--no-dm` leaves them out.
+- **ExtraHop is searched when it is set up.** When an ExtraHop appliance is set up for the skill, every threat run
+  searches its detections, devices and connection records for the feed's indicators, read-only, and writes `ndr.md`
+  (every detection and device by id, what could not be read and what closes it) and `ndr-brief.md` (the same in plain
+  English). When it is not set up, the run says so and the documents say "not searched", never "nothing found".
+  `--no-ndr` leaves it out; `--ndr` runs only it.
 - **The briefing is the CEO page**: should you be concerned, what this is about, impact and blast radius, resolved
   or still under investigation and why, whether outside help is needed, what was considered and found, and what is
   not claimed, one or two lines each, agreeing with `ir.md`. The detail (attacker behaviours, the VEX table, the
@@ -116,6 +126,18 @@ value runs to the next flag, so quotes are optional.
   ids, the console path, or a public source's URL and the day it was read.
 - **The threat model starts with "Where to start"**: the few projects that remove the most threats, in the
   order to fund them, so the reader does not face the whole list first.
+
+</step>
+
+<step name="ndr">
+
+**When the input is `<feed> --ndr` or `--ndr <project>`: only the ExtraHop network detection search runs** (`references/ndr.md`). No CVE check, attack chain, tenant hunt, threat model, vendor assessment, VEX, incident-response answers or messages.
+
+1. **Set up first.** Run `extrahop.py <scratch dir> access` before making anything. Exit 2 "NOT SET UP" or "REFUSED": say so with what to give (`~/.claude/threats-it/extrahop.json`: url, ca_file, key_file, and pin_sha256 only for an expired certificate its owner confirmed) and stop, no project made.
+2. **The indicators.** With a feed: phase 0 (scaffold), phase 1 (archive the source) and phase 2 (extract), then write the project's `ioc.json` as phase 5 does. With a project: its newest `ioc.json`; none there, say so and stop.
+3. **Search.** `extrahop.py data/raw/ndr-<today> access`, then `extrahop.py data/raw/ndr-<today> hunt <ioc.json>` (the window: the indicators' `window_start`, else the last 30 days). Follow "A failed query is not a result": exit 4 goes on, exit 3 stops and asks.
+4. **Write.** `data/derived/ndr-head.json` (title, as of, feed: where the indicators came from, in words a reader can follow), then `scripts/build.sh`: it runs `ndr_build.py` and `check_ndr.py` and renders `dist/ndr.pdf` and `dist/ndr-brief.pdf`. No report pair is written or checked.
+5. **Fact-check** (phase 8, item 16 of `references/fact-check.md`), commit locally, and tell the user the verdict line, what needs a person to confirm it, and what was not assessed with what closes it.
 
 </step>
 
@@ -149,7 +171,7 @@ The update downloads and runs the installer from the repository's main branch, a
 </step>
 
 **Output (in `${THREATS_IT_HOME:-~/threat-briefs}/<YYYY-MM-DD>-<slug>/`, a local git repo, never pushed and never in a folder that syncs to the cloud):**
-`briefing.md` + `technical.md` + generated `appendix.md`, `threat-model.md` + `threats-and-verdicts.md` + `leverage-and-coverage.md` (and `what-the-model-revealed.md` when beliefs were put to it) when a subject was modelled, `tpra.md` + `vendor-questions.md` + `conditions.md` when a vendor was assessed, `ir.md` + `ir-brief.md` (the incident-response answers, for the SOC analyst and in plain English) unless `--no-ir`, `dm.md` (the messages for the CSIRT channel, drafts) unless `--no-ir` or `--no-dm`, and `CSIRT.md` once a message is recorded as posted,
+`briefing.md` + `technical.md` + generated `appendix.md`, `threat-model.md` + `threats-and-verdicts.md` + `leverage-and-coverage.md` (and `what-the-model-revealed.md` when beliefs were put to it) when a subject was modelled, `tpra.md` + `vendor-questions.md` + `conditions.md` when a vendor was assessed, `ir.md` + `ir-brief.md` (the incident-response answers, for the SOC analyst and in plain English) unless `--no-ir`, `ndr.md` + `ndr-brief.md` (the ExtraHop network detection search) when ExtraHop was searched, `dm.md` (the messages for the CSIRT channel, drafts) unless `--no-ir` or `--no-dm`, and `CSIRT.md` once a message is recorded as posted,
 `dist/*.pdf` for each (portrait, with any table too wide for a portrait page on a landscape page of its own: Letter, or 11x17 when Letter is too narrow), `dist/openvex.json`, all evidence in `data/`, build scripts in `scripts/`. Optionally a covering-email draft in the reply.
 
 **Organisation profile:** `${THREATS_IT_PROFILE:-~/.claude/threats-it/environment.md}` — tenant, workspaces, known
@@ -198,6 +220,8 @@ and `weasyprint` for PDFs. No tenant access → run phases 0–4 and 6–9 as a 
 | `agent_origins.py <dir> [--days N]` | Where each AI agent identity came from: a person, a product, a platform or unknown, on a record and never on a name; what would settle the rest. People's names go in `appendix.md` only (`--names-outside <project>` checks) |
 | `findings_sources.py <dir> [--since D]` | Findings the organisation's tools already hold, every rating: Secure Score, Defender for Cloud assessments, Defender XDR alerts and incidents, AuditGitHub (`AUDITGITHUB_API_URL` / `AUDITGITHUB_API_KEY`); each source saved with its status |
 | `extrahop.py <dir> access \| hunt ioc.json [--since D --until D]` | Network detection and response (NDR): read-only ExtraHop REST API reads (GET, and POST only to its search endpoints). `access`: the appliance's version, networks, threat collections, and what the key can search. `hunt`: every detection in the window (paged), those naming an IOC, devices with an IOC address, and flow, DNS and HTTP records naming one when the appliance holds records; records kept in RevealX 360 (HTTP 422) are NOT ASSESSED (exit 4), closed by RevealX 360 REST API access. Settings from `EXTRAHOP_*` or `~/.claude/threats-it/extrahop.json` (local, never committed); an expired appliance certificate is used only when it is the pinned one (`EXTRAHOP_PIN_SHA256`), and the key is sent only after that check |
+| `ndr_build.py <project>` | Network detection: writes `ndr.md` (every detection and device naming an indicator by id, every read with its status, what was not assessed and what closes it, the rest of the window) and `ndr-brief.md` (the same in plain English) from `data/derived/ndr-head.json` and the newest `data/raw/ndr-*/`; no user or device name is printed |
+| `check_ndr.py <project>` | Network detection: the two documents are exactly what `ndr_build.py` writes, every figure in the brief is in `ndr.md`, the brief names its companion, no user or device name and no local reference |
 | `check_paths.py <project>` | Paths built from small findings: every link in evidence and confirmed, status "not exercised" unless a person's test record says otherwise, a break and a test plan per path |
 | `model_build.py <project>` | Threat model: puts `model.json` together from `model-head.json` and one small file per card in `data/derived/threats/`, and writes `threat-model.md` (the cards), `threats-and-verdicts.md` (the table) and `leverage-and-coverage.md` from it; a card file that was cut off is named and nothing is left from the earlier run |
 | `vendor_lookup.py <domain> <outdir>` | Vendor assessment: the passive lookups allowed against a vendor's own domain, once each (DNS, TLS certificate, home page headers, `security.txt`); no redirect followed, nothing retried; a lookup that did not answer is named and the script exits 3 |
@@ -298,7 +322,7 @@ the profile) is never a chain, an indicator or a finding: `references/tenant-ass
 
 **5 — Organisation assessment (read-only).** After each script follow "A failed query is not a result" above: exit 4
 names workspaces with no access and the run goes on; exit 3 stops and asks before the next one (a `STOP:` line about the account's role has its own two answers, above). Follow `references/tenant-assessment.md`: `tenant_access.py` →
-`ioc.json` → `hunt.py` (+ `hunt_web.py` for web-borne threats; + `extrahop.py access` then `extrahop.py hunt` when the profile names an ExtraHop appliance) → `presence.json` + `exposure.py` (with the MSRC fix map for any exploited Windows CVE) →
+`ioc.json` → `hunt.py` (+ `hunt_web.py` for web-borne threats; + phase 5e, ExtraHop, unless `--no-ndr`) → `presence.json` + `exposure.py` (with the MSRC fix map for any exploited Windows CVE) →
 `chains.json` + `sentinel_coverage.py` → targeted follow-ups (a project `scripts/tenant/collect.py` for anything the
 standard scripts do not reach, such as runtime versions or web-server logs). Copy outputs to
 `data/raw/tenant-<date>/`; after any follow-up re-run the whole snapshot. Derive `data/derived/<org>.json` with a
@@ -356,6 +380,8 @@ go one per criterion in `data/derived/tpra/ai/`). A run that
 stopped goes on from the files on disk. Never scan or test anything of the vendor's, never send the questions to
 the vendor, never say whether to use the vendor, and never publish without the ask in that reference.
 
+**5e — Network detection (ExtraHop).** In every threat-feed run unless `--no-ndr` was given; in a `--ndr` run it is the run (the `ndr` step). Follow `references/ndr.md`: `extrahop.py data/raw/ndr-<date> access`, then `extrahop.py data/raw/ndr-<date> hunt ioc.json` over the hunt's window. Not set up (exit 2, "NOT SET UP"): say so in one line and go on; the table of what ran shows it as not assessed, and the documents say network detection was not searched. Then write `data/derived/ndr-head.json`; the build writes `ndr.md` and `ndr-brief.md` and `check_ndr.py` holds them to the evidence. What ExtraHop holds is a finding of this run like any other: an indicator it names is reported in `technical.md` and the incident-response answers, by detection and device id. With `--no-ndr`, every place its result would be says "skipped (`--no-ndr`)".
+
 **6 — VEX.** One statement per product × item, following `references/vex.md`; write `data/derived/vex.json` from
 the assess script; `openvex.py` renders and validates it.
 
@@ -412,5 +438,6 @@ environment.
   what it needs and who grants it, and its figures are the companion's.
 - Unless `--no-ir` or `--no-dm`: `check_dm.py` passes; every message raises an answer, carries its record and is in
   the analyst's form; no evidence clock is a message; nothing was posted by the run.
-- Markdown and PDFs for briefing, technical companion and appendix (and `ir.md`, `ir-brief.md`) in `dist/`.
+- Unless `--no-ndr`: ExtraHop was searched and `check_ndr.py` passes, or "not set up" is recorded and both documents say network detection was not searched.
+- Markdown and PDFs for briefing, technical companion and appendix (and `ir.md`, `ir-brief.md`, `ndr.md`, `ndr-brief.md`) in `dist/`.
 - Fact-check findings applied; commit made; the user told what is time-sensitive (retention clocks, KEV deadlines).

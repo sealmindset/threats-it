@@ -29,7 +29,8 @@ proof that nothing happened (ExtraHop sees only the traffic its sensors are plac
 
 Exit 0: everything answered. 3: a read failed for a reason a re-run may fix (stop and ask). 4: something could not be
 read for lack of access or because it is kept elsewhere (named, with what closes it; the run continues).
-2: not set up (no URL or key) or a certificate that fails its check; nothing was sent.
+2: not set up (no URL or key: extrahop-access.json, or extrahop-summary.json for hunt, says {"set_up": false} and why,
+so the table of what ran shows ExtraHop as not searched) or a certificate that fails its check; nothing was sent.
 """
 import argparse
 import datetime as dt
@@ -58,6 +59,13 @@ class Refused(Exception):
     pass
 
 
+class NotSetUp(Exception):
+    """missing: what was not given (no path: it is recorded, and a published document may quote it); where: where to give it."""
+    def __init__(self, missing, where):
+        super().__init__(f"{missing} not given ({where})")
+        self.missing = missing
+
+
 # ---- settings and the connection --------------------------------------------------------------------------------
 def settings():
     p = os.path.expanduser(os.environ.get("THREATS_IT_EXTRAHOP", "~/.claude/threats-it/extrahop.json"))
@@ -72,13 +80,11 @@ def settings():
          "pin": re.sub(r"[^0-9a-f]", "", (os.environ.get("EXTRAHOP_PIN_SHA256") or cfg.get("pin_sha256") or "").lower())}
     missing = [n for n, v in (("EXTRAHOP_URL (url)", s["url"]), ("EXTRAHOP_API_KEY (key_file)", s["key"])) if not v]
     if missing:
-        print(f"NOT SET UP: {', '.join(missing)} not given (environment, or {p}). Nothing was sent.")
-        sys.exit(2)
+        raise NotSetUp(", ".join(missing), f"environment, or {p}")
     u = urllib.parse.urlsplit(s["url"])
     s["scheme"], s["host"], s["port"] = u.scheme, u.hostname, u.port
     if u.scheme != "https" and not (u.scheme == "http" and u.hostname in ("127.0.0.1", "localhost")):
-        print(f"REFUSED: {s['url']} is not https; the key would travel in the clear. Nothing was sent.")
-        sys.exit(2)
+        raise Refused(f"{s['url']} is not https; the key would travel in the clear.")
     return s
 
 
@@ -220,7 +226,8 @@ def access(od, s):
     }
     summary = {"appliance": {k: info.get(k) for k in ("platform", "version")} if isinstance(info, dict) else None,
                "threat_collections": len(tc) if isinstance(tc, list) else None,
-               "can_read": {k: v is not None for k, v in probes.items()}, "not_assessed": _not_assessed}
+               "can_read": {k: v is not None for k, v in probes.items()}, "not_assessed": _not_assessed,
+               "set_up": True, "failed_queries": C.failures()}
     with open(os.path.join(od, "extrahop-access.json"), "w", encoding="utf-8") as f:
         json.dump(summary, f, indent=1)
     if summary["appliance"]:
@@ -294,7 +301,8 @@ def hunt(od, s, ioc_path, since, until):
     summary = {"window": {"from": since, "until": until}, "detections": len(dets), "detections_complete": done,
                "ioc_detections": len(ioc_dets), "ioc_devices": len(devs), "devices_complete": devs_done,
                "records": rec_state, "ioc_records": len(recs),
-               "terms": {"ips": len(ips), "ip_prefixes": len(prefixes), "other": len(other)}, "not_assessed": _not_assessed}
+               "terms": {"ips": len(ips), "ip_prefixes": len(prefixes), "other": len(other)}, "not_assessed": _not_assessed,
+               "set_up": True, "failed_queries": C.failures()}
     with open(os.path.join(od, "extrahop-summary.json"), "w", encoding="utf-8") as f:
         json.dump(summary, f, indent=1)
     print(f"ExtraHop {since} to {until}: {len(dets)} detections{'' if done else ' (NOT complete)'}, {len(ioc_dets)} naming an "
@@ -312,8 +320,18 @@ def main():
     a = ap.parse_args()
     if a.command == "hunt" and not a.ioc:
         ap.error("hunt needs <ioc.json>")
-    s = settings()
     os.makedirs(a.outdir, exist_ok=True)
+    try:
+        s = settings()
+    except NotSetUp as e:   # recorded, so the table of what ran says ExtraHop was not searched and why
+        with open(os.path.join(a.outdir, "extrahop-access.json" if a.command == "access" else "extrahop-summary.json"), "w",
+                  encoding="utf-8") as f:
+            json.dump({"set_up": False, "why": f"{e.missing} not given"}, f, indent=1)
+        print(f"NOT SET UP: {e}. Nothing was sent.")
+        sys.exit(2)
+    except Refused as e:
+        print(f"REFUSED: {e} Nothing was sent.")
+        sys.exit(2)
     try:
         access(a.outdir, s) if a.command == "access" else hunt(a.outdir, s, a.ioc, a.since, a.until)
     except Refused as e:

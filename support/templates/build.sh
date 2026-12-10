@@ -6,7 +6,11 @@ set -eu
 cd "$(dirname "$0")/.."
 SKILL="${THREATS_IT:-$HOME/.claude/threats-it-support}"
 # Whatever step fails below, no PDF or OpenVEX file from an earlier run may be left looking like this run's result.
-rm -f dist/briefing.pdf dist/technical.pdf dist/appendix.pdf dist/test-plan.pdf dist/threat-model.pdf dist/threats-and-verdicts.pdf dist/leverage-and-coverage.pdf dist/what-the-model-revealed.pdf dist/leverage-appendix.pdf dist/tpra.pdf dist/vendor-questions.pdf dist/conditions.pdf dist/ir.pdf dist/ir-brief.pdf dist/dm.pdf dist/CSIRT.pdf dist/openvex.json
+rm -f dist/briefing.pdf dist/technical.pdf dist/appendix.pdf dist/test-plan.pdf dist/threat-model.pdf dist/threats-and-verdicts.pdf dist/leverage-and-coverage.pdf dist/what-the-model-revealed.pdf dist/leverage-appendix.pdf dist/tpra.pdf dist/vendor-questions.pdf dist/conditions.pdf dist/ir.pdf dist/ir-brief.pdf dist/dm.pdf dist/CSIRT.pdf dist/ndr.pdf dist/ndr-brief.pdf dist/openvex.json
+NDR_ONLY=
+if [ -f data/derived/ndr-head.json ] && [ ! -f briefing.md ] && [ ! -f technical.md ] && [ ! -f data/derived/model-head.json ] && [ ! -f data/derived/tpra-head.json ]; then
+  NDR_ONLY=1   # an --ndr run: ndr.md and ndr-brief.md only. They make up no ids and relate to no framework: no references to write or check
+fi
 
 # Project-specific derivation steps (create these per threat; each reads data/raw and writes data/derived)
 for step in scripts/extract.py scripts/assess.py scripts/appendix.py; do
@@ -35,12 +39,15 @@ fi
 if [ -f data/derived/dm-head.json ]; then  # the messages for the CSIRT channel (references/dm.md): drafted from the answers, never posted; CSIRT.md once one is recorded as posted
   python3 -I "$SKILL/scripts/dm_build.py" .
 fi
+if [ -f data/derived/ndr-head.json ]; then  # network detection (ExtraHop): ndr.md and ndr-brief.md from the newest data/raw/ndr-*/ (extrahop.py)
+  python3 -I "$SKILL/scripts/ndr_build.py" .
+fi
 # What the run's own ids mean and which published frameworks it relates to: written from the derived data into
 # data/derived/references.json and technical.md (the model and the vendor assessment got theirs above).
-python3 -I "$SKILL/scripts/refs_build.py" .
-if { [ -f data/derived/model.json ] || [ -f data/derived/tpra-head.json ]; } && [ ! -f briefing.md ] && [ ! -f technical.md ]; then
-  # A `model` or `--tpra` run writes its own documents and no report pair (references/report-standard.md): there is no pair to check.
-  echo "no briefing.md or technical.md: a threat model or a vendor assessment on its own, no report pair to check"
+[ -n "$NDR_ONLY" ] || python3 -I "$SKILL/scripts/refs_build.py" .
+if { [ -f data/derived/model.json ] || [ -f data/derived/tpra-head.json ] || [ -f data/derived/ndr-head.json ]; } && [ ! -f briefing.md ] && [ ! -f technical.md ]; then
+  # A `model`, `--tpra` or `--ndr` run writes its own documents and no report pair (references/report-standard.md): there is no pair to check.
+  echo "no briefing.md or technical.md: a threat model, a vendor assessment or a network detection search on its own, no report pair to check"
 else
   # The one table of what ran, written into technical.md from the run's own files; check_pair.py then holds it to them.
   python3 -I "$SKILL/scripts/what_ran.py" .
@@ -51,12 +58,15 @@ else
   fi
 fi
 
-python3 -I "$SKILL/scripts/check_refs.py" .
+[ -n "$NDR_ONLY" ] || python3 -I "$SKILL/scripts/check_refs.py" .
 if [ -f data/derived/ir-head.json ]; then  # after the pair: ir.md's figures must be in technical.md as the build left it
   python3 -I "$SKILL/scripts/check_ir.py" .
 fi
 if [ -f data/derived/dm-head.json ]; then  # each message against its record, in the analyst's form; dm.md and CSIRT.md exactly as written
   python3 -I "$SKILL/scripts/check_dm.py" .
+fi
+if [ -f data/derived/ndr-head.json ]; then  # ndr.md and ndr-brief.md exactly as written, one set of figures, no names
+  python3 -I "$SKILL/scripts/check_ndr.py" .
 fi
 python3 -I "$SKILL/scripts/agent_origins.py" --names-outside .   # a person's name from the agent trace: appendix.md only
 
@@ -68,7 +78,7 @@ mkdir -p dist
 # and says so.
 WP_PY=$(sed -n '1s/^#! *//p' "$(command -v weasyprint 2>/dev/null || echo /dev/null)")
 [ -n "$WP_PY" ] && "$WP_PY" -E -P -c 'import weasyprint' 2>/dev/null || WP_PY=python3
-for doc in briefing technical appendix test-plan threat-model threats-and-verdicts leverage-and-coverage what-the-model-revealed leverage-appendix tpra vendor-questions conditions ir ir-brief dm CSIRT; do
+for doc in briefing technical appendix test-plan threat-model threats-and-verdicts leverage-and-coverage what-the-model-revealed leverage-appendix ndr ndr-brief tpra vendor-questions conditions ir ir-brief dm CSIRT; do
   [ -f "$doc.md" ] || continue
   log=$(mktemp)
   if ! "$WP_PY" -E -P "$SKILL/scripts/pdf_build.py" "$doc.md" "dist/$doc.pdf" --css scripts/pdf.css 2>"$log" ||
