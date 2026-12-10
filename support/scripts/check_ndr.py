@@ -30,7 +30,7 @@ def figures(text):
 def names(raw):
     """User and device names in the saved reads."""
     out = set()
-    for p in glob.glob(os.path.join(raw, "extrahop_*.json")):
+    for p in glob.glob(os.path.join(raw, "extrahop_*.json")) + glob.glob(os.path.join(raw, "revealx360_*.json")):
         with open(p, encoding="utf-8") as f:
             r = json.load(f)
         stack = [r.get("result")]

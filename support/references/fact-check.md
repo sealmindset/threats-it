@@ -97,8 +97,9 @@ Check claim by claim. Flag:
 16. Network detection (ExtraHop): read `ndr.md`, `ndr-brief.md` and `data/derived/ndr.json` against the saved reads
    in the newest `data/raw/ndr-*/`. Flag as high: "none found" or "no detection names an indicator" when the
    detections were not all read, or ExtraHop was not set up or skipped; a detection or device listed that the saved
-   reads do not hold, or one they hold that is not listed; records called searched when they answered 422 or were
-   partial; a brief sentence stronger than `ndr.md` (a match told as the attack, "clean" for a search that only covers
+   reads do not hold, or one they hold that is not listed, or listed under the wrong console; records called searched
+   when they answered 422 or 403 or were partial; a console that was not searched told as clean; totals across the two
+   consoles told as separate events; a brief sentence stronger than `ndr.md` (a match told as the attack, "clean" for a search that only covers
    detections). Flag as medium: a user or device name printed; a "what closes it" that would not close the gap.
 Be adversarial and specific; skip style. Output a severity-ordered list (high/medium/low): file:line, quoted claim,
 problem, evidence. End with "checked N claims, flagged M".

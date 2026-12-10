@@ -37,6 +37,9 @@ Network detection and response (NDR): ExtraHop <platform, version> at https://<a
 certificate carries). Settings in ~/.claude/threats-it/extrahop.json, local only: url, ca_file (the CAs that sign
 its certificate), key_file (a file with EXTRAHOP_API_KEY=...), and pin_sha256 only while its certificate has
 expired and its owner has confirmed the fingerprint. Records kept on the appliance or in RevealX 360: <which>.
+RevealX 360 (ExtraHop's cloud console): <tenant>.api.cloud.extrahop.com, credential lines REVEALX360_API_ENDPOINT,
+REVEALX360_ID, REVEALX360_SECRET in the key file; privileges: <…>; Premium Investigation: <yes / no / not known>;
+TLS inspection in front of it: <none / which proxy, strict profile relaxed until the host is excluded>.
 The key's ExtraHop user and role: <…>. The key is never written into the profile, a project or a report.
 
 AuditGitHub findings: export AUDITGITHUB_API_URL=<https address of the API> and AUDITGITHUB_API_KEY from a

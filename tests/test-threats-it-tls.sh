@@ -72,6 +72,13 @@ say "no script turns certificate checking off (extrahop.py's pinned certificate 
 # certificate is exactly the pinned one. One line, proved end to end by test-threats-it-extrahop.sh.
 say "extrahop.py turns checking off on one line only, its pinned-certificate read" [ "$(grep -cE "$OFF" "$S/extrahop.py")" = 1 ]
 say "and that file has the pin rule the extrahop test proves" grep -q 'return verify_code == 10 and bool(pin) and fingerprint == pin' "$S/extrahop.py"
+# The second exception (owner, 2026-12-10, RevealX 360 behind TLS inspection): the strict X.509 profile, and only it,
+# is turned off for RevealX 360 after the strict check failed because a CA in the chain has no key usage extension. The
+# chain and the name are still checked. One line, proved end to end by test-threats-it-revealx360.sh.
+STRICT='VERIFY_X509_STRICT'
+say "only extrahop.py names the strict X.509 profile" [ "$(grep -rlE --include='*.py' "$STRICT" "$S" || true)" = "$S/extrahop.py" ]
+say "it turns it off on one line" [ "$(grep -cE "$STRICT" "$S/extrahop.py")" = 1 ]
+say "and only for RevealX 360, after the strict check failed for a CA with no key usage" grep -q 'if why != KEY_USAGE:' "$S/extrahop.py"
 own="$(grep -lE 'def tls\(' "$S"/*.py || true)"
 say "tls() is defined in _common.py and nowhere else" [ "$own" = "$S/_common.py" ]
 opens="$(grep -nE 'urlopen\(|build_opener\(' "$S"/*.py || true)"
