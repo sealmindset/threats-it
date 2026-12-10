@@ -6,7 +6,8 @@ Built only from files the run already wrote. No search is run here and nothing i
   - the newest data/raw/tenant-*/ folder: access.json and workspace_coverage.json (tenant_access.py), hunt-summary.json,
     web-hunt-summary.json, exposure.json, sentinel-coverage.json, and each one's "failed_queries"
   - every attack_ids.py output saved as data/raw/attack-ids*.json or data/curated/attack-ids*.json
-  - the newest data/raw/ndr-*/ folder (extrahop.py): extrahop-access.json and extrahop-summary.json; ExtraHop that was
+  - the newest data/raw/ndr-*/ folder (extrahop.py): extrahop-access.json and extrahop-summary.json (the appliance), and
+    revealx360-access.json and revealx360-summary.json (RevealX 360), one set of rows each; ExtraHop that was
     not set up reads "NOT ASSESSED (not set up: ...)", never missing
 The result is one of: "found something", "found nothing" (the search answered and held nothing), "FAILED (<status>)",
 or "NOT ASSESSED (<why>)". A search that failed, a workspace with no access and a partial answer never read "found
@@ -111,23 +112,25 @@ def rows(root):
             summaries.append(json.load(f))
         return summaries[-1]
 
-    xa, xs = nread("extrahop-access.json"), nread("extrahop-summary.json")
-    off = next((x for x in (xa, xs) if x and x.get("set_up") is False), None)
-    if off:
-        out["ExtraHop network detection", "ExtraHop"] = f"NOT ASSESSED (not set up: {off.get('why', 'no URL or key')})"
-    elif xs:
-        gone = {n["what"]: n for n in xs.get("not_assessed") or []}
-        out["ExtraHop detections naming an indicator", "ExtraHop"] = (
-            result(xs["ioc_detections"]) if xs["detections_complete"] else "NOT ASSESSED (the detections were not all read)")
-        if xs["terms"]["ips"]:
-            out["ExtraHop devices with an indicator address", "ExtraHop"] = (
-                result(xs["ioc_devices"]) if xs.get("devices_complete", True) else "NOT ASSESSED (not every address was searched)")
-        rec, why = xs["records"], gone.get("flow, DNS and HTTP records")
-        out["ExtraHop flow, DNS and HTTP records naming an indicator", "ExtraHop"] = (
-            result(xs["ioc_records"]) if rec == "searched"
-            else f"NOT ASSESSED ({why['status']}: {why['why']})" if why
-            else "NOT ASSESSED (partial answer: the rows that came are not all of them)" if rec == "partial"
-            else NOT_RUN if rec.startswith("not searched") else f"NOT ASSESSED ({rec})")
+    for prefix, where in (("extrahop", "ExtraHop"), ("revealx360", "RevealX 360")):   # each console, as extrahop.py saved it
+        xa, xs = nread(f"{prefix}-access.json"), nread(f"{prefix}-summary.json")
+        off = next((x for x in (xa, xs) if x and (x.get("set_up") is False or x.get("searched") is False)), None)
+        if off:
+            out["ExtraHop network detection", where] = (f"NOT ASSESSED (not set up: {off.get('why', 'no URL or key')})"
+                                                        if off.get("set_up") is False else f"NOT ASSESSED ({off.get('why')})")
+        elif xs:
+            gone = {n["what"]: n for n in xs.get("not_assessed") or []}
+            out["ExtraHop detections naming an indicator", where] = (
+                result(xs["ioc_detections"]) if xs["detections_complete"] else "NOT ASSESSED (the detections were not all read)")
+            if xs["terms"]["ips"]:
+                out["ExtraHop devices with an indicator address", where] = (
+                    result(xs["ioc_devices"]) if xs.get("devices_complete", True) else "NOT ASSESSED (not every address was searched)")
+            rec, why = xs["records"], gone.get("flow, DNS and HTTP records")
+            out["ExtraHop flow, DNS and HTTP records naming an indicator", where] = (
+                result(xs["ioc_records"]) if rec == "searched"
+                else f"NOT ASSESSED ({why['status']}: {why['why']})" if why
+                else "NOT ASSESSED (partial answer: the rows that came are not all of them)" if rec == "partial"
+                else NOT_RUN if rec.startswith("not searched") else f"NOT ASSESSED ({rec})")
     # What each script listed as not answered wins over any row above: the same search is never also "found nothing".
     for f in [f for s in summaries for f in s.get("failed_queries") or []]:
         what = "workspace (reading its tables)" if f["query"] == "workspace" else f["query"]

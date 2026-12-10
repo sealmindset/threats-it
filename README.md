@@ -21,9 +21,9 @@ compromised? data taken? contained? would we see it again?) answered YES, NO or 
 proof to re-run, every NOT PROVEN with the access or log that would settle it, and `ir-brief.md`, the same answers in
 plain English with what each means and why it matters (`--no-ir` leaves both out; `/threats-it --ir <project>` writes
 them for an earlier project).
-When an ExtraHop appliance is set up, a feed run also searches its network detections, devices and connection
-records for the feed's indicators, read-only, and writes `ndr.md` and `ndr-brief.md` (`--no-ndr` leaves that search
-out; `--ndr` runs only it, for a feed or an earlier project).
+When an ExtraHop appliance or RevealX 360, ExtraHop's cloud console, is set up, a feed run also searches each one's
+network detections, devices and connection records for the feed's indicators, read-only, and writes `ndr.md` and
+`ndr-brief.md` (`--no-ndr` leaves that search out; `--ndr` runs only it, for a feed or an earlier project).
 
 More detail: [docs/overview.md](docs/overview.md).
 
@@ -91,10 +91,11 @@ value runs to the next flag, so quotes are optional.
   by area (the attack, post-incident hygiene, still open) so the list reads as leads for the teams that own them.
   Evidence clocks stay out of the messages. Once you record what you posted, `CSIRT.md` gives the CSIRT team the
   record behind each one and where to verify it. `--no-dm` leaves them out.
-- **ExtraHop is searched when it is set up.** When an ExtraHop appliance is set up for the skill, every threat run
-  searches its detections, devices and connection records for the feed's indicators, read-only, and writes `ndr.md`
-  (every detection and device by id, what could not be read and what closes it) and `ndr-brief.md` (the same in plain
-  English). When it is not set up, the run says so and the documents say "not searched", never "nothing found".
+- **ExtraHop is searched when it is set up.** When an ExtraHop appliance, RevealX 360 (ExtraHop's cloud console) or
+  both are set up for the skill, every threat run searches each one's detections, devices and connection records for
+  the feed's indicators, read-only, and writes `ndr.md` (every detection and device by id and console, what could not
+  be read and what closes it) and `ndr-brief.md` (the same in plain English). When it is not set up, the run says so
+  and the documents say "not searched", never "nothing found".
   `--no-ndr` leaves it out; `--ndr` runs only it. It is set up once, in `~/.claude/threats-it/extrahop.json` on your
   machine only; the README's Install section says how.
 - **The briefing is the CEO page**: should you be concerned, what this is about, impact and blast radius, resolved
@@ -175,8 +176,26 @@ To search an ExtraHop appliance (network detection and response) in every threat
   certificate's SHA-256 fingerprint. The chain and the name are still checked, and the key is sent only when the
   certificate is that exact one. Every saved read records how the certificate was checked.
 
+To search RevealX 360, ExtraHop's cloud console, as well (or instead), put its REST API credential in the same key
+file, from RevealX 360's API Access page (its administrator creates it):
+
+```
+REVEALX360_API_ENDPOINT=https://<tenant>.api.cloud.extrahop.com/oauth2/token
+REVEALX360_ID=...
+REVEALX360_SECRET=...
+```
+
+The ID and secret are exchanged for a short-lived token, kept in memory only. Each console numbers its own
+detections, so each is searched and reported on its own. RevealX 360 opens its records to the API only with Premium
+Investigation (ExtraHop's RevealX 360 REST API Guide); without it, records are reported as not assessed. If TLS
+inspection re-signs the connection with a root certificate that has no key usage extension,
+which Python 3.13 and later refuse under their strict checks, the RevealX 360 connection is made again with only that
+strict profile off: the chain and the name are still checked, and every saved read says so. Excluding the RevealX 360
+API host from inspection removes the need.
+
 The environment can set the same things instead (`EXTRAHOP_URL`, `EXTRAHOP_API_KEY`, `EXTRAHOP_CA_FILE`,
-`EXTRAHOP_PIN_SHA256`), and `THREATS_IT_EXTRAHOP` names another settings file. To try it, run
+`EXTRAHOP_PIN_SHA256`; `REVEALX360_API_ENDPOINT`, `REVEALX360_ID`, `REVEALX360_SECRET`, `REVEALX360_CA_FILE`), and
+`THREATS_IT_EXTRAHOP` names another settings file. To try it, run
 `/threats-it <feed> --ndr`: it searches ExtraHop and nothing else. With nothing set up, a threat run says ExtraHop is
 not set up and goes on.
 
@@ -186,17 +205,17 @@ not set up and goes on.
 - Your Microsoft tenant through Microsoft Graph, Log Analytics and Azure Resource Graph, with your `az login`.
 - For a threat model or a vendor assessment, also your AWS account and your code, read-only.
 - Findings your own security tools already hold (Secure Score, Defender, and optionally your AuditGitHub instance).
-- Your ExtraHop appliance (network detection and response), when it is set up: read-only through its REST API, its
-  detections, devices and, where the appliance keeps them, flow, DNS and HTTP records. Every threat run searches it
-  unless `--no-ndr`. Records kept in RevealX 360 are reported as not assessed, with the access that would close the
-  gap.
+- Your ExtraHop appliance and RevealX 360 (network detection and response), each when it is set up: read-only through
+  their REST APIs, their detections, devices and, where they can be read, flow, DNS and HTTP records. Every threat run
+  searches them unless `--no-ndr`. Records that cannot be read (kept in RevealX 360, which opens them to the API only
+  with Premium Investigation) are reported as not assessed, with what would close the gap.
 - Your organisation profile, `~/.claude/threats-it/environment.md`.
 
 ## Read-only in the tenant and on ExtraHop
 
 It only reads: GET requests and queries. It changes nothing and probes none of your public endpoints.
-On ExtraHop it sends GET requests and the search calls only, refuses any other call before it is sent, and changes
-nothing on the appliance.
+On ExtraHop (the appliance and RevealX 360) it sends GET requests and the search calls only (and, to RevealX 360,
+the token request), refuses any other call before it is sent, and changes nothing there.
 It never emails a vendor, signs in to, scans or tests anything of a vendor's. A vendor assessment reads the
 vendor's public pages, DNS records and certificate, and nothing more; the run names the vendor before it starts,
 and `--no-tpra` skips it. If it finds a real indicator it stops, tells you, keeps the evidence and fixes nothing.
@@ -216,7 +235,8 @@ name from ExtraHop: they give detection and device ids, and ExtraHop shows the n
 ## Tests
 
 `bash tests/test-<name>.sh` for each file in `tests/`. They run the scripts against a stand-in tenant and a
-stand-in ExtraHop appliance on 127.0.0.1 (`tests/stand-in/`); nothing contacts a real tenant or appliance.
+stand-in ExtraHop appliance and RevealX 360 on 127.0.0.1 (`tests/stand-in/`); nothing contacts a real tenant or
+ExtraHop.
 
 ## History
 

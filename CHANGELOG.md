@@ -1,5 +1,36 @@
 # Changelog
 
+## 1.18.0 -- 2026-12-10
+
+RevealX 360, ExtraHop's cloud console, searched beside the appliance (owner, 2026-12-10: "Noted that the /threats-it
+needs RevealX360 API access. Added the credential information", then "Search both consoles").
+
+- **Two consoles.** `extrahop.py` searches each ExtraHop console that is set up: the appliance (`extrahop_*` reads,
+  `extrahop-access.json`, `extrahop-summary.json`, unchanged) and RevealX 360 (`revealx360_*`, `revealx360-access.json`,
+  `revealx360-summary.json`). Each numbers its own detections, so each is searched and reported on its own. A console
+  with none of its settings is not mentioned; one with some is "not set up" with what is missing, and the other runs.
+- **RevealX 360 settings:** `REVEALX360_API_ENDPOINT` (the tenant's API host or its `/oauth2/token` URL),
+  `REVEALX360_ID` and `REVEALX360_SECRET`, from the environment or the key file `extrahop.json` names
+  (`revealx360_url`, `revealx360_ca_file` may be in `extrahop.json`). The credential is exchanged for a bearer token
+  (OAuth client credentials), kept in memory only and renewed before it lapses; no saved read carries the ID, the
+  secret, the Basic header or the token. A refused credential (400, 401, 403 at the token) leaves RevealX 360 not
+  searched (exit 4); a token request that fails otherwise is FAILED (exit 3).
+- **Records.** RevealX 360 opens its records resource only with Premium Investigation (ExtraHop, RevealX 360 REST API
+  Guide, Records) and answers 403 "The specified path is invalid." otherwise. That, and the appliance's 422, are NOT
+  ASSESSED, and now close with Premium Investigation or a person searching Records in the RevealX 360 console. 1.17.0
+  said they closed with RevealX 360 API access; a real RevealX 360 credential showed that is not enough.
+- **TLS inspection.** Where a TLS-inspecting proxy re-signs the RevealX 360 API with a root certificate that has no
+  key usage extension, Python 3.13+ refuses it under its strict X.509 profile. Then, and only then, and only for
+  RevealX 360, the connection is made again with the strict profile off: the chain and the name are still checked,
+  any other fault still refuses, and every saved read says so. `test-threats-it-tls.sh` allows that one line.
+- `ndr_build.py` reports each console: its reads, each detection and device with its console, records per console,
+  the rest of the window per console and both together (not de-duplicated); the verdict and the brief give the count
+  per console. With one console the documents read as before. `check_ndr.py` checks names from both consoles'
+  reads; `what_ran.py` gives RevealX 360 its own rows.
+- New `test-threats-it-revealx360.sh` (38 checks; the stand-in answers as RevealX 360 too). The README, help,
+  overview, `references/ndr.md`, the profile template, `tenant-assessment.md`, `fact-check.md` (item 16) and
+  `report-standard.md` describe it.
+
 ## 1.17.0 -- 2026-12-10
 
 `--ndr` and `--no-ndr` (owner, 2026-12-10: "is there a flag --ndr / --no-ndr to run just the only the ExtraHop part,

@@ -126,7 +126,7 @@ VEX is written in a `--tpra` run with no feed. In a threat-feed run the three fi
 ## Network detection (`ndr.md`, `ndr-brief.md`) — when ExtraHop was searched, and a `--ndr` run
 `references/ndr.md`. Its own pair, written by `ndr_build.py` from `data/derived/ndr-head.json` and the saved reads,
 never by hand, and held to them by `check_ndr.py`: `ndr.md` is the technical companion (every detection and device
-naming an indicator by id, every read with its status, what was not assessed and what closes it), `ndr-brief.md` the
+naming an indicator by id and console, every read with its status, what was not assessed and what closes it), `ndr-brief.md` the
 plain-English briefing that names it, with every figure from it. No user or device name is printed. A `--ndr` run
 writes this pair and no other. In a threat-feed run it sits beside the report pair, and `technical.md` reports what
 ExtraHop named by id.
