@@ -28,6 +28,12 @@ Evidence-first threat assessment. Every number in the reports comes from an arch
 every claim is no broader than what was measured. Support files live in `~/.claude/threats-it-support/`
 (`scripts/`, `references/`, `templates/`); paths below are relative to that folder.
 
+**Every run opens with its version.** Read `~/.claude/threats-it-support/VERSION` first, and start the first line of
+every run with `/threats-it X.Y.Z` (`version unknown` when the file cannot be read, never a guess): a feed run's line
+of what was chosen, and the first update of a `model`, `--tpra`, `--ir`, `--ndr`, `chains` or `refresh` run. `help`
+shows its own line, and `update` says the version before and after. The build's first line names the version, and
+every PDF (its Creator) and `dist/openvex.json` (its `tooling`) record the version that built them.
+
 **Input:** whatever the user gives after `/threats-it` — a URL, a file, pasted text, a CVE list, an IOC list, or
 "refresh <project>", or `chains` (no feed: what the organisation's low and informational findings add up to,
 `references/finding-chains.md`), or `model <subject>` (no feed: a threat model of one of the organisation's
@@ -37,7 +43,7 @@ assessment of one vendor, `references/tpra.md`), or `--ir <project>` (no feed: t
 **A threat feed runs all four parts by default:** the analysis of the feed, a threat model (phase 5c), a vendor assessment (phase 5d) and the incident-response answers (phase 7b) with the messages for the CSIRT channel drawn from them (phase 7c), in one project. Flags only name a part's target or switch a part off.
 - **What is modelled and who is assessed comes from the feed:** the model is of the product the feed is mainly about, and the assessment is of that product's vendor. Every other product and vendor the feed names is listed, not dropped, with the command that covers it.
 - **Unclear means ask, once, before anything starts:** the feed is about several products equally, names none, or the product has no vendor to assess (the organisation's own system, a community project). One question, with what was found; never a guess.
-- **Say what was chosen before starting,** in one line: the subject, the vendor and its domains, that the vendor's public systems get passive lookups only, whether the AI part of the vendor assessment runs, whether the incident-response answers and the messages are written, whether ExtraHop is searched (set up or not), and that `--no-model`, `--no-tpra`, `--no-ai`, `--no-ir`, `--no-dm` or `--no-ndr` skips a part.
+- **Say what was chosen before starting,** in one line: the version running (`/threats-it X.Y.Z`), the subject, the vendor and its domains, that the vendor's public systems get passive lookups only, whether the AI part of the vendor assessment runs, whether the incident-response answers and the messages are written, whether ExtraHop is searched (set up or not), and that `--no-model`, `--no-tpra`, `--no-ai`, `--no-ir`, `--no-dm` or `--no-ndr` skips a part.
 - `--model <subject>` names the subject yourself, whether or not the feed names it. `--tpra <vendor>` names the vendor yourself. A flag's value runs to the next flag.
 - `--no-model` skips the threat model. `--no-tpra` skips the vendor assessment and every lookup of the vendor. A part that was skipped is said to be skipped, with the flag, where its result would be.
 - **The vendor assessment's AI part runs by default** (`references/tpra-ai.md`): it settles from evidence whether the vendor's solution uses AI and, when it does, answers thirty criteria (the data it needs, how data moves and whose secrets, whose AI and which models, training on our data and onward sharing, wrong answers, drift and escalation, assurance and terms). `--ai` says the solution uses AI, so every criterion is answered even when public material does not show it. `--no-ai` skips the AI part.
@@ -51,7 +57,7 @@ assessment of one vendor, `references/tpra.md`), or `--ir <project>` (no feed: t
 
 **When the input is exactly `help` (any case), or `--help` or `-h`: show the list below as it is, and do nothing else.** No project, no fetch, no query, no question.
 
-**/threats-it 1.19.1.** `/threats-it update` checks for a newer one. What each release changed: https://github.com/sealmindset/threats-it/blob/main/CHANGELOG.md
+**/threats-it 1.20.0.** `/threats-it update` checks for a newer one. What each release changed: https://github.com/sealmindset/threats-it/blob/main/CHANGELOG.md
 
 | You type | What runs |
 |---|---|
@@ -95,7 +101,7 @@ value runs to the next flag, so quotes are optional.
 
 - **The subject and the vendor come from the feed.** The model is of the product the feed is mainly about, and
   the assessment is of that product's vendor. When that is not clear, it asks you once before it starts.
-- **It tells you what it chose before it starts**: the subject, the vendor and its domains, whether the AI part
+- **It tells you what it chose before it starts**: the version running, the subject, the vendor and its domains, whether the AI part
   of the vendor assessment runs, whether the incident-response answers and the CSIRT messages are written, and
   whether ExtraHop is searched (or that it is not set up).
 - **A product the feed names is modelled only when it is found in your environment.** Otherwise the report says
@@ -149,7 +155,8 @@ value runs to the next flag, so quotes are optional.
   ids, the console path, or a public source's URL and the day it was read.
 - **Every document is also a PDF, laid out to fit.** A page is portrait where its tables fit, Letter landscape
   where one does not, and 11x17 landscape for a table too wide even for that; the build stops rather than publish a
-  cut-off column. Windows paths print as written. `THREATS_IT_PDF=portrait` keeps every page portrait.
+  cut-off column. Windows paths print as written. `THREATS_IT_PDF=portrait` keeps every page portrait. Each PDF's
+  properties (Creator) and `dist/openvex.json` (`tooling`) name the /threats-it version that built them.
 - **The threat model starts with "Where to start"**: the few projects that remove the most threats, in the
   order to fund them, so the reader does not face the whole list first.
 
@@ -189,8 +196,8 @@ profile is read, no project is made, no phase runs. Any other input skips this s
    select): keep them and stay on this version, or replace them. Never pass `--overwrite` or set
    `THREATS_IT_OVERWRITE` without that pick.
 4. After an install, run the check again. Only exit 0 is success; if it still reports a difference, say so.
-5. Tell the user which version is now installed and to restart Claude Code. Stop: an update never goes on into a
-   threat run.
+5. Tell the user the version before and after (`/threats-it 1.19.1 -> 1.20.0`, or "still 1.19.1" when nothing was
+   installed) and to restart Claude Code. Stop: an update never goes on into a threat run.
 
 The update downloads and runs the installer from the repository's main branch, as the first install did.
 

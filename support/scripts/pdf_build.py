@@ -53,6 +53,15 @@ SLACK = 0.5   # CSS px a table may exceed the text area by (rounding)
 LEDGER_PX = 1200   # a page wider than this (CSS px) is 11x17 landscape (1632); Letter landscape is 1056
 
 
+def skill_version():
+    """The /threats-it version running: VERSION in the support folder once installed, at the repo root in a clone."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    for p in (os.path.join(here, "..", "VERSION"), os.path.join(here, "..", "..", "VERSION")):
+        if os.path.isfile(p):
+            return open(p, encoding="utf-8").read().strip()
+    return "version unknown"
+
+
 def size_of(pb_or_page):
     w, h = pb_or_page.width, pb_or_page.height
     return "portrait" if w <= h else "11x17" if w > LEDGER_PX else "landscape"
@@ -158,6 +167,7 @@ def main():
             for n, (x, o) in sorted(bad.items()):
                 print(f"FAILED: {a.pdf}: table {n} is {x:.0f}px wider than its {o} page", file=sys.stderr)
             return 1
+        final.metadata.generator = f"threats-it {skill_version()}"   # the PDF's Creator: the version that built it
         final.write_pdf(a.pdf)
         land = [i + 1 for i, p in enumerate(final.pages) if size_of(p) == "landscape"]
         big = [i + 1 for i, p in enumerate(final.pages) if size_of(p) == "11x17"]

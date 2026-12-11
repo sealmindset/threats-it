@@ -1,6 +1,6 @@
 # /threats-it — Does this new threat affect us? Answered with proof
 
-**/threats-it 1.19.1.** What each release changed: [CHANGELOG.md](../CHANGELOG.md). `/threats-it update` checks for a
+**/threats-it 1.20.0.** What each release changed: [CHANGELOG.md](../CHANGELOG.md). `/threats-it update` checks for a
 newer one.
 
 ---
@@ -86,7 +86,7 @@ value runs to the next flag, so quotes are optional.
 
 - **The subject and the vendor come from the feed.** The model is of the product the feed is mainly about, and
   the assessment is of that product's vendor. When that is not clear, it asks you once before it starts.
-- **It tells you what it chose before it starts**: the subject, the vendor and its domains, whether the AI part
+- **It tells you what it chose before it starts**: the version running, the subject, the vendor and its domains, whether the AI part
   of the vendor assessment runs, whether the incident-response answers and the CSIRT messages are written, and
   whether ExtraHop is searched (or that it is not set up).
 - **A product the feed names is modelled only when it is found in your environment.** Otherwise the report says
@@ -140,7 +140,8 @@ value runs to the next flag, so quotes are optional.
   ids, the console path, or a public source's URL and the day it was read.
 - **Every document is also a PDF, laid out to fit.** A page is portrait where its tables fit, Letter landscape
   where one does not, and 11x17 landscape for a table too wide even for that; the build stops rather than publish a
-  cut-off column. Windows paths print as written. `THREATS_IT_PDF=portrait` keeps every page portrait.
+  cut-off column. Windows paths print as written. `THREATS_IT_PDF=portrait` keeps every page portrait. Each PDF's
+  properties (Creator) and `dist/openvex.json` (`tooling`) name the /threats-it version that built them.
 - **The threat model starts with "Where to start"**: the few projects that remove the most threats, in the
   order to fund them, so the reader does not face the whole list first.
 
