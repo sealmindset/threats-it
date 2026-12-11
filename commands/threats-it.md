@@ -57,7 +57,7 @@ assessment of one vendor, `references/tpra.md`), or `--ir <project>` (no feed: t
 
 **When the input is exactly `help` (any case), or `--help` or `-h`: show the list below as it is, and do nothing else.** No project, no fetch, no query, no question.
 
-**/threats-it 1.20.0.** `/threats-it update` checks for a newer one. What each release changed: https://github.com/sealmindset/threats-it/blob/main/CHANGELOG.md
+**/threats-it 1.21.0.** `/threats-it update` checks for a newer one. What each release changed: https://github.com/sealmindset/threats-it/blob/main/CHANGELOG.md
 
 | You type | What runs |
 |---|---|
@@ -141,6 +141,15 @@ value runs to the next flag, so quotes are optional.
   credential or resource id match; never a name, tag or role), and it is enabled, or holds a valid credential, at a
   read within 7 days. Disabled is listed but not confirmed; revoked, expired, deleted or with no credential is not in
   scope. One exposed during the attack and revoked since is stated as "exposed then", and never counted as live.
+- **A credential readable in clear text is a finding of its own.** Every run that reads configuration or logs checks
+  each value in memory as it is saved: a key or password in a connection string, a shared access signature, a signed
+  token, a private key, a key with a known issuer's prefix, a Basic or Bearer literal, or a long random key where
+  credentials are kept. The value is never saved, printed, hashed or kept in part; only where it is, the rule, its
+  length and how random it is. It is CRITICAL only when a pattern matched at a place the run read and a read within 7
+  days still shows it there; a name like "password" alone needs its owner to confirm it. Logging of credentials is
+  read from the logging setting, never from the logs, and nothing found is ever tried. It gets its own section in the
+  technical companion, a line in the briefing, its own incident-response answer and a precaution message for each
+  owning team, and never counts in the threat's exposure. Finding one does not stop the run; a sign one was used does.
 - **The build fails when anything counts what is not CONFIRMED**: a VEX statement, a headline figure, an
   incident-response YES, a CSIRT message, or a sentence or table in a published document. `dist/openvex.json` is
   written only once every check has passed. The sentence check is a backstop: a count carried across two sentences
@@ -226,6 +235,11 @@ and `weasyprint` for PDFs. No tenant access → run phases 0–4 and 6–9 as a 
   service running or listening (a listening port per machine for a kernel flaw reached over the network), or, for an
   indicator, a completed connection with its state from passive sources only. Never connect to an indicator or probe
   a public endpoint to learn its state.
+- **A credential readable in clear text is its own finding** (owner, 2026-12-11; `references/clear-text.md`): "A
+  credential readable in clear text is a CRITICAL finding whether or not the threat being hunted calls it out. It is
+  reported as its own finding, never folded into the threat's exposure counts, and never called critical without
+  proof." Classified in memory only: never saved, printed, hashed or kept in part. Never used, tested or validated.
+  Logging of credentials is settled from the logging setting, never by querying a log for header values.
 - **Report pair standard** (`references/report-standard.md`): one set of figures; briefing names the companion;
   coverage limits in plain words; names in a generated appendix; PDFs built by a committed script.
 - **The briefing is the CEO page** (owner, 2026-12-09): should you be concerned; what is this about; impact and blast
@@ -262,6 +276,7 @@ and `weasyprint` for PDFs. No tenant access → run phases 0–4 and 6–9 as a 
 | `ndr_build.py <project>` | Network detection: writes `ndr.md` (every detection and device naming an indicator by id, every read with its status, what was not assessed and what closes it, the rest of the window) and `ndr-brief.md` (the same in plain English) from `data/derived/ndr-head.json` and the newest `data/raw/ndr-*/`; no user or device name is printed |
 | `check_ndr.py <project>` | Network detection: the two documents are exactly what `ndr_build.py` writes, every figure in the brief is in `ndr.md`, the brief names its companion, no user or device name and no local reference |
 | `in_scope.py <project>` | The in-scope gate: classifies every asset and indicator in `data/derived/scope.json` from its saved evidence as CONFIRMED, LISTED, NOT CONFIRMED, NOT IN SCOPE or NOT ASSESSED, and writes `scope-classified.json` and `scope.md` (each row with its source, read time, last seen and service state; what closes each NOT ASSESSED). Offline; a destination state from anything but our DNS, our proxy or the feed's own tag is refused |
+| `cleartext.py ledger <project>` (also `report`, `check`, `scrub`) | Clear-text credentials (`references/clear-text.md`): `_common.save()` runs every read through it in memory and replaces each credential before the read reaches the disk, keeping object id, element path, rule, length and entropy band beside the read, never the value, a prefix or a hash. `ledger` puts the clear-text set into `scope.json`; `report` writes "Clear-text credentials found while hunting" into `technical.md`, the briefing's line and the places into `appendix.md`; `check` fails on a value in any saved read, derived file or published document, and prints none; `scrub` mends reads saved before 1.21.0 |
 | `check_scope.py <project>` | The in-scope gate at build time: fails when a VEX `affected` statement, a headline figure, a YES to a gated question, a message or a sentence counts an asset or indicator that is not CONFIRMED, or when there is no ledger behind a count; refuses a hand-edited `scope-classified.json` or `scope.md` |
 | `check_paths.py <project>` | Paths built from small findings: every link in evidence and confirmed, status "not exercised" unless a person's test record says otherwise, a break and a test plan per path |
 | `model_build.py <project>` | Threat model: puts `model.json` together from `model-head.json` and one small file per card in `data/derived/threats/`, and writes `threat-model.md` (the cards), `threats-and-verdicts.md` (the table) and `leverage-and-coverage.md` from it; a card file that was cut off is named and nothing is left from the earlier run |
@@ -425,6 +440,8 @@ the vendor, never say whether to use the vendor, and never publish without the a
 
 **5f — The in-scope gate.** In every run that counts an asset or indicator. Follow `references/in-scope.md`. For every host, server, device, account or indicator the run would count as affected, exposed, vulnerable, contacted or compromised, the project's assess script writes `data/derived/scope.json` from saved reads: the inventory that holds it, the version as read (never from its name), last seen, power, and the service running or listening within 7 days of the read; for an indicator, whether the connection completed and its state from our own DNS or proxy logs or the feed's own tag; for an identity, credential, grant or cloud object (`"kind": "identity"`), the directory read, the record that ties it to the threat (the vendor's own list or an id match, never a name, tag or role), and its state (enabled, or its credential valid), with `exposed_then` for what was exposed inside the window, stated and never counted as live. A check that could not be read says what closes it. Read-only: the reads in the reference's table, never a connection to an indicator or a lookup of it. The build runs `in_scope.py` (each item CONFIRMED, LISTED, NOT CONFIRMED, NOT IN SCOPE or NOT ASSESSED, and `scope.md`) and `check_scope.py`. Only CONFIRMED items are counted, and they are what VEX `affected` statements (`assets`), headline figures (`counts`), YES answers to gated questions (`assets`, `identities`, `indicators`; Q7 secrets exposed lists `exposed_then`) and messages list; every other item is told under its class. Tell the user the counts by class and what closes the NOT ASSESSED.
 
+**5g — Clear-text credentials.** In every run that reads configuration or logs (a feed run, `model`, `refresh`, `--ir`), with no flag. Follow `references/clear-text.md`. Every read saved through `_common.save()` (a project collector saves through it, or calls `cleartext.Scan` first) is classified in memory as it is saved: a credential is replaced before the read reaches the disk, and only object id, element path, rule, length and entropy band are kept beside it. Never print, save, hash or keep a prefix of a value; never query a log for header values (logging is settled from the logging setting); never use, test or validate what is found. A finding needs a pattern and a place; a name hint alone, or bodies logged, needs owner confirmation, never critical; a reference to a vault is not clear text. The build puts the clear-text set into the ledger (`cleartext.py ledger`), the gate classifies it (CONFIRMED: a pattern at a place this run read, still there at a read within 7 days), `cleartext.py report` writes "Clear-text credentials found while hunting" into `technical.md`, the line in the briefing's "Should you be concerned?" and the places into `appendix.md`, and `cleartext.py check` fails the build on a value in any saved read, derived file or published document. Add the clear-text question to the incident-response answers (`extra`, `"gate": "clear-text"`, `clear_text`) and one precaution message per area of ownership (`clear_text`). The word is "readable in clear text", never exposed or compromised; it is never in the threat's VEX, answers or exposure counts. The organisation's own testing tools stay excluded as before (`data/curated/clear-text-own-tooling.json`). Finding one does not stop the run; a sign one was used is a real indicator, and stops it as the non-negotiables say. A project with reads saved before 1.21.0: `cleartext.py scrub <project>` first, and tell the user when a scrubbed read is in the project's git history. Tell the user the counts by class (readable in clear text, needs owner confirmation), never a value.
+
 **6 — VEX.** One statement per product × item, following `references/vex.md`; write `data/derived/vex.json` from
 the assess script; `openvex.py` renders and validates it.
 
@@ -479,6 +496,9 @@ environment.
 - VEX validates; OpenVEX written; briefing VEX table matches it.
 - `check_scope.py` passes: every asset and indicator counted anywhere is CONFIRMED in the ledger, each with its saved
   evidence, and `scope.md` lists the rest under their class with what closes each NOT ASSESSED.
+- `cleartext.py check` passes: no saved read, derived file or published document holds a credential value; every
+  place readable in clear text is in "Clear-text credentials found while hunting" (CRITICAL only when CONFIRMED), the
+  briefing's line, the clear-text answer and a precaution message, and in no count of the threat's.
 - Unless `--no-ir`: `check_ir.py` passes; every YES and NO in `ir.md` has proof that re-runs, every NOT PROVEN names
   what it needs and who grants it, and its figures are the companion's.
 - Unless `--no-ir` or `--no-dm`: `check_dm.py` passes; every message raises an answer, carries its record and is in

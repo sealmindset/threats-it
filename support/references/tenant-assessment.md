@@ -77,7 +77,12 @@ Move the outputs into the project as `data/raw/tenant-<date>/`; derive figures w
   for that tool (its app or service-principal id, its source addresses, its repository): a name alone proves
   nothing, since an attacker can use the same name. Anything that claims to be the tool but matches no recorded
   identifier is hunted like everything else. Excluded activity is counted, never dropped silently: both documents
-  say "N events from <tool>, our own testing, were left out", under what we are not claiming.
+  say "N events from <tool>, our own testing, were left out", under what we are not claiming. A value the tool planted
+  that reads as a credential is excluded the same way (`references/clear-text.md`).
+- **Every read is classified for clear-text credentials as it is saved** (`references/clear-text.md`): in memory,
+  never saved, printed or hashed; only where it is, the rule, its length and entropy band are kept. Logging of
+  credentials is settled from the logging setting, never by querying a log for header values; nothing found is used,
+  tested or validated. Finding one does not stop the run; a sign one was used does, as any real indicator.
 - The tool's **findings** are still input (to the chaining step and to exposure), but each is a lead: these tools
   give false positives by design, so a finding is used only after this run's own evidence confirms it.
 - Server builds: Server 2025 and Windows 11 24H2 share 10.0.26100 with different fixed revisions — match by product

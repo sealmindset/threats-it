@@ -116,7 +116,10 @@ Each line names the id to open, or the access to ask for. An `act` on a YES or N
   "proof"?, "scope"?, "validate"?, "why"?, "needs"?, "value"?, "clock"?, "act"?, "act_plain"?, "assets"?,
   "identities"?, "indicators"?, "exposed_then"?}`; the last four list ledger ids or labels (`references/in-scope.md`):
   every item a YES lists is CONFIRMED, and `exposed_then` items carry their exposure in the ledger; `needs` items are
-  `{"access", "grants", "blocked", "why_not_us"}`; `act_plain` is the act in plain English for the brief's "What to do now". One file per
+  `{"access", "grants", "blocked", "why_not_us"}`; `clear_text` lists, on the clear-text question only (an `extra`
+  question with `"gate": "clear-text"`, asked in every run that classified its reads, `references/clear-text.md`), the
+  label of every place readable in clear text that is CONFIRMED in the ledger, and its answer is YES whenever the ledger
+  holds one; no other answer lists `clear_text`, and the clear-text question lists nothing as the threat's; `act_plain` is the act in plain English for the brief's "What to do now". One file per
   answer, never the whole report at once.
 - `ir_build.py <project>` writes `data/derived/ir.json`, `ir.md` and `ir-brief.md`; `check_ir.py <project>` must
   pass; the build renders `dist/ir.pdf` and `dist/ir-brief.pdf`.

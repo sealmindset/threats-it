@@ -1,5 +1,44 @@
 # Changelog
 
+## 1.21.0 -- 2026-12-11
+Clear-text credentials are part of every run (owner, 2026-12-11). The rule, in the owner's words:
+
+> A credential readable in clear text is a CRITICAL finding whether or not the threat being hunted calls it out. It
+> is reported as its own finding, never folded into the threat's exposure counts, and never called critical without
+> proof.
+
+- `cleartext.py`, new: every read saved through `_common.save()` is classified in memory as it is saved. A credential
+  is replaced by a marker before the read reaches the disk; beside the read (`clear-text/<name>.clear-text.json`) only
+  its object id, element path, rule, length and entropy band are kept. Never the value, a prefix, a suffix or a hash
+  of it, and nothing of it is printed (a save line says how many). Graph's password-credential `hint` (its first
+  characters) is replaced too.
+- A finding needs a pattern and a place. Pattern rules: connection strings (`AccountKey=`, `SharedAccessKey=`,
+  `Password=`), SAS (`sig=`), JWT, private-key PEM blocks, known key prefixes, Basic and Bearer literals, and
+  high-entropy base64 or hex of 32 or more characters where credentials are kept; in a log row, the strong patterns
+  only. A name hint alone (key, secret, password, token) is NEEDS OWNER CONFIRMATION, never critical. A reference to a
+  vault or secret store (`{{named-value}}`, `@Microsoft.KeyVault(...)`) is not clear text.
+- Logging of credentials (an Authorization or API-key header logged unmasked, bodies logged) is settled from the
+  logging setting; no log is queried for header values. Nothing found is used, tested or validated: each finding says
+  "readable in clear text at <place>; whether it still works was not tested".
+- The in-scope gate has a `clear-text` set with its own checks: found (its place read in this run and a pattern rule
+  matched) and still there (a read within 7 days). CONFIRMED is both; gone at a later read is NOT IN SCOPE, only in an
+  older read LISTED, NOT CONFIRMED, a name hint or bodies logged NOT ASSESSED (needs owner confirmation). An item
+  holding a value, a hash, or an object id where `scope.md` would publish it is refused.
+- `check_scope.py` accepts the set and refuses it in a VEX statement, in the threat's answers and exposure counts and
+  in a message's assets. The word is "readable in clear text": a sentence that calls one exposed or compromised fails,
+  and a count of the set is never an identity's exposed count. A run with incident-response answers answers the
+  clear-text question (`"gate": "clear-text"`, `clear_text`); every CONFIRMED one is in a precaution message.
+- The build: `cleartext.py ledger` before the gate; `cleartext.py report` writes "Clear-text credentials found while
+  hunting" into `technical.md`, the line in the briefing's "Should you be concerned?" and the places by object id into
+  `appendix.md`; `cleartext.py check` fails the build on a value in any saved read, derived file or published
+  document, before anything goes to `dist/`. `cleartext.py scrub` mends reads saved before 1.21.0 and says when one is
+  in the project's git history.
+- Finding one does not stop the run; a sign one was used does, as any real indicator. The organisation's own testing
+  tools stay excluded as before (`data/curated/clear-text-own-tooling.json`, counted as NOT IN SCOPE).
+- `references/clear-text.md`, new; the command (phase 5g, the tool table, a non-negotiable, Done means), the in-scope,
+  incident-response, messages, report-standard, tenant-assessment and fact-check references, the help, the README and
+  the overview say so; `test-threats-it-clear-text.sh` tests the never-save rule and the gate set.
+
 ## 1.20.0 -- 2026-12-11
 Every run opens with its version, and what a build writes records it (owner, 2026-12-11: every skill keeps its
 version and informs of it: help, README, the first line of each run, an update before and after, and what it builds).

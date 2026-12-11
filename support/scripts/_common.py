@@ -15,6 +15,10 @@ A script that reads access.json does it through read_access(), which carries for
 read, so a workspace that was not read is named again by every later script. A query that answered with nothing in
 it is a real "none". Error bodies are never printed or stored (they can repeat a token): the status and a short
 reason code only. Credentials never follow a redirect.
+
+Every read saved with save() is classified for clear-text credentials in memory first (cleartext.py,
+references/clear-text.md): a credential is replaced before the read reaches the disk, and only where it was, its rule,
+its length and its entropy band are kept, in clear-text/<name>.clear-text.json beside the read.
 """
 import base64
 import datetime as dt
@@ -28,6 +32,9 @@ import subprocess
 import sys
 import urllib.error
 import urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cleartext  # noqa: E402  (clear-text credentials: classified in memory, never saved)
 
 GRAPH = "https://graph.microsoft.com"
 ARM = "https://management.azure.com"
@@ -280,12 +287,18 @@ def la(workspace_id, query, name=None, where=None):
 
 def save(outdir, name, kind, request, status, result):
     os.makedirs(outdir, exist_ok=True)
-    rec = {"name": name, "kind": kind, "request": request,
-           "run_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "http_status": status, "result": result}
+    run_at = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+    # Clear-text credentials (references/clear-text.md): every value is classified in memory, and a credential is
+    # replaced by a marker before the read reaches the disk. Never the value, a prefix or a hash of it is kept.
+    sc = cleartext.Scan(cleartext.mode_of(kind))
+    result = sc.run(result, root=name)
+    request = sc.run(request, root=name, prefix=("request",))
+    rec = {"name": name, "kind": kind, "request": request, "run_at": run_at, "http_status": status, "result": result}
     with open(os.path.join(outdir, f"{name}.json"), "w", encoding="utf-8") as f:
         json.dump(rec, f, indent=1, ensure_ascii=False)
+    sc.sidecar(outdir, name, kind, run_at, status)
     n = len(result) if isinstance(result, list) else "-"
-    print(f"{name:44s} {status}  rows={n}")
+    print(f"{name:44s} {status}  rows={n}" + (f"  clear-text={len(sc.found)}" if sc.found else ""))
     return rec
 
 

@@ -50,6 +50,25 @@ when inside the window and from which record. It is stated, never counted as liv
 revoked since is NOT IN SCOPE now, with its exposure in its row. A YES to "were secrets exposed" (Q7, `"gate":
 "exposed"`) lists them in `exposed_then`; a sentence may give that count with the word "exposed".
 
+## Clear-text credentials
+
+A credential readable in clear text (owner, 2026-12-11; `references/clear-text.md`) is its own finding, never the
+threat's exposure, as `"kind": "clear-text"` in the set `clear-text`. `cleartext.py ledger` writes these items from
+what the run's reads held as they were saved; nobody types them. Its own two checks:
+
+1. **Found.** Its place was read in this run and a pattern rule matched it there (`location`; `rule` one of the
+   pattern rules). A name hint alone (`name-hint`), or bodies logged (`logged-body`), is NOT ASSESSED, "needs owner
+   confirmation", until the owner's record says whether it is a credential (`owner`, `confirms` true or false).
+2. **Still there.** A read within 7 days of the run's read time still shows it (`present`, `state` present). Gone
+   from a later read of the same object is NOT IN SCOPE; found or still there only at a read older than 7 days is
+   LISTED, NOT CONFIRMED.
+
+The item holds the object id, the element path, the rule, the value's length and its entropy band, and never the
+value, a prefix, a suffix or a hash of it (`in_scope.py` refuses a `value`, `prefix`, `hash`, `sha256`, `sample`,
+`snippet` or similar key, and any field that holds a credential). Its label (`CT-001`) is not its object id, and
+`scope.md` shows label, place and element, never the object id: that is in the appendix only. The word for a CONFIRMED
+one is "readable in clear text".
+
 ## The classes
 
 | Class | When | Counts? |
@@ -90,10 +109,18 @@ Written by the project's assess script from saved reads, never typed:
      "inventory": {"source": "Entra ID service principals", "record": "<object id>", "read": "...", "read_at": "..."},
      "tie": {"how": "vendor record", "value": "<what the record names>", "matches": true, "source": "the vendor's notice", "read": "...", "read_at": "..."},
      "state": {"state": "valid", "detail": "1 secret valid to 2027-03-01", "source": "Entra ID service principals", "read": "...", "read_at": "..."},
-     "exposed_then": {"at": "2026-11-20T00:00:00Z", "detail": "its secret was in the exported data", "source": "the vendor's notice", "read": "...", "read_at": "..."}}
+     "exposed_then": {"at": "2026-11-20T00:00:00Z", "detail": "its secret was in the exported data", "source": "the vendor's notice", "read": "...", "read_at": "..."}},
+    {"id": "<object id>|<element path>|jwt", "label": "CT-001", "kind": "clear-text", "sets": ["clear-text"],
+     "object": "<object id>", "path": "properties.value > set-header[@name='Authorization']/value[1]",
+     "place": "Microsoft.ApiManagement/service/apis/policies", "rule": "jwt", "length": 412, "entropy_band": "high",
+     "location": {"source": "Azure Resource Manager", "read": "data/raw/...json", "read_at": "2026-12-10T11:02:00Z", "matched": "jwt"},
+     "present": {"state": "present", "source": "Azure Resource Manager", "read": "...", "read_at": "..."}}
   ]
 }
 ```
+
+A clear-text item is written by `cleartext.py ledger` (`references/clear-text.md`), never by the assess script or by
+hand, and never holds the value.
 
 - `status` on a check is the gate's own marker and nothing else: `not read` or `absent` (with `closes`), or, on the
   inventory only, `decommissioned` or `deleted` (with `source`, `read` and `read_at`, since it takes the item out of
@@ -149,6 +176,16 @@ The build fails when a counted item lacks gate evidence:
   used (`"gate": "exposed"`), lists `exposed_then`: each in the ledger with its exposed-then evidence (a secret used
   was exposed). Any answer's or message's `exposed_then` list is held to the same.
 - **Messages:** a message's `assets`, `identities` or `indicators`, each CONFIRMED.
+- **Clear-text credentials** (`references/clear-text.md`): a clear-text item is refused in a VEX statement, in the
+  threat's answers (`assets`, `identities`, `indicators`, `exposed_then`) and in a message's assets, identities or
+  indicators; it is listed only under `clear_text`, on the clear-text question (`"gate": "clear-text"`, a YES listing
+  every CONFIRMED one, the answer YES whenever the ledger holds one) and in a precaution message (every CONFIRMED one
+  in one, when messages are drafted). A run with incident-response answers and a clear-text set answers the
+  clear-text question. A headline figure of the set says readable in clear text in its label. In a clause that says
+  readable in clear text (or in clear text, clear-text, plain text), a count of credentials, secrets, keys, tokens,
+  passwords, connection strings, named values, places or values is a count of the clear-text set, and the clause may
+  not call them exposed, compromised, stolen, leaked, breached or exploited; a count of the set is never an
+  identity's exposed count. "Needs owner confirmation" names the NOT ASSESSED class.
 - **The documents:** every published Markdown file of the project (all but `scope.md`, `README.md` and the vendor
   assessment's three, which count the vendor's own incidents; `check_tpra.py` holds an exposure of ours to tenant
   evidence). Clause by clause, a count of assets (hosts, servers, machines, devices, VMs, instances, assets, nodes,
