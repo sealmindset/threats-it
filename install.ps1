@@ -136,6 +136,18 @@ try {
         exit 1
     }
 
+    # --- what is being installed: the version before, and whether this is a release -----------------
+    $supVerFile = Join-Path $Sup "VERSION"
+    $before = if (Test-Path -LiteralPath $supVerFile -PathType Leaf) { (Get-Content -LiteralPath $supVerFile -Raw).Trim() } else { "none" }
+    $unreleased = ""
+    if (-not $tmp -and (Get-Command git -ErrorAction SilentlyContinue)) {
+        $inTree = git -C $src rev-parse --is-inside-work-tree 2>$null
+        if ($inTree -eq "true" -and (git -C $src status --porcelain -- VERSION commands support 2>$null)) {
+            # work in progress under a released number: say so, so nobody takes it for the release
+            $unreleased = " This copy has uncommitted changes in ${src}: it is work in progress under the number $ver, not the $ver release; the change that ships it bumps the number."
+        }
+    }
+
     # --- install: build the new copy beside the old one, then swap it in -----------------------------
     New-Item -ItemType Directory -Path $CmdDir -Force | Out-Null
     if (Test-Path -LiteralPath $new) { Remove-Item -LiteralPath $new -Recurse -Force }
@@ -151,7 +163,7 @@ try {
     Move-Item -LiteralPath $new -Destination $Sup
     Move-Item -LiteralPath $cmdNew -Destination $Cmd -Force
 
-    Write-Host "Installed /threats-it ${ver}: ~\.claude\commands\threats-it.md and ~\.claude\threats-it-support\ (your profile in ~\.claude\threats-it\ was not touched); restart Claude Code to use it.$(if ($makeitCopy) { " It replaced make-it's old copy of the command; if a make-it update from before /threats-it moved puts that copy back, run this again." })"
+    Write-Host "Installed /threats-it $before -> ${ver}: ~\.claude\commands\threats-it.md and ~\.claude\threats-it-support\ (your profile in ~\.claude\threats-it\ was not touched); restart Claude Code to use it.$(if ($makeitCopy) { " It replaced make-it's old copy of the command; if a make-it update from before /threats-it moved puts that copy back, run this again." })$unreleased"
 } catch {
     Write-Host "threats-it: $($_.Exception.Message)"
     exit 1

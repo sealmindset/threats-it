@@ -423,6 +423,23 @@ doc("a label that needs owner confirmation called readable in clear text", f"{na
 n_na = sum(1 for r in rows if r["kind"] == "clear-text" and r["class"] == "NOT ASSESSED")
 doc("the class named for the ones that need owner confirmation", f"{n_na} values are readable in clear text: they need owner confirmation.")
 doc("a table row", f"| Set | Count |\n|---|---|\n| Readable in clear text | {n + 1} |", f"of {n + 1}")
+# 1.21.2: a part of the set the ledger gives may be counted; beside a clear-text first cell only a value cell is its
+# count (a long cell is prose); a row whose first cell opens with one of the run's own labels is a title
+parts = {}
+for c in conf:
+    parts.setdefault(RULE[c], []).append(c)
+part_rule, part = next(((r, v) for r, v in sorted(parts.items()) if 0 < len(v) < n), (None, None))
+check("(control) the ledger has a part of the clear-text set smaller than the set", part is not None)
+if part:
+    doc("a part the ledger gives, by rule", f"{len(part)} credentials are readable in clear text as {part_rule} places.")
+doc("a long cell beside a clear-text first cell is prose, not its count",
+    "| Topic | Area | Record |\n|---|---|---|\n| Credentials readable in clear text, one team | Post-incident hygiene | "
+    "Read on 2026-12-11; the gateway records are kept 91 days, and it served requests in the 7 days to the read |")
+doc("a short value cell beside it is still its count", f"| Topic | Places |\n|---|---|\n| Credentials readable in clear text, one team | {n + 2} |", f"of {n + 2}")
+doc("a threat title naming a theft is a title, not a count",
+    "| Threat | Pairs | Days |\n|---|---|---|\n| TM20 Misuse of a stolen key through the gateway leaves no record | 1 | 90 |")
+doc("a title row does not call the row's labels stolen", f"| Threat | Where |\n|---|---|\n| TM20 Misuse of a stolen key through the gateway | {na} |")
+doc("a count label that only looks like a label is still a count", f"| Set | Count |\n|---|---|\n| V2 keys stolen | {n + 4} |", f"of {n + 4}")
 
 # ---- Part 4: the report and a full build ---------------------------------------------------------------------------
 reset()

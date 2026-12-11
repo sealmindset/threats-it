@@ -79,7 +79,7 @@ and what they should find (`expect`, optional: the figure or row they should see
 |---|---|---|
 | `file` | `path` (under `data/`, ours), `shows`, `url` when the file is a public page | the public URL and the day it was read (from `url`, or from the fetch log by `where.py`) |
 | `query` | `result` (a saved read under `data/raw/`, ours), `where` (workspace or service), `shows`; `text` when the paste-ready query differs from the one saved (keyed on an object id instead of a name); `empty: true` when the answer is that nothing came back | where to run it and the query |
-| `api` | `result`, `method` and `url` (or taken from the saved read), `shows`; `empty` as above | where, and the call |
+| `api` | `result`, `method` and `url` (or taken from the saved read), `shows`; `empty` as above. With no `url` and a saved read whose request names none (a description, such as one call per subscription), the build stops (1.21.2; it printed "GET None") | where, and the call |
 | `evidence` | `label` (what it is), `holder` (who keeps the original: a role, never a drive or folder), `shows`; `sha256` optional, kept in the file and never printed | what it is and who holds it |
 | `portal` | `where` (the console path), `id` (incident number, object id, resource id), `shows` | the path and the id; the id must be in `technical.md` or the appendix |
 

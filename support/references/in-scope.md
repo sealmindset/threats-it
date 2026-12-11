@@ -186,7 +186,11 @@ The build fails when a counted item lacks gate evidence:
   readable in clear text (or in clear text, clear-text, plain text), a count of credentials, secrets, keys, tokens,
   passwords, connection strings, named values, places or values is a count of the clear-text set, and the clause may
   not call them exposed, compromised, stolen, leaked, breached or exploited; a count of the set is never an
-  identity's exposed count. "Needs owner confirmation" names the NOT ASSESSED class.
+  identity's exposed count. "Needs owner confirmation" names the NOT ASSESSED class. A part of the set may be counted
+  in such a clause when the ledger gives it (1.21.2): the CONFIRMED places by rule, by kind of place and by direction
+  (request, response), and how many resources and objects each part, and the whole set, is on ("6 are values stored
+  in plain text, on 5 instances"). A part the ledger does not give (an owner's share) fails; say it without the
+  clear-text words, or by label.
 - **The documents:** every published Markdown file of the project (all but `scope.md`, `README.md` and the vendor
   assessment's three, which count the vendor's own incidents; `check_tpra.py` holds an exposure of ours to tenant
   evidence). Clause by clause, a count of assets (hosts, servers, machines, devices, VMs, instances, assets, nodes,
@@ -203,7 +207,12 @@ The build fails when a counted item lacks gate evidence:
   Not read as ours: a clause about the threat in the world ("compromised 400 servers worldwide", "the vendor said",
   "across its customers") and an attacker's hypothetical ("if", "an attacker who"). In a table, a column whose header
   counts a noun as affected ("Affected hosts") holds CONFIRMED counts, and a first cell that does ("Affected hosts" |
-  7) makes the row's numbers its counts; other columns (a port, a published figure) are not counts. A number after a
+  7) makes the numbers of the row's value cells its counts (a cell of six words or fewer, past any parenthesis: "7",
+  "7 of 30"); a longer cell is prose and is read as prose, so its "91 days" is not the first cell's count (1.21.2).
+  A cell that opens with one of the run's own labels ("TM20 Misuse of a stolen key ...", "P1 Request filter",
+  "CT-004") names an item: it makes no count of the row's numbers and calls none of the row's labels anything; a
+  label that is the start of a count's name ("V2 instances exposed") is not one. Other columns (a port, a published
+  figure) are not counts. A number after a
   product or version word ("Windows 11", "Server 2016", "UEK R7", "Phase 2") is part of a name. "Of 7 hosts" makes a
   bare number in an affected clause of the same sentence a count of hosts. Only the published documents are read
   (`check_local.py`'s list), never a working note. This is a backstop for prose, not a parser: a count carried

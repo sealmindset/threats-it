@@ -106,6 +106,10 @@ def assemble(root):
                             p["text"] = req.get("query") if isinstance(req, dict) else req
                         if kind == "api" and not p.get("url"):
                             p["url"] = req.get("url") if isinstance(req, dict) else req
+                    if kind == "api" and not p.get("url"):  # printed as "GET None" before 1.21.2
+                        problems.append(f"{a['file']}: the api proof {p.get('result')!r} has no url, and its saved read's "
+                                        "request names none: give the proof its method and url (the call keyed on ids), "
+                                        "or make it a query proof with its text")
     tables = []
     for t in head.get("tables") or []:
         if not isinstance(t, dict):
@@ -182,7 +186,7 @@ def proof_lines(p, root=""):
         return [f"- {shows}: {p.get('url') or W.place(root, p.get('path'))}.{expect}"]
     if kind in ("query", "api"):
         where = p.get("where") or W.place(root, p.get("result"))
-        body = p.get("text") if kind == "query" else f"{p.get('method', 'GET')} {p.get('url', '')}"
+        body = p.get("text") if kind == "query" else (f"{p.get('method') or 'GET'} {p['url']}" if p.get("url") else None)
         out = [f"- {shows}: in {where}.{expect}"]
         if body:
             lang = "kql" if kind == "query" and not str(body).lstrip().startswith(("resources", "authorizationresources", "resourcecontainers")) else ""

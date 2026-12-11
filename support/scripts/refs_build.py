@@ -57,6 +57,14 @@ def ids(items):
     return [str(x.get("id")) for x in items or [] if isinstance(x, dict) and x.get("id")]
 
 
+def labels(items):
+    """The ids of items that are labels the run gave, not the item's own name: an instance whose id is its resource's
+    name ("gwprdapi001", named "gwprdapi001: Classic Basic") is the organisation's naming, not a numbering of
+    this run's, and before 1.21.2 its line read "'gwprdapi' stands for None"."""
+    return [i for i, x in zip(ids(items), [x for x in items or [] if isinstance(x, dict) and x.get("id")])
+            if i not in str(x.get("name") or "")]
+
+
 def own_ids(root):
     """[(kind, [ids])] for every id scheme the derived data holds."""
     out, model, tpra = [], read(root, "data/derived/model.json") or {}, read(root, "data/derived/tpra.json") or {}
@@ -65,10 +73,10 @@ def own_ids(root):
     threats = model.get("threats") or []
     out.append(("threat", ids(threats)))
     out.append(("dependency", sorted({i for t in threats for i in ids(t.get("dependencies"))})))
-    out.append(("instance", ids(model.get("instances"))))
+    out.append(("instance", labels(model.get("instances"))))
     out.append(("project", ids(projects.get("projects"))))
     out.append(("incident", ids(tpra.get("incidents"))))
-    out.append(("place the vendor is used", ids(tpra.get("instances"))))
+    out.append(("place the vendor is used", labels(tpra.get("instances"))))
     out.append(("VEX statement", ids(vex if isinstance(vex, list) else [])))
     out.append(("finding", ids(paths.get("findings"))))
     out.append(("path", ids(paths.get("paths"))))

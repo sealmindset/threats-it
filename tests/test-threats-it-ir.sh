@@ -26,6 +26,9 @@ FILES = {"data/raw/reads/empty.json": rec(200, []), "data/raw/reads/rows.json": 
                                       "result": {"id": "1111", "userPrincipalName": "pat.example@corp.example", "displayName": "Pat Example"}},
          "data/raw/sources/page.txt": "the vendor's incident page", "data/raw/sources/notes.txt": "an undescribed note",
          "data/derived/places.json": {"page.txt": "https://vendor.example/incident (read 2026-12-09)"}}
+# A read whose saved request is a description, not a call (one Activity Log call per subscription): no url in it
+FILES["data/raw/reads/al.json"] = {"name": "al", "kind": "arm", "request": {"subscriptions": 2, "filter": "one provider, 90 days"},
+                                   "run_at": "x", "http_status": 200, "result": {"events": [{"id": "e1"}]}}
 HEAD = {"subject": "Example breach", "as_of": "2026-12-09", "window": ["2026-11-26", "2026-12-01"], "companion": "technical.md",
         "appendix": "appendix.md", "scope": "One workspace, one window.",
         "people": [{"file": "data/raw/reads/user.json", "keys": ["userPrincipalName", "displayName"]}],
@@ -121,6 +124,13 @@ case("Q14 NO with evidence leaving within 30 days is refused", "Q14 is NO",
      lambda h, a: a.__setitem__("Q14", dict(copy.deepcopy(NOABS), finding="Nothing expires.")))
 case("an act on a YES with no proof is refused", "act on a YES needs proof",
      lambda h, a: a["Q1"].update(act="Do it.", proof=[]))
+# 1.21.2: an api proof whose saved read names no url printed as "GET None"; it is refused, and passes once it gives the call
+API = {"kind": "api", "result": "data/raw/reads/al.json", "where": "the Activity Log of each subscription", "shows": "The writes."}
+case("an api proof with no url, over a read whose request names none, is refused", "has no url",
+     lambda h, a: a["Q14"]["proof"].append(copy.deepcopy(API)))
+case("the same proof with its method and url passes", "", expect_ok=True,
+     change=lambda h, a: a["Q14"]["proof"].append(dict(API, method="GET",
+         url="https://management.azure.com/subscriptions/{subscriptionId}/providers/Microsoft.Insights/eventtypes/management/values")))
 case("an act on a NOT PROVEN without a clock is accepted", "", lambda h, a: a["Q7"].update(act="Ask for the access.", clock=None),
      expect_ok=True)
 case("a hand-edited ir.md is refused", "differs from what ir_build.py writes",

@@ -42,7 +42,10 @@ Wording rules, which `check_refs.py` holds every document to:
 - **The skill's other ids** keep their letters, and are defined the same way wherever they appear: `D` for a
   dependency of a threat, `P` for a project in the mitigation map, `I` for an incident in a vendor assessment,
   `V` for a VEX statement. Instance, finding and path ids are the analyst's choice: give the meaning of any
-  other prefix under `prefixes` in `references-head.json`.
+  other prefix under `prefixes` in `references-head.json`. An instance whose id is its own resource name (an id
+  that its `name` contains, as `gwprdapi001` in "gwprdapi001: Classic Basic") is the organisation's naming,
+  not a numbering of the run's: it gets no id line and needs no prefix (1.21.2; it was given "'gwprdapi' stands
+  for None").
 - Every document that names one of these ids carries the line that defines it, on a line of its own, before or
   near the first use: "Each threat has a label, TM-01 to TM-31. 'TM' stands for threat model; the labels are this
   run's own numbering, not a published standard's." The line ends with the marker `<!-- id definition -->`,

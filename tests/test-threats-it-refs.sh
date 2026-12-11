@@ -87,6 +87,14 @@ case("an older project with no references-head.json fails, and is told what to a
 case("a missing references.json fails", "references.json is missing", lambda c: os.remove(os.path.join(c, "data/derived/references.json")))
 case("a references.json that is not what the data gives fails", "is not what the derived data", lambda c: edit(c, "data/derived/references.json", '"ids": 2', '"ids": 3'))
 case("an id scheme with no meaning fails", "use the prefix 'X' with no meaning given", head=H(prefixes={}))
+# 1.21.2: an instance whose id is its own resource name ("web001", named "web001: Classic Basic") is the organisation's
+# naming, not a numbering of the run's: no id line, no "stands for None", and no meaning to give
+case("an instance id that is its own resource name is not an id scheme", "", expect_ok=True,
+     model=dict(MODEL, instances=[{"id": "X1", "name": "one"}, {"id": "gwprdapi001", "name": "gwprdapi001: Classic Basic, public gateway"}]))
+_c = os.path.join(proj, "names"); write(_c, model=dict(MODEL, instances=[{"id": "X1", "name": "one"}, {"id": "web001", "name": "web001: a server"}]))
+py("refs_build.py", _c)
+_I = {i["prefix"] for i in json.load(open(os.path.join(_c, "data/derived/references.json")))["identifiers"]}
+say("and it gets no id line: only the run's own labels do", "X" in _I and "web" not in _I and "stands for None" not in open(os.path.join(_c, "technical.md")).read(), _I)
 case("a prefix a published scheme uses fails", "which a published scheme already uses", model=dict(MODEL, instances=[{"id": "T1", "name": "one"}]), head=dict(HEAD, prefixes={"T": "target"}))
 case("a threat id that is not TM and a number fails", "every threat id is TM and a number", model=dict(MODEL, threats=[threat("AGT-01", [])]), head=dict(HEAD, prefixes={"X": "example system", "AGT": "agent"}))
 case("a versioned published scheme cited with no version fails", "MITRE ATLAS ids are cited with no version", head=H(published_versions={"MITRE ATT&CK": "v20.1"}))
