@@ -57,7 +57,7 @@ assessment of one vendor, `references/tpra.md`), or `--ir <project>` (no feed: t
 
 **When the input is exactly `help` (any case), or `--help` or `-h`: show the list below as it is, and do nothing else.** No project, no fetch, no query, no question.
 
-**/threats-it 1.21.2.** `/threats-it update` checks for a newer one. What each release changed: https://github.com/sealmindset/threats-it/blob/main/CHANGELOG.md
+**/threats-it 1.21.3.** `/threats-it update` checks for a newer one. What each release changed: https://github.com/sealmindset/threats-it/blob/main/CHANGELOG.md
 
 | You type | What runs |
 |---|---|

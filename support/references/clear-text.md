@@ -96,6 +96,8 @@ compromised fails.
   tested", and what closes each. CRITICAL is the severity of a CONFIRMED one and of nothing else.
 - **`briefing.md`:** one line in "Should you be concerned?" (at the end of the briefing when it has no such section),
   in plain words: how many, that each is a finding of its own, that nobody tried them, where the companion lists them.
+  A logging setting is "set to write" a credential into a log, whenever a call carries one, never said to send one:
+  it holds no value, no log is read, and a gateway that served no call wrote nothing (1.21.3).
 - **The incident-response answers:** an extra question with `"gate": "clear-text"`, numbered after the last standard
   one: "Is a credential readable in clear text in what this run read?", `yes_means` "a credential sits as plain text
   where anyone who can read that place can take it; it is replaced at its issuer and moved to a vault",
