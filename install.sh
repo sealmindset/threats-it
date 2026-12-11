@@ -115,6 +115,16 @@ if [ "${#changed[@]}" -gt 0 ] && [ "$overwrite" -eq 0 ]; then
   exit 1
 fi
 
+# --- what is being installed: the version before, and whether this is a release ---------------------
+before="none"; [ -f "$SUP/VERSION" ] && before="$(tr -d '[:space:]' < "$SUP/VERSION")"
+unreleased=""
+if [ -z "$tmp" ] && command -v git >/dev/null 2>&1 && git -C "$src" rev-parse --is-inside-work-tree >/dev/null 2>&1 \
+  && [ -n "$(git -C "$src" status --porcelain -- VERSION commands support 2>/dev/null)" ]; then
+  # A clone with uncommitted changes installs work in progress under a released number (1.21.1 was installed twice
+  # this way before it was committed): say so, so nobody takes it for the release.
+  unreleased=" This copy has uncommitted changes in $src: it is work in progress under the number $ver, not the $ver release; the change that ships it bumps the number."
+fi
+
 # --- install: build the new copy beside the old one, then swap it in ---------------------------------
 mkdir -p "$CLAUDE/commands"
 new="$SUP.new.$$"
@@ -134,4 +144,4 @@ rm -rf "$SUP"
 mv "$new" "$SUP"; new=""
 mv "$CMD.new.$$" "$CMD"
 
-echo "Installed /threats-it $ver: ~/.claude/commands/threats-it.md and ~/.claude/threats-it-support/ (your profile in ~/.claude/threats-it/ was not touched); restart Claude Code to use it.$([ "$makeit_copy" = 1 ] && printf ' It replaced make-it'"'"'s old copy of the command; if a make-it update from before /threats-it moved puts that copy back, run this again.')"
+echo "Installed /threats-it $before -> $ver: ~/.claude/commands/threats-it.md and ~/.claude/threats-it-support/ (your profile in ~/.claude/threats-it/ was not touched); restart Claude Code to use it.$([ "$makeit_copy" = 1 ] && printf ' It replaced make-it'"'"'s old copy of the command; if a make-it update from before /threats-it moved puts that copy back, run this again.')$unreleased"

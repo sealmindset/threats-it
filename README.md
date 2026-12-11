@@ -1,6 +1,6 @@
 # /threats-it
 
-**/threats-it 1.21.1.** What each release changed: [CHANGELOG.md](CHANGELOG.md). `/threats-it update` checks for a newer
+**/threats-it 1.21.2.** What each release changed: [CHANGELOG.md](CHANGELOG.md). `/threats-it update` checks for a newer
 one.
 
 A Claude Code skill that answers "does this new threat affect us?" with proof.

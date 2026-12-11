@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.21.2 -- 2026-12-11
+Five faults the first live run of 1.21.1 met in its own build, and the installer's line, which did not say the version
+it replaced. Rob picked "Publish, then fix": 1.21.0 and 1.21.1 went out first, these follow.
+
+- An `api` proof whose saved read names no url (the read was a description, such as one Activity Log call per
+  subscription) printed "GET None" in `ir.md` and `ir-brief.md`. `ir_build.py` now stops and says to give the proof
+  its method and url, or to make it a query proof with its text.
+- The in-scope gate refused a part of the clear-text set in a clear-text sentence ("6 are values stored in plain
+  text, on 5 instances"), because only the whole set's count was allowed. A part the ledger gives is now allowed:
+  the CONFIRMED places by rule, by kind of place and by direction (request, response), and how many resources and
+  objects each part is on. A part the ledger does not give (an owner's share) still fails.
+- Beside a first cell that counts ("Readable in clear text", "Affected hosts"), every number of the row was its
+  count, so a messages table's record cell failed on "91 days" and "7 days". Only a value cell (six words or fewer,
+  past any parenthesis) is the first cell's count now; a longer cell is prose and is read as prose.
+- A row whose first cell is a threat title ("TM20 Misuse of a stolen key ...") made the row's numbers counts of
+  stolen keys and called the row's instance names stolen. A cell that opens with one of the run's own labels (TM20,
+  P1, CT-004) names an item: it counts nothing and calls nothing. A count's name that starts like a label ("V2
+  instances exposed") is still a count.
+- `refs_build.py` took an instance whose id is its resource's own name ("gwprdapi001") for a numbering of the run's,
+  and wrote "Each instance has a label, gwprdapi001. 'gwprdapi' stands for None". An id the instance's name
+  contains is the organisation's naming: no id line, no prefix to define.
+- The installer's line now says the version before and after ("Installed /threats-it 1.21.1 -> 1.21.2"; "none"
+  before a first install), as every install and update must. Installed from a clone with uncommitted changes, it
+  says the copy is work in progress under that number, not the release: 1.21.1 was installed twice that way before
+  it was committed, and the build named it 1.21.1 both times. `install.ps1` does the same.
+
 ## 1.21.1 -- 2026-12-11
 The clear-text classifier, run on a real project's saved reads before its first live use, called two kinds of
 non-credential a credential. Both are fixed, with tests that a real one is still found.

@@ -10,6 +10,26 @@ sha() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' '
 t="$(mktemp -d)"; trap 'rm -rf "$t"' EXIT
 
 shells=(sh); command -v pwsh >/dev/null 2>&1 && shells+=(ps)
+# A clone with uncommitted changes installs work in progress under a released number: the line says so, and a clean
+# clone's line does not (1.21.2: 1.21.1 was installed twice this way before it was committed).
+if command -v git >/dev/null 2>&1; then
+  W="$t/wip"; mkdir -p "$W/src" "$W/home/.claude"
+  ( cd "$root" && tar -cf - --exclude .git . ) | ( cd "$W/src" && tar -xf - )
+  git -C "$W/src" init -q && git -C "$W/src" add -A && git -C "$W/src" -c user.name=t -c user.email=t@example.invalid commit -q -m t
+  out="$(HOME="$W/home" bash "$W/src/install.sh" 2>&1)"
+  [ $? -eq 0 ] && ! grep -q <<<"$out" "work in progress" && ok "a clean clone's install line says nothing of work in progress" || bad "clean clone: $out"
+  echo "# changed" >> "$W/src/support/references/asking.md"
+  out="$(HOME="$W/home" bash "$W/src/install.sh" 2>&1)"
+  [ $? -eq 0 ] && grep -q <<<"$out" "uncommitted changes" && grep -q <<<"$out" "work in progress under the number $(cat "$root/VERSION")" \
+    && [ "$(printf '%s\n' "$out" | grep -c .)" -eq 1 ] \
+    && ok "a clone with uncommitted changes says it installed work in progress, not the release, on the same line" || bad "dirty clone: $out"
+  if command -v pwsh >/dev/null 2>&1; then
+    out="$(HOME="$W/home" USERPROFILE="$W/home" pwsh -NoProfile -File "$W/src/install.ps1" 2>&1)"
+    [ $? -eq 0 ] && grep -q <<<"$out" "work in progress under the number $(cat "$root/VERSION")" \
+      && ok "ps: the same, from install.ps1" || bad "ps dirty clone: $out"
+  fi
+fi
+
 for kind in "${shells[@]}"; do
   H="$t/$kind/home"; C="$H/.claude"; mkdir -p "$C/threats-it"
   printf 'Organisation name: Example Org\nTenant 00000000-0000-0000-0000-000000000000\n' > "$C/threats-it/environment.md"
@@ -34,14 +54,16 @@ for kind in "${shells[@]}"; do
   [ $rc -eq 0 ] && [ -f "$C/commands/threats-it.md" ] && [ -f "$C/threats-it-support/scripts/hunt.py" ] \
     && [ -f "$C/threats-it-support/references/asking.md" ] && [ -f "$C/threats-it-support/INSTALLED" ] \
     && ok "$kind: a fresh install lands the command and the support folder" || bad "$kind: fresh install (exit $rc: $out)"
-  [ "$(printf '%s\n' "$out" | grep -c .)" -eq 1 ] && grep -q <<<"$out" "^Installed /threats-it $(cat "$root/VERSION")" \
-    && ok "$kind: it prints one plain line" || bad "$kind: output was: $out"
+  [ "$(printf '%s\n' "$out" | grep -c .)" -eq 1 ] && grep -q <<<"$out" "^Installed /threats-it none -> $(cat "$root/VERSION")" \
+    && ok "$kind: it prints one plain line, with the version before and after (none before a first install)" || bad "$kind: output was: $out"
   cmp -s "$root/commands/threats-it.md" "$C/commands/threats-it.md" && ok "$kind: the command is the repo's" || bad "$kind: command differs"
   [ "$(grep -c 'make-it' "$C/commands/threats-it.md")" -eq 0 ] && ok "$kind: the installed command names no make-it path" || bad "$kind: make-it path in the command"
   [ -x "$C/threats-it-support/templates/build.sh" ] || [ "$kind" = ps ] && ok "$kind: scripts stay executable" || bad "$kind: build.sh lost its mode"
   profile_same && ok "$kind: the profile is byte-identical after an install" || bad "$kind: the profile changed"
 
   out="$(inst)"; [ $? -eq 0 ] && ok "$kind: a second install over an unchanged copy just works" || bad "$kind: reinstall ($out)"
+  grep -q <<<"$out" "^Installed /threats-it $(cat "$root/VERSION") -> $(cat "$root/VERSION")" \
+    && ok "$kind: a reinstall names the version it replaced" || bad "$kind: reinstall line: $out"
   out="$(inst --check)"; rc=$?
   [ $rc -eq 0 ] && grep -q <<<"$out" "is up to date" && ok "$kind: --check on a current install says so (exit 0)" || bad "$kind: --check, current (exit $rc: $out)"
   # an older install: the check gives both versions and what is new since the installed one, and no older entry

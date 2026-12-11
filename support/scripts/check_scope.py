@@ -73,6 +73,11 @@ EXPOSE = re.compile(r"\b(exposed|compromised|stolen|leaked|breached|exploited)\b
 CT_NOUN = re.compile(r"(?<![\w.,/-])" + NUM + r"\+?\s+(?:(?!" + VERB + r")[A-Za-z0-9.'’()/+-]+\s+){0,4}?"
                      r"(passwords?|connection strings?|named values?|literals?|places?|values?|credentials?|secrets?|keys?|"
                      r"tokens?)\b", re.I)
+# A cell that opens with one of the run's own labels names an item, it does not label a count: "TM20 Misuse of a stolen
+# key ...", "P1 Request filter", "CT-004". Its words neither count the row's numbers nor call the row's labels anything.
+TITLE = re.compile(r"^\s*(?:\*\*)?[A-Z]{1,3}-?\d{1,3}(?:\*\*)?(?=\s*$|\s*[:—–-]\s|\s+(?:\*\*)?[A-Z])")
+# A value cell: a count and little else ("7", "7 of 30", "3 (2 disabled)"). A longer cell is prose and read as prose.
+VALUE_WORDS = 6
 CLAUSE = re.compile(r";|\s[—–]\s|\s-\s|,\s+(?:and|but|while|whereas|unlike|except)\s", re.I)
 # A clause that goes on about the same items ("We found 7 hosts — all of them affected")
 ANAPHOR = re.compile(r"^\s*(?:all|each|every|both|they|these|those|which|of which|most|some|many|half|of them)\b", re.I)
@@ -185,6 +190,18 @@ def gates(project):
     return out
 
 
+def ct_facets(item_id):
+    """A clear-text place's id is object|path|rule (cleartext.py): the facets a part of the set is counted by."""
+    obj, _, rest = str(item_id).partition("|")
+    path, _, rule = rest.rpartition("|")
+    m = re.match(r"(?i)(/subscriptions/[^/]+/resourcegroups/[^/]+/providers/[^/]+/[^/]+/[^/]+)(.*)", obj)
+    top, child = (m.group(1), m.group(2)) if m else (obj, "")
+    segs = [x for x in child.split("/") if x]
+    d = re.search(r"\b(request|response)\b", path)
+    return {"rule": rule, "place": segs[-2] if len(segs) >= 2 else "", "top": top.lower(), "object": obj.lower(),
+            "direction": d.group(1) if d else ""}
+
+
 class Ledger:
     """What a count may be, from the classified ledger: per set and class, per kind, and which labels are not live."""
 
@@ -198,6 +215,14 @@ class Ledger:
                 if x not in live and len(x) >= 4 and re.search(r"[\d_.:-]|[A-Z].*[A-Z]", x):
                     self.dead.setdefault(x, r)
         self.spaced = {x: r for x, r in self.dead.items() if " " in x}
+        # The parts of the clear-text set the ledger gives (1.21.2): the CONFIRMED places by rule, by kind of place and by
+        # direction (request, response), and how many resources and objects each part, and the whole, is on.
+        # "6 are values stored in plain text, on 5 instances" counts a part, not the set.
+        facets = [ct_facets(r["id"]) for r in rows if r["kind"] == "clear-text" and r["class"] == S.CONFIRMED]
+        self.ct_parts = set()
+        for g in [facets] + [[f for f in facets if f[k] == v] for k in ("rule", "place", "direction") for v in {f[k] for f in facets}]:
+            if g:
+                self.ct_parts |= {len(g), len({f["top"] for f in g}), len({f["object"] for f in g})}
 
     def counts(self, cls, kinds):
         got = {0}
@@ -227,6 +252,8 @@ class Checker:
         if "clear-text" in kinds and CT_WORD not in words:
             return {0}  # a clear-text count is only ever "readable in clear text"
         a = self.Lg.counts(S.CONFIRMED, kinds) if self.have else {0}
+        if "clear-text" in kinds and self.have:
+            a |= self.Lg.ct_parts
         for cls in named:
             a |= self.Lg.counts(cls, kinds)
         if self.have and "identity" in kinds and words and all(w.lower() == "exposed" for w in words):
@@ -256,7 +283,8 @@ class Checker:
         makes the row's other numbers its counts; each cell is also read as prose."""
         cs, hs = cells(text), header or []
         classes = {j: column_class(h) for j, h in enumerate(hs) if column_class(h)}
-        row_words = affect_words(text)
+        titles = {j for j, c in enumerate(cs) if TITLE.match(c)}
+        row_words = affect_words(" | ".join(c for j, c in enumerate(cs) if j not in titles))
         for j, c in enumerate(cs):
             h = hs[j] if j < len(hs) else ""
             nums = [num(x) for x in BARE.findall(clean(c))]
@@ -284,13 +312,15 @@ class Checker:
         ct = bool(CLEAR.search(first))
         if ct:
             fw = [CT_WORD]
-        if not classes and (fn or ct) and fw and not BARE.findall(clean(first)):
+        if not classes and (fn or ct) and fw and not BARE.findall(clean(first)) and 0 not in titles:
             kinds = {"clear-text"} if ct else kinds_of(fn.group(1))
             named = [cls for cls, rx in CLASS_WORDS.items() if rx.search(first)]
             for j, c in enumerate(cs[1:], 1):
                 h = hs[j] if j < len(hs) else ""
                 if NOUN_IN.search(h):
                     continue  # its own column's noun counts it
+                if len(re.sub(r"\([^)]*\)", " ", clean(c)).split()) > VALUE_WORDS:
+                    continue  # prose, read as prose below: its "91 days" is not the first cell's count
                 for x in BARE.findall(clean(c)):
                     if num(x) not in self.allowed(kinds, named, fw):
                         self.refuse(where, f"{first}: {x}", fw[0], kinds, num(x), text)
