@@ -18,6 +18,9 @@ fi
 for step in scripts/extract.py scripts/assess.py scripts/appendix.py; do
   [ -f "$step" ] && python3 -I "$step"
 done
+# Clear-text credentials (references/clear-text.md): what the run's reads held, classified as they were saved, into
+# the ledger's clear-text set. Its own finding, never the threat's exposure; no value was ever saved.
+python3 -I "$SKILL/scripts/cleartext.py" ledger .
 if [ -f data/derived/scope.json ]; then  # the in-scope gate (references/in-scope.md): every asset and indicator classified from its evidence; only CONFIRMED ones count
   python3 -I "$SKILL/scripts/in_scope.py" .
 fi
@@ -46,6 +49,9 @@ fi
 # What the run's own ids mean and which published frameworks it relates to: written from the derived data into
 # data/derived/references.json and technical.md (the model and the vendor assessment got theirs above).
 [ -n "$NDR_ONLY" ] || python3 -I "$SKILL/scripts/refs_build.py" .
+# Its section in technical.md ("Clear-text credentials found while hunting"), its line in briefing.md and its places in
+# appendix.md, from the classified ledger, never typed
+python3 -I "$SKILL/scripts/cleartext.py" report .
 if { [ -f data/derived/model.json ] || [ -f data/derived/tpra-head.json ] || [ -f data/derived/ndr-head.json ]; } && [ ! -f briefing.md ] && [ ! -f technical.md ]; then
   # A `model`, `--tpra` or `--ndr` run writes its own documents and no report pair (references/report-standard.md): there is no pair to check.
   echo "no briefing.md or technical.md: a threat model, a vendor assessment or a network detection search on its own, no report pair to check"
@@ -75,6 +81,8 @@ python3 -I "$SKILL/scripts/agent_origins.py" --names-outside .   # a person's na
 
 # No published document names a file, folder or drive of this run: where to look, never where we keep it
 python3 -I "$SKILL/scripts/check_local.py" .
+# No saved read, derived file or published document holds a credential value: where it is, its rule and length only
+python3 -I "$SKILL/scripts/cleartext.py" check .
 mkdir -p dist
 # OpenVEX only once every check has passed: a statement the gate refuses never reaches dist/openvex.json
 if [ -f data/derived/vex.json ]; then

@@ -1,6 +1,6 @@
 # /threats-it
 
-**/threats-it 1.20.0.** What each release changed: [CHANGELOG.md](CHANGELOG.md). `/threats-it update` checks for a newer
+**/threats-it 1.21.1.** What each release changed: [CHANGELOG.md](CHANGELOG.md). `/threats-it update` checks for a newer
 one.
 
 A Claude Code skill that answers "does this new threat affect us?" with proof.
@@ -117,6 +117,15 @@ value runs to the next flag, so quotes are optional.
   credential or resource id match; never a name, tag or role), and it is enabled, or holds a valid credential, at a
   read within 7 days. Disabled is listed but not confirmed; revoked, expired, deleted or with no credential is not in
   scope. One exposed during the attack and revoked since is stated as "exposed then", and never counted as live.
+- **A credential readable in clear text is a finding of its own.** Every run that reads configuration or logs checks
+  each value in memory as it is saved: a key or password in a connection string, a shared access signature, a signed
+  token, a private key, a key with a known issuer's prefix, a Basic or Bearer literal, or a long random key where
+  credentials are kept. The value is never saved, printed, hashed or kept in part; only where it is, the rule, its
+  length and how random it is. It is CRITICAL only when a pattern matched at a place the run read and a read within 7
+  days still shows it there; a name like "password" alone needs its owner to confirm it. Logging of credentials is
+  read from the logging setting, never from the logs, and nothing found is ever tried. It gets its own section in the
+  technical companion, a line in the briefing, its own incident-response answer and a precaution message for each
+  owning team, and never counts in the threat's exposure. Finding one does not stop the run; a sign one was used does.
 - **The build fails when anything counts what is not CONFIRMED**: a VEX statement, a headline figure, an
   incident-response YES, a CSIRT message, or a sentence or table in a published document. `dist/openvex.json` is
   written only once every check has passed. The sentence check is a backstop: a count carried across two sentences

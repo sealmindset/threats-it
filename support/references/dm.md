@@ -98,6 +98,11 @@ counts. A posted lead-in whose counts differ from its parts is refused.
   - `topic`: what it raises, in a few words;
   - `area`: `attack`, `hygiene` or `open`;
   - `kind`: `flag` or `precaution`;
+  - `clear_text` (a precaution only): the labels of the places readable in clear text it raises
+    (`references/clear-text.md`), each CONFIRMED in the ledger. One precaution message per area of ownership, area
+    `hygiene`: "as a precaution, in case anyone who could read it took it", replace each at its issuer and move it to
+    Key Vault. Every CONFIRMED one is in a message; `check_scope.py` fails the build otherwise. Never the value;
+    never in `assets`, `identities` or `indicators`;
   - `text`: the draft;
   - `raises`: question ids answered in `data/derived/ir/`;
   - `record`: the record behind it, every figure in `technical.md`;

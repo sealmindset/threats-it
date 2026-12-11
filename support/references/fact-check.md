@@ -110,6 +110,14 @@ Check claim by claim. Flag:
    destination state from anything but our DNS, our proxy or the feed's own tag); an item called NOT IN SCOPE on less
    than a read showing it powered off, decommissioned, on a version that is not affected, or parked. Flag as medium:
    a NOT ASSESSED whose `closes` would not close it; a count of another class told without naming its class.
+18. Clear-text credentials (`references/clear-text.md`): read the section "Clear-text credentials found while
+   hunting", the briefing's line, the clear-text answer and messages, and `data/derived/scope.json`'s clear-text items
+   against the record beside each saved read. Flag as high: one called CRITICAL or readable in clear text that is not
+   CONFIRMED (a name hint alone, bodies logged, gone at a later read, or only in a read older than 7 days); one
+   counted in the threat's exposure, VEX, answers or messages' assets; one called exposed, compromised or stolen; a
+   value, a prefix, a suffix or a hash of one in any file or document; a claim that one still works or does not (it
+   was never tried). Flag as medium: a place told without its element; a "none found" not limited to what the run
+   read.
 Be adversarial and specific; skip style. Output a severity-ordered list (high/medium/low): file:line, quoted claim,
 problem, evidence. End with "checked N claims, flagged M".
 ```

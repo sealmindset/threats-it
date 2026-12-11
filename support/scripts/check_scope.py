@@ -10,6 +10,12 @@ ledger. Also refuses a scope-classified.json or scope.md that is not what in_sco
 edit), and a ledger that does not hold. Exit 0 when every rule holds, 1 with each failure listed. Offline: saved files
 only.
 
+A credential readable in clear text (references/clear-text.md) is its own finding: a clear-text item is refused in a VEX
+statement, in the threat's answers and in a message's assets, identities or indicators; it is listed only under
+clear_text, on the clear-text question and in a precaution message. A sentence that says "readable in clear text"
+counts the clear-text set, and one that calls it exposed, compromised, stolen, leaked or breached is refused: the word
+for it is "readable in clear text".
+
 The sentence check is a backstop for prose, not a parser. It reads a count written in digits, with commas, in bold or
 code, as a number word (up to twenty, and the tens), before its noun ("7 hosts") or after it ("Hosts affected: 7"),
 and in tables column by column; it holds the number to the count of the kind its noun names. Not read as ours: a
@@ -59,7 +65,14 @@ BARE = re.compile(r"(?<![\w.,/-])(\d{1,3}(?:,\d{3})+|\d+)(?![\w.,]*\w)")
 NEGATED = re.compile(r"(?:\b(?:not|never|no longer|none(?:\s+of\s+them)?(?:\s+(?:is|are|was|were))?)|n['’]t)"
                      r"(?:\s+(?:been|yet|be|being|all))?\s+$", re.I)
 CLASS_WORDS = {S.LISTED: re.compile(r"not confirmed", re.I), S.OUT: re.compile(r"not in scope", re.I),
-               S.NA: re.compile(r"not assessed", re.I)}
+               S.NA: re.compile(r"not assessed|needs? (?:their |its )?owner(?:'s)? confirmation", re.I)}
+# A credential readable in clear text (owner, 2026-12-11): counted against the clear-text set, and never called exposed
+CLEAR = re.compile(r"\b(?:readable\s+)?in\s+(?:clear|plain)[\s-]?text\b|\bclear[\s-]text\b", re.I)
+CT_WORD = "readable in clear text"
+EXPOSE = re.compile(r"\b(exposed|compromised|stolen|leaked|breached|exploited)\b", re.I)
+CT_NOUN = re.compile(r"(?<![\w.,/-])" + NUM + r"\+?\s+(?:(?!" + VERB + r")[A-Za-z0-9.'’()/+-]+\s+){0,4}?"
+                     r"(passwords?|connection strings?|named values?|literals?|places?|values?|credentials?|secrets?|keys?|"
+                     r"tokens?)\b", re.I)
 CLAUSE = re.compile(r";|\s[—–]\s|\s-\s|,\s+(?:and|but|while|whereas|unlike|except)\s", re.I)
 # A clause that goes on about the same items ("We found 7 hosts — all of them affected")
 ANAPHOR = re.compile(r"^\s*(?:all|each|every|both|they|these|those|which|of which|most|some|many|half|of them)\b", re.I)
@@ -211,6 +224,8 @@ class Checker:
         self.Lg, self.fail, self.have = Lg, fail, have
 
     def allowed(self, kinds, named=(), words=()):
+        if "clear-text" in kinds and CT_WORD not in words:
+            return {0}  # a clear-text count is only ever "readable in clear text"
         a = self.Lg.counts(S.CONFIRMED, kinds) if self.have else {0}
         for cls in named:
             a |= self.Lg.counts(cls, kinds)
@@ -252,6 +267,12 @@ class Checker:
                 continue
             hn = NOUN_IN.search(h)
             hw = affect_words(h)
+            if CLEAR.search(h) and nums:
+                named = [cls for cls, rx in CLASS_WORDS.items() if rx.search(h)]
+                for n in nums:
+                    if n not in self.allowed({"clear-text"}, named, [CT_WORD]):
+                        self.refuse(where, f"{h}: {n}", CT_WORD, {"clear-text"}, n, text)
+                continue
             if hn and hw and nums:
                 kinds = kinds_of(hn.group(1))
                 named = [cls for cls, rx in CLASS_WORDS.items() if rx.search(h)]
@@ -260,8 +281,11 @@ class Checker:
                         self.refuse(where, f"{h}: {n}", hw[0], kinds, n, text)
         first = cs[0] if cs else ""
         fn, fw = NOUN_IN.search(first), affect_words(first)
-        if not classes and fn and fw and not BARE.findall(clean(first)):
-            kinds = kinds_of(fn.group(1))
+        ct = bool(CLEAR.search(first))
+        if ct:
+            fw = [CT_WORD]
+        if not classes and (fn or ct) and fw and not BARE.findall(clean(first)):
+            kinds = {"clear-text"} if ct else kinds_of(fn.group(1))
             named = [cls for cls, rx in CLASS_WORDS.items() if rx.search(first)]
             for j, c in enumerate(cs[1:], 1):
                 h = hs[j] if j < len(hs) else ""
@@ -289,6 +313,14 @@ class Checker:
             if OUTSIDE.search(clause) or HYPO.search(clause):
                 continue
             words = affect_words(clause) + list(header_words)
+            ct = bool(CLEAR.search(clause))
+            if ct:
+                bad = [w for w in words if EXPOSE.fullmatch(w)]
+                if bad:
+                    self.fail.append(f"{where}: calls a credential readable in clear text '{bad[0]}': the word for it is "
+                                     f"'readable in clear text', never exposed or compromised (references/clear-text.md): "
+                                     + re.sub(r"\s+", " ", text.strip())[:160])
+                words = [CT_WORD] + words
             if i + 1 < len(parts) and ANAPHOR.match(parts[i + 1]):
                 words += affect_words(parts[i + 1])
             if not words:
@@ -307,10 +339,14 @@ class Checker:
                               bool(re.search(r"\bof\s+(?:the\s+|all\s+)?$", pre, re.I))))
             for m in COUNT_AFTER.finditer(c):
                 found.append((m.group(2), m.group(1), m.group(0), m.span(2), False))
+            if ct:
+                seen = {sp for *_, sp, _ in found}
+                found += [(m.group(1), m.group(2), m.group(0), m.span(1), False) for m in CT_NOUN.finditer(c)
+                          if m.span(1) not in seen]
             spans = {sp for *_, sp, _ in found}
             bare = [(num(m.group(1)), m.span(1)) for m in BARE.finditer(c)]
             for n_txt, noun, snippet, span, denominator in found:
-                n, kinds = num(n_txt), kinds_of(noun)
+                n, kinds = num(n_txt), ({"clear-text"} if ct else kinds_of(noun))
                 ok = self.allowed(kinds, named, words)
                 if n in ok:
                     continue
@@ -389,11 +425,22 @@ def main(project):
                 fail.append(f"{where}: {' and '.join(xs)} is listed twice" if len(set(xs)) == 1 else
                             f"{where}: {' and '.join(xs)} are the same item, listed twice")
 
+    def own(where, r):
+        """A clear-text item is its own finding: never in the threat's statements, answers or exposure counts."""
+        if r["kind"] == "clear-text":
+            fail.append(f"{where}: lists {r['label']}, a credential readable in clear text: it is reported as its own "
+                        "finding (clear_text, on the clear-text question and in a precaution message), never in the "
+                        "threat's statements, answers or exposure counts (references/clear-text.md)")
+            return True
+        return False
+
     def known(where, ids):
         if have:
             for x in ids:
                 if x not in by:
                     fail.append(f"{where}: {x} is not in the ledger (scope.json)")
+                else:
+                    own(where, by[x])
 
     def exposed(where, ids):
         """Items stated as exposed then: each in the ledger with its exposed-then evidence. Never counted as live."""
@@ -405,6 +452,8 @@ def main(project):
             r = by.get(x)
             if r is None:
                 fail.append(f"{where}: {x} is not in the ledger (scope.json)")
+            elif own(where, r):
+                pass
             elif not r.get("exposed_then"):
                 fail.append(f"{where}: states {r['label']} as exposed then, and the ledger holds no exposed_then evidence for it")
 
@@ -417,8 +466,29 @@ def main(project):
             r = by.get(x)
             if r is None:
                 fail.append(f"{where}: {x} is not in the ledger (scope.json)")
+            elif own(where, r):
+                pass
             elif r["class"] != S.CONFIRMED:
                 fail.append(f"{where}: counts {r['label']}, which is {r['class']} ({'; '.join(r['why'])})")
+
+    def clear(where, ids, counted):
+        """Items listed as readable in clear text: each a clear-text item of the ledger, CONFIRMED when counted."""
+        if not have:
+            fail.append(f"{where}: {noledger}")
+            return
+        twice(where, ids)
+        for x in ids:
+            r = by.get(x)
+            if r is None:
+                fail.append(f"{where}: {x} is not in the ledger (scope.json)")
+            elif r["kind"] != "clear-text":
+                fail.append(f"{where}: lists {r['label']} as readable in clear text, and it is not a clear-text item")
+            elif counted and r["class"] != S.CONFIRMED:
+                fail.append(f"{where}: counts {r['label']} as readable in clear text, which is {r['class']} "
+                            f"({'; '.join(r['why'])})")
+
+    ct_rows = [r for r in rows if r["kind"] == "clear-text"]
+    ct_conf = sorted(r["label"] for r in ct_rows if r["class"] == S.CONFIRMED)
 
     def items(obj):
         """Every item an answer, a message or a statement lists: assets (and the older hosts), identities, indicators."""
@@ -455,6 +525,9 @@ def main(project):
                     fail.append(f"headline '{label}': value {h.get('value')} is not the ledger's {cls} count of {s} ({T[s][cls]})")
                 if cls != S.CONFIRMED and not CLASS_WORDS[cls].search(label):
                     fail.append(f"headline '{label}': counts {cls} items, and its label must say so")
+                if ("clear-text" in Lg.kinds.get(s, ())) != bool(CLEAR.search(label)) or (CLEAR.search(label) and EXPOSE.search(label)):
+                    fail.append(f"headline '{label}': a count of the clear-text set says readable in clear text, never "
+                                "exposed or compromised, and only that set's count says it (references/clear-text.md)")
         elif NOUN_IN.search(label) and affects(label):
             fail.append(f"headline '{label}': counts assets or indicators; give it counts from the ledger (set, class)")
 
@@ -464,6 +537,25 @@ def main(project):
         a = load(f, {}) or {}
         qid = a.get("id") or os.path.basename(f)[:-5]
         g, yes, ids = G.get(qid), a.get("answer") == "YES", items(a)
+        ct = list(a.get("clear_text") or [])
+        if g == "clear-text":
+            if ids or a.get("exposed_then"):
+                fail.append(f"IR {qid}: the clear-text question lists its places under clear_text only, never as the "
+                            "threat's assets, identities, indicators or exposure")
+            if yes and not ct:
+                fail.append(f"IR {qid}: YES states a credential readable in clear text and lists none from the ledger (clear_text)")
+            if have and ct_conf and not yes:
+                fail.append(f"IR {qid}: the ledger has {len(ct_conf)} credentials readable in clear text (CONFIRMED): the "
+                            "answer is YES, and lists them")
+            elif yes and have and sorted(set(by[x]["label"] for x in ct if x in by)) != ct_conf:
+                fail.append(f"IR {qid}: YES lists {len(set(ct))} of the ledger's {len(ct_conf)} credentials readable in "
+                            "clear text (CONFIRMED): list each one")
+            if ct:
+                clear(f"IR {qid}" + (" (YES)" if yes else ""), ct, yes)
+            continue
+        if ct:
+            fail.append(f"IR {qid}: lists clear_text, which only the clear-text question does: a credential readable in "
+                        "clear text is its own finding, never the threat's (references/clear-text.md)")
         if a.get("exposed_then"):
             exposed(f"IR {qid}", list(a["exposed_then"]))
         if yes and g == "exposed" and not a.get("exposed_then"):
@@ -480,7 +572,16 @@ def main(project):
             twice(f"IR {qid}", ids)
             known(f"IR {qid}", ids)
 
-    # Messages
+    if have and "clear-text" in T and os.path.isfile(os.path.join(der, "ir-head.json")):
+        q = [k for k, v in G.items() if v == "clear-text"]
+        if not q:
+            fail.append("ir-head.json: this run classified its reads for clear-text credentials: add the clear-text "
+                        "question to extra, with gate clear-text, and answer it (references/clear-text.md)")
+        elif not any(os.path.isfile(os.path.join(der, "ir", f"{k}.json")) for k in q):
+            fail.append(f"IR {q[0]}: the clear-text question has no answer (data/derived/ir/{q[0]}.json)")
+
+    # Messages: a clear-text place goes in a precaution message, by its label under clear_text
+    in_msgs = set()
     for f in sorted(glob.glob(os.path.join(der, "dm", "*.json"))):
         m = load(f, {}) or {}
         mid = m.get("id") or os.path.basename(f)[:-5]
@@ -489,6 +590,18 @@ def main(project):
             need(f"message {mid}", ids)
         if m.get("exposed_then"):
             exposed(f"message {mid}", list(m["exposed_then"]))
+        ct = list(m.get("clear_text") or [])
+        if ct:
+            clear(f"message {mid}", ct, True)
+            if m.get("kind") != "precaution":
+                fail.append(f"message {mid}: lists clear_text, and is a {m.get('kind')}: a credential readable in clear "
+                            "text goes in a precaution message, one per area of ownership")
+            in_msgs |= {by[x]["label"] for x in ct if x in by}
+    if have and ct_conf and os.path.isfile(os.path.join(der, "dm-head.json")):
+        miss = [x for x in ct_conf if x not in in_msgs]
+        if miss:
+            fail.append(f"messages: no precaution message lists {', '.join(miss)} under clear_text: each credential readable "
+                        "in clear text reaches the team that owns it (references/dm.md)")
 
     # The published documents
     for doc in DOCS:

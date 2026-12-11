@@ -1,5 +1,98 @@
 # Changelog
 
+## 1.21.1 -- 2026-12-11
+The clear-text classifier, run on a real project's saved reads before its first live use, called two kinds of
+non-credential a credential. Both are fixed, with tests that a real one is still found.
+
+- A public certificate or public key is not a credential. Microsoft Graph returns a service principal's
+  `keyCredentials[].key` (the public certificate, over 1,000 characters of base64), and it was counted as a
+  high-entropy key. A base64 value is now decoded in memory and set aside when it has the shape of a certificate or a
+  public key; a private key with no PEM armour (PKCS#1, PKCS#8, PKCS#12, EC, encrypted) is still found. Nothing decoded
+  is kept.
+- A query or script that names a password is not a connection string. A detection rule's
+  `| extend password = extract(...)` was counted as a password in a connection string. A connection string's value is
+  now one word: a value with whitespace or a call is code. `Server=...;Password=...;` is still found.
+- A key that opens with a slash was taken for a path and never looked at (base64's alphabet has `/`, so about one key
+  in 64 opens with one). A value of one base64-shaped token of 32 or more characters is now a key's shape; a URL, a
+  resource id and a path are still not.
+- A reference was read as a key. APIM names the named value it makes for a logger's or a backend's credential
+  `{{Logger-Credentials--<24 hex>}}`, and the 44 characters inside the braces have a key's spread. A token inside a
+  `{{...}}` or `@Microsoft.KeyVault(...)` reference is no longer looked at; the test now uses APIM's own shape.
+- Logging is one place per direction, not one per header: a direction's header list is one setting, so a diagnostic
+  that logs eleven credential headers both ways was eleven findings per direction and is now one. A response carries
+  a credential only in `Set-Cookie`; another credential-named header logged on a response (`Authorization` going back
+  to the caller) is the new owner rule `logged-response-header`, NOT ASSESSED until its owner confirms responses carry
+  one, never critical without that proof.
+- A scheme word before a reference (`Bearer {{token}}`, `Basic @(...)`) and references joined by punctuation
+  (`{{user}}:{{password}}`) were read as literals under a credential header's name. They are references. A cache
+  entry's key (`cache-store-value key=`) and a rate limit's `counter-key` are names, not credentials.
+- A key in a URL's query string (`https://...azurewebsites.net/api/x?code=...`, `&key=`, `?access_token=`) was never
+  looked at, because a URL is not a key's shape. A query parameter named for a credential whose value has a key's
+  shape is now found as high-entropy, in a setting and in a policy (`set-backend-service base-url`, `set-url`).
+- `references/clear-text.md` names a limit it did not: a random key with no digit (about one in 250 of 32
+  characters) is not found by its shape. A digit stays required, so a long camelCase name is never called a key.
+- A read saved under the kind `"resource graph"` (with a space, as `agent_origins.py` and many project scripts write
+  it) or `"arm (reduced: ...)"` was classified as a log, so only the strong patterns applied. Kinds are now read as
+  scripts write them: both are configuration.
+- The briefing's line said "88 credentials are readable in clear text" as if each were a place, and called every one
+  "stored". The independent fact-check of the first live run found two patterns matched in one element (88 items at
+  87 places) and logging settings told as stored values. The line now reads "88 critical findings of passwords and
+  keys readable in clear text", then how many are values stored as plain text and how many are logging settings that
+  send one into a log ("the setting holds no value, and no log was read"), then the places they sit at; the technical
+  section gives the same split. A logging item in the section's list reads "set to log ...: what it logs is readable
+  in clear text where the log goes, and the setting holds no value itself", and the gate's reason for it says the
+  same, never "whether it still works was not tested" (a setting has nothing to test). The ones that need their owner
+  are "items", not "places": several can share one place. What closes a clear-text credential now says replace it at
+  its issuer first, then put the new one in the vault. A ledger with no threat (only what a run found while reading)
+  no longer prints an empty "Threat: ." in `scope.md`.
+- An owner item said "message bodies logged" for a credential-named response header, and every logging item's
+  closing line asked whether "it is a credential". Each owner rule now says what it is and what its owner settles:
+  whether the bodies, or the responses' header, carry a credential, from the API's own design, never by querying the
+  log for one.
+- A match in a policy was named by the last tag written before it, so a key inside the default XML comment was
+  `base[2]` and a header check's value `value[1]`. A match inside a comment is now named as in the comment
+  (`comment[1] before <policies> > set-header[@name='Authorization']/value[1]`), and a `<value>` by the element that
+  holds it (`check-header[@name='X-Partner']/value`).
+
+## 1.21.0 -- 2026-12-11
+Clear-text credentials are part of every run (owner, 2026-12-11). The rule, in the owner's words:
+
+> A credential readable in clear text is a CRITICAL finding whether or not the threat being hunted calls it out. It
+> is reported as its own finding, never folded into the threat's exposure counts, and never called critical without
+> proof.
+
+- `cleartext.py`, new: every read saved through `_common.save()` is classified in memory as it is saved. A credential
+  is replaced by a marker before the read reaches the disk; beside the read (`clear-text/<name>.clear-text.json`) only
+  its object id, element path, rule, length and entropy band are kept. Never the value, a prefix, a suffix or a hash
+  of it, and nothing of it is printed (a save line says how many). Graph's password-credential `hint` (its first
+  characters) is replaced too.
+- A finding needs a pattern and a place. Pattern rules: connection strings (`AccountKey=`, `SharedAccessKey=`,
+  `Password=`), SAS (`sig=`), JWT, private-key PEM blocks, known key prefixes, Basic and Bearer literals, and
+  high-entropy base64 or hex of 32 or more characters where credentials are kept; in a log row, the strong patterns
+  only. A name hint alone (key, secret, password, token) is NEEDS OWNER CONFIRMATION, never critical. A reference to a
+  vault or secret store (`{{named-value}}`, `@Microsoft.KeyVault(...)`) is not clear text.
+- Logging of credentials (an Authorization or API-key header logged unmasked, bodies logged) is settled from the
+  logging setting; no log is queried for header values. Nothing found is used, tested or validated: each finding says
+  "readable in clear text at <place>; whether it still works was not tested".
+- The in-scope gate has a `clear-text` set with its own checks: found (its place read in this run and a pattern rule
+  matched) and still there (a read within 7 days). CONFIRMED is both; gone at a later read is NOT IN SCOPE, only in an
+  older read LISTED, NOT CONFIRMED, a name hint or bodies logged NOT ASSESSED (needs owner confirmation). An item
+  holding a value, a hash, or an object id where `scope.md` would publish it is refused.
+- `check_scope.py` accepts the set and refuses it in a VEX statement, in the threat's answers and exposure counts and
+  in a message's assets. The word is "readable in clear text": a sentence that calls one exposed or compromised fails,
+  and a count of the set is never an identity's exposed count. A run with incident-response answers answers the
+  clear-text question (`"gate": "clear-text"`, `clear_text`); every CONFIRMED one is in a precaution message.
+- The build: `cleartext.py ledger` before the gate; `cleartext.py report` writes "Clear-text credentials found while
+  hunting" into `technical.md`, the line in the briefing's "Should you be concerned?" and the places by object id into
+  `appendix.md`; `cleartext.py check` fails the build on a value in any saved read, derived file or published
+  document, before anything goes to `dist/`. `cleartext.py scrub` mends reads saved before 1.21.0 and says when one is
+  in the project's git history.
+- Finding one does not stop the run; a sign one was used does, as any real indicator. The organisation's own testing
+  tools stay excluded as before (`data/curated/clear-text-own-tooling.json`, counted as NOT IN SCOPE).
+- `references/clear-text.md`, new; the command (phase 5g, the tool table, a non-negotiable, Done means), the in-scope,
+  incident-response, messages, report-standard, tenant-assessment and fact-check references, the help, the README and
+  the overview say so; `test-threats-it-clear-text.sh` tests the never-save rule and the gate set.
+
 ## 1.20.0 -- 2026-12-11
 Every run opens with its version, and what a build writes records it (owner, 2026-12-11: every skill keeps its
 version and informs of it: help, README, the first line of each run, an update before and after, and what it builds).

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""The in-scope gate (references/in-scope.md): classify every asset and indicator in data/derived/scope.json.
+"""The in-scope gate (references/in-scope.md): classify every asset, indicator, identity and clear-text credential in
+data/derived/scope.json.
 
   python3 -I in_scope.py <project>
 
@@ -13,6 +14,9 @@ import json
 import os
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cleartext as CT  # noqa: E402  (clear-text credentials: references/clear-text.md)
+
 CONFIRMED, LISTED, OUT, NA = "CONFIRMED", "LISTED, NOT CONFIRMED", "NOT IN SCOPE", "NOT ASSESSED"
 ORDER = (CONFIRMED, LISTED, OUT, NA)
 DAYS = 7                       # owner, 2026-12-10: last seen within 7 days of the read
@@ -25,7 +29,7 @@ PASSIVE = {"dns": "our DNS logs", "proxy": "our proxy logs", "feed": "the feed's
 DEAD_DEST, DEST = {"parked", "sinkholed", "expired"}, {"active", "parked", "sinkholed", "expired"}
 CONN = {"completed", "attempted", "failed"}
 CHECKS = {"asset": ("inventory", "version", "seen", "power", "service"), "indicator": ("connection", "destination"),
-          "identity": ("inventory", "tie", "state")}
+          "identity": ("inventory", "tie", "state"), "clear-text": ("location", "present", "owner")}
 # A check's "status" is the gate's own marker, never a system's status field (store that as agent_status, or similar)
 MARKERS = ("not read", "absent", "decommissioned", "deleted")
 # Identities, credentials, grants and cloud objects (owner, 2026-12-11): in a directory read, tied to the threat by a
@@ -35,6 +39,11 @@ ID_LIVE, ID_DORMANT = {"enabled", "valid"}, {"disabled"}
 ID_DEAD = {"expired", "revoked", "no credential", "deleted", "never created"}
 ID_TYPES = {"user", "service principal", "application", "managed identity", "credential", "group", "grant", "resource"}
 SECRET_TYPES = {"service principal", "application", "credential"}  # they sign in with their own secret or certificate
+# Clear-text credentials (owner, 2026-12-11; references/clear-text.md): a pattern rule matched at a place this run read,
+# and a read within 7 days still shows it there. Its own finding: never the threat's exposure. Never a value of it.
+CT_PRESENT = {"present", "removed"}
+CT_NEVER = {"value", "values", "prefix", "suffix", "hash", "sha1", "sha256", "sha512", "md5", "sample", "snippet", "excerpt",
+            "plain", "plaintext", "cleartext", "hint", "first", "last", "secret", "secrettext", "password", "token"}
 
 
 def ts(s):
@@ -115,7 +124,7 @@ def faults(project, L):
             bad.append(f"{who}: id {it.get('id')} is listed twice")
         seen_ids.add(it.get("id"))
         if it.get("kind") not in CHECKS:
-            bad.append(f"{who}: kind must be asset, indicator or identity")
+            bad.append(f"{who}: kind must be asset, indicator, identity or clear-text")
             continue
         for s in it.get("sets") or []:
             if s not in sets:
@@ -156,7 +165,9 @@ def faults(project, L):
                 elif len(w) == 2 and all(w) and not (w[0] <= at <= w[1]):
                     bad.append(f"{who}: exposed_then at {day(e['at'])} is outside the window")
                 bad += after(who, "exposed_then at", e.get("at"), e.get("read_at"), "its read")
-        if it["kind"] == "identity":
+        if it["kind"] == "clear-text":
+            bad += clear_text_faults(who, it)
+        elif it["kind"] == "identity":
             t, s = it.get("tie"), it.get("state")
             if it.get("type") not in ID_TYPES:
                 bad.append(f"{who}: type {it.get('type')} is not one of {sorted(ID_TYPES)} (it decides whether "
@@ -245,6 +256,8 @@ def classify(item, L):
         if unread:
             return NA, unread, closes
         return CONFIRMED, [f"connection completed {day(c.get('at'))}; destination active per {PASSIVE[d['from']]}"], []
+    if item["kind"] == "clear-text":
+        return clear_text(item, cut, days)
     if item["kind"] == "identity":
         cls, why, closes = identity(item, cut, days)
         e = item.get("exposed_then")
@@ -329,6 +342,108 @@ def identity(item, cut, days):
     return CONFIRMED, [f"tied by {tie['how']}; {st['state']}, read {day(st['read_at'])}"], []
 
 
+def keys_of(x):
+    if isinstance(x, dict):
+        for k, v in x.items():
+            yield k
+            yield from keys_of(v)
+    elif isinstance(x, list):
+        for v in x:
+            yield from keys_of(v)
+
+
+def strings_of(x):
+    if isinstance(x, dict):
+        for v in x.values():
+            yield from strings_of(v)
+    elif isinstance(x, list):
+        for v in x:
+            yield from strings_of(v)
+    elif isinstance(x, str):
+        yield x
+
+
+def clear_text_faults(who, it):
+    """A clear-text item holds where it is and what matched, never the value or any part or hash of it."""
+    bad = []
+    for k in ("object", "path", "place"):
+        if not isinstance(it.get(k), str) or not it.get(k):
+            bad.append(f"{who}: needs {k}")
+    if it.get("rule") not in CT.RULES:
+        bad.append(f"{who}: rule {it.get('rule')} is not one of {list(CT.RULES)}")
+    logged = it.get("rule") in ("logged-header", "logged-body", "logged-response-header")  # a setting: no value, no length
+    n = it.get("length")
+    if not (n is None and logged) and (not isinstance(n, int) or isinstance(n, bool) or n < 0):
+        bad.append(f"{who}: length is the value's length in characters (a whole number), never the value")
+    if not (it.get("entropy_band") is None and logged) and it.get("entropy_band") not in CT.BANDS:
+        bad.append(f"{who}: entropy_band {it.get('entropy_band')} is not one of {list(CT.BANDS)}")
+    never = sorted({str(k) for k in keys_of(it)} & CT_NEVER)
+    if never:
+        bad.append(f"{who}: holds {', '.join(never)}: a clear-text item never keeps a value, a part or a hash of one "
+                   "(object id, element path, rule, length and entropy band only)")
+    if any(CT.strong(x) for x in strings_of(it)):
+        bad.append(f"{who}: one of its fields holds a credential value: never save a value (references/clear-text.md)")
+    if it.get("label") in (it.get("id"), it.get("object")) or "/subscriptions/" in str(it.get("label", "")).lower():
+        bad.append(f"{who}: its label is an object id: give it a label (CT-001); object ids go in the appendix only")
+    for k in ("place", "location", "present"):
+        if "/subscriptions/" in json.dumps(it.get(k) or "").lower():
+            bad.append(f"{who}: {k} holds an object id, which scope.md would publish: object ids go in the appendix only")
+    for k in ("component", "reach", "exposed_then", "type"):
+        if k in it:
+            bad.append(f"{who}: {k} is not for a clear-text item: it is its own finding, never the threat's exposure")
+    p = it.get("present")
+    if was_read(p) and p.get("state") not in CT_PRESENT:
+        bad.append(f"{who}: present state {p.get('state')} is not present or removed")
+    o = it.get("owner")
+    if was_read(o) and not isinstance(o.get("confirms"), bool):
+        bad.append(f"{who}: owner needs confirms true or false (the owner's own record, never a trial of the value)")
+    return bad
+
+
+def clear_text(item, cut, days):
+    """A credential readable in clear text: a pattern rule matched at a place this run read, and a read within 7 days
+    still shows it there. A name hint, or logged bodies, needs the owner to confirm it, never a trial of the value."""
+    loc, pr, own = (item.get(k) for k in CHECKS["clear-text"])
+    place = f"{item['place']}, {item['path']}"
+    if was_read(pr) and pr.get("state") == "removed":
+        return OUT, [f"no longer at {place} ({pr['source']}, read {day(pr['read_at'])})"], []
+    ot = item.get("own_tooling")
+    if isinstance(ot, dict) and ot.get("tool") and ot.get("match"):
+        return OUT, [f"our own security testing ({ot['tool']}, matched by {ot['match']}), excluded as before"], []
+    if was_read(own) and own.get("confirms") is False:
+        return OUT, [f"the owner confirmed it is not a credential ({own['source']}, read {day(own['read_at'])})"], []
+    if not was_read(loc):
+        return NA, ["its place not read"], [(loc or {}).get("closes") or "a read of the place this run found it in"]
+    owner_ok = was_read(own) and own.get("confirms") is True
+    if item["rule"] in CT.OWNER_RULES and not owner_ok:
+        what, closes = {
+            "name-hint": ("a value under a credential's name only",
+                          "the owner confirms whether it is a credential, from their own records, never by trying it"),
+            "logged-body": ("message bodies logged",
+                            "the owner confirms whether the logged bodies carry a credential (a sign-in form, a token "
+                            "response), from the API's own design, never by querying the log for one"),
+            "logged-response-header": ("a credential-named response header logged",
+                                       "the owner confirms whether the API's responses carry a credential in that "
+                                       "header, from the API's own design, never by querying the log for one"),
+        }.get(item["rule"], ("needs its owner", "the owner confirms whether it is a credential, never by trying it"))
+        return NA, [f"{what}: needs owner confirmation"], [(own if isinstance(own, dict) else {}).get("closes") or closes]
+    if ts(loc["read_at"]) < cut:
+        return LISTED, [f"found in a read of {day(loc['read_at'])}, more than {days} days before the run's read time"], []
+    if not was_read(pr):
+        return NA, ["still there not read"], [(pr if isinstance(pr, dict) else {}).get("closes") or
+                                              f"a read of the same place within {days} days of the run's read time"]
+    if ts(pr["read_at"]) < cut:
+        return LISTED, [f"still there at a read of {day(pr['read_at'])}, more than {days} days before the run's read time"], []
+    how = f"the owner confirmed it ({own['source']})" if item["rule"] in CT.OWNER_RULES else item["rule"]
+    size = f", {item['length']} chars, {item['entropy_band']} entropy" if item.get("length") is not None else ""
+    if item["rule"] in CT.LOGGING:  # a setting: it holds no value, so there is nothing to test
+        return CONFIRMED, [f"set to log a credential-bearing header, readable in clear text where the log goes ({how}), read "
+                           f"{day(loc['read_at'])}; still set at a read of {day(pr['read_at'])}; the setting holds no value "
+                           "and no log was read"], []
+    return CONFIRMED, [f"readable in clear text ({how}{size}), read {day(loc['read_at'])}; still there at a read of "
+                       f"{day(pr['read_at'])}; whether it still works was not tested"], []
+
+
 def run(project):
     """(ledger, classified rows, faults)."""
     L = json.load(open(os.path.join(project, "data", "derived", "scope.json"), encoding="utf-8"))
@@ -371,15 +486,21 @@ def render(L, rows, T):
     th = L.get("threat") or {}
     out = ["# In scope: what counts and what does not", "",
            f"As of {L['as_of'][:16].replace('T', ' ')} UTC. Window searched: {day(L['window'][0])} to {day(L['window'][1])}. "
-           f"Threat: {th.get('product', '')}" + (f", affected {th['affected']}" if th.get("affected") else "") + ".", "",
+           + ((f"Threat: {th.get('product')}" + (f", affected {th['affected']}" if th.get("affected") else "") + ".")
+              if th.get("product") else "No threat: this ledger holds only what the run found while reading."), "",
            "Only CONFIRMED items are counted as affected, exposed or contacted anywhere in this run's documents. An asset is "
            "CONFIRMED when it is in an inventory we read, its version was read (not inferred from its name) and is affected, "
            f"and it was seen within {L.get('last_seen_days', DAYS)} days of the read with the service running or listening; "
            "an indicator when a connection to it completed inside the window and its state comes from our own DNS or proxy "
            "logs or the feed's own tag; an identity, credential or grant when it is in a directory read, a record ties it "
            "to the threat (the vendor's own list, or an id match), and it is enabled or its credential valid at the read. "
-           "Nothing of an indicator's was contacted to learn its state.", "",
-           "## Counts", ""]
+           "Nothing of an indicator's was contacted to learn its state.", ""]
+    if any(r["kind"] == "clear-text" for r in rows):
+        out += ["A credential is readable in clear text (CONFIRMED) when a pattern rule matched it at a place this run read "
+                f"and a read within {L.get('last_seen_days', DAYS)} days still shows it there; a name hint alone, or message "
+                "bodies logged, needs owner confirmation. It is its own finding, never counted as the threat's exposure. "
+                "No value was saved, and nothing found was used, tested or validated.", ""]
+    out += ["## Counts", ""]
     ex = any(t.get("exposed_then") for t in T.values())
     out += ["| Set | " + " | ".join(ORDER) + " | Total |" + (" Exposed then (not counted) |" if ex else ""),
             "|---|" + "---|" * (len(ORDER) + 1 + ex)]
@@ -396,6 +517,7 @@ def render(L, rows, T):
         assets = [r for r in mine if r["kind"] == "asset"]
         inds = [r for r in mine if r["kind"] == "indicator"]
         ids = [r for r in mine if r["kind"] == "identity"]
+        cts = [r for r in mine if r["kind"] == "clear-text"]
         if assets:
             out += ["| Asset | Id | Inventory | Version | Last seen | Power | Service | Why |", "|---|---|---|---|---|---|---|---|"]
             for r in assets:
@@ -416,6 +538,16 @@ def render(L, rows, T):
                     check_cell(it.get("tie"), "value", "how"), check_cell(it.get("state"), "state", "detail"),
                     check_cell(it["exposed_then"], "at", "detail") if it.get("exposed_then") else "",
                     "; ".join(r["why"]))) + " |")
+            out.append("")
+        if cts:  # no object id here: object ids go in the appendix only
+            out += ["| Clear-text | Place | Element | Rule | Length | Entropy | Found | Still there | Why |",
+                    "|---|---|---|---|---|---|---|---|---|"]
+            for r in cts:
+                it = items[r["id"]]
+                out.append("| " + " | ".join(cell(x) for x in (
+                    r["label"], it.get("place"), it.get("path"), it.get("rule"),
+                    "n/a" if it.get("length") is None else it.get("length"), it.get("entropy_band") or "n/a",
+                    check_cell(it.get("location")), check_cell(it.get("present"), "state"), "; ".join(r["why"]))) + " |")
             out.append("")
         if inds:
             out += ["| Indicator | Connection | Destination | Why |", "|---|---|---|---|"]
@@ -443,6 +575,9 @@ def render(L, rows, T):
             "stays so.",
             "- Exposed then is what happened inside the window (a credential in the leaked data, say). It is stated, never "
             "counted as live: a credential exposed then and revoked since is NOT IN SCOPE now.", ""]
+    if any(r["kind"] == "clear-text" for r in rows):
+        out[-1:] = ["- Readable in clear text is where a credential sits as plain text at the read, not that anyone took it "
+                    "or used it. Whether it still works was not tested.", ""]
     return "\n".join(out)
 
 

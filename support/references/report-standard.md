@@ -40,7 +40,10 @@ first about any incident, answered in one or two lines each, in plain words. It 
 answer and figure for figure; it is the summary of those answers, never a separate judgement. Order:
 1. **Header**: internal/confidential marking, as-of date, read-only, and the other documents by name
    (`technical.md`, `ir.md`, `ir-brief.md`, `appendix.md`, the OpenVEX file).
-2. **Should you be concerned?** The answer first: yes, no, or not yet known, and the one reason.
+2. **Should you be concerned?** The answer first: yes, no, or not yet known, and the one reason. Then the one line
+   on credentials readable in clear text (`clear-text.md`), written by `cleartext.py report` between its markers:
+   how many, that each is a finding of its own separate from the threat, that nobody tried them, and where the
+   companion lists them; or that none was found in what the run read, which is not the same as none existing.
 3. **What is this about?** What happened, to whom, and what normally happens, with no technical background assumed.
 4. **Impact and blast radius.** What of ours was affected (data, accounts, systems) with the figures, and how far it
    could reach from there.
@@ -106,6 +109,11 @@ behaviour first (it must not read like a newspaper). In this order:
 - S6 Code inventory (if relevant).
 - S7 The threat's pattern inside <Org> (exposure, hardening — not IOC), with actions and owners.
 - S8 Other observations. S9 Access gaps and who closes them.
+- **Clear-text credentials found while hunting** (`clear-text.md`): its own section, written by `cleartext.py report`
+  between `<!-- clear-text:begin -->` and `<!-- clear-text:end -->`, never typed: the values and reads classified,
+  the counts by class, one row per place (CRITICAL for a CONFIRMED one and nothing else), each CONFIRMED one
+  "readable in clear text at <place>; whether it still works was not tested", and what closes each. Never folded into
+  the threat's exposure counts; object ids only in the appendix; never a value.
 - S10 Paths built from small findings (`finding-chains.md`): inventory counts by source rating, each path in full
   with its status, then the leads.
 - S11 AI systems as a target (`ai-systems.md`): inventory, findings, chains, and what could not be seen.
@@ -165,7 +173,7 @@ count in it is computed, none is typed. `check_refs.py` fails the build when it 
   `data/raw/` or `data/curated/`), `lines`, `quote`; or, with no source, `not_assessed` and the reason.
 
 ## Build and checks
-`scripts/build.sh`: project derivation scripts → OpenVEX → `refs_build.py` → `what_ran.py` → `check_pair.py` → `check_refs.py` → pandoc/WeasyPrint PDFs into `dist/`.
+`scripts/build.sh`: project derivation scripts → `cleartext.py ledger` → `in_scope.py` → `refs_build.py` → `cleartext.py report` → `what_ran.py` → `check_pair.py` → `check_refs.py` → `check_scope.py` → `check_local.py` → `cleartext.py check` → OpenVEX → pandoc/WeasyPrint PDFs into `dist/`.
 A step that fails stops the build; no PDF or OpenVEX file from an earlier run is left, and an empty PDF is a failure.
 Tune pipe-table column widths with dash counts in the separator row; continued numbered lists need the
 `ol[start]` CSS already in `templates/pdf.css`.
