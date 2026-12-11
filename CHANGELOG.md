@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.21.3 -- 2026-12-11
+Rob: "fix the clear-text briefing line still says idle gateways' logging settings \"send one into a log\"".
+
+- The briefing's clear-text line said the logging settings "send one into a log as plain text", and the technical
+  companion said such a setting "sends a credential-bearing header to a log". A setting only says what to record: it
+  writes a credential when a call carries one, and a gateway that served no call wrote nothing. Both now say the
+  setting is set to write one whenever a call carries one, and that no log was read, so whether one was written is
+  not known. The first live run's 26 settings included 8 on two gateways that served no request in the week and
+  whose logs held no gateway record in 90 days.
+- A test holds both documents to "set to write" and fails on "sends one into a log".
+
 ## 1.21.2 -- 2026-12-11
 Five faults the first live run of 1.21.1 met in its own build, and the installer's line, which did not say the version
 it replaced. Rob picked "Publish, then fix": 1.21.0 and 1.21.1 went out first, these follow.

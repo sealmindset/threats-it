@@ -31,7 +31,7 @@ SH
 chmod +x "$t/bin/pandoc"
 
 PATH="$t/bin:$PATH" python3 -I - "$TI" "$t" "$root" <<'PY' || fail=1
-import base64, contextlib, copy, datetime as dt, glob, hashlib, io, json, os, secrets, shutil, string, subprocess, sys
+import base64, contextlib, copy, datetime as dt, glob, hashlib, io, json, os, re, secrets, shutil, string, subprocess, sys
 TI, T, ROOT = sys.argv[1:4]
 S = os.path.join(TI, "scripts")
 sys.path.insert(0, S)
@@ -462,6 +462,13 @@ check("the briefing's line is in 'Should you be concerned?', with the count, pla
       and "counts once for each" in brief and "logging setting" in brief and "items need their owner" in brief
       and "replace it at its issuer first" in tech and "Threat: ." not in open(os.path.join(P, "scope.md")).read()
       and "Nobody tried them" in brief and "Clear-text credentials found while hunting" in brief)
+# 1.21.3: a logging setting is set to write a credential into a log; it writes one only when a call carries one, and
+# on a gateway that served no call it wrote nothing. Neither document says it sends one.
+check("the briefing and the technical companion say a logging setting is set to write one, never that it sends one",
+      "set to write one into a log as plain text whenever a call carries one" in brief
+      and "whether one was written is not known" in brief
+      and "set to send a credential-bearing header to a log" in tech
+      and not re.search(r"\bsends? one into a log|that sends a credential-bearing", brief + tech))
 check("the appendix holds the object id of each, by label, and says it leaves out the values",
       all(c in app for c in conf) and APIM in app and "deliberately leaves out the values" in app)
 rc, o = tool("check_scope.py", P)

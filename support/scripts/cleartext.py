@@ -31,7 +31,7 @@ import sys
 PATTERN_RULES = ("pem", "jwt", "key-prefix", "connection-string", "sas", "basic", "bearer", "high-entropy", "logged-header")
 # Never critical on their own: the owner confirms (never by trying the value)
 OWNER_RULES = ("name-hint", "logged-body", "logged-response-header")
-LOGGING = ("logged-header", "logged-body", "logged-response-header")  # a setting that sends values to a log: no value here
+LOGGING = ("logged-header", "logged-body", "logged-response-header")  # a setting set to send values to a log: no value here
 RULES = PATTERN_RULES + OWNER_RULES
 BANDS = ("low", "medium", "high")
 WHAT = {"pem": "a private key block", "jwt": "a signed token (JWT)", "key-prefix": "a key with a known issuer prefix",
@@ -667,7 +667,8 @@ def technical(rows, items, cov):
     if ci:
         lg = sum(1 for i in ci if i.get("rule") in LOGGING)
         out += [f"Of the {len(ci)} CONFIRMED, {len(ci) - lg} are stored values and {lg} are logging settings (a setting "
-                "that sends a credential-bearing header to a log holds no value itself). They sit at "
+                "set to send a credential-bearing header to a log holds no value itself, and sends one only when a call "
+                "carries it; no log was read, so whether one was written is not known). They sit at "
                 f"{len({(i.get('object'), i.get('path')) for i in ci})} places: one element of one object is a place, and "
                 "each rule matched there is an item.", ""]
     if not rows:
@@ -719,8 +720,9 @@ def briefing(rows, cov, items=None):
              "and keys readable in clear text, from what this run read. Of them, " + ", and ".join(x for x in (
                  f"{c - logged} {'is a value' if c - logged == 1 else 'are values'} stored as plain text rather than locked in "
                  "a secrets vault" if c - logged else "",
-                 f"{logged} {'is a logging setting' if logged == 1 else 'are logging settings'} that send{'s' if logged == 1 else ''} "
-                 "one into a log as plain text (the setting holds no value, and no log was read)" if logged else "") if x) + ". "
+                 f"{logged} {'is a logging setting' if logged == 1 else 'are logging settings'} set to write one into a log as "
+                 "plain text whenever a call carries one (the setting holds no value, and no log was read, so whether one was "
+                 "written is not known)" if logged else "") if x) + ". "
              + (f"They sit at {places} places{' (some places hold more than one)' if places < c else ''}, and a credential "
                 "copied to several places counts once for each. " if c > 1 else "")
              + "Each is a critical finding of its own, separate from this threat. Nobody tried them to see whether they "
