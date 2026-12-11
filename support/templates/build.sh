@@ -5,6 +5,8 @@
 set -eu
 cd "$(dirname "$0")/.."
 SKILL="${THREATS_IT:-$HOME/.claude/threats-it-support}"
+# The version that builds it, first (VERSION in the support folder once installed, at the repo root in a clone)
+echo "/threats-it $(cat "$SKILL/VERSION" 2>/dev/null || cat "$SKILL/../VERSION" 2>/dev/null || echo 'version unknown'): building $(basename "$PWD")"
 # Whatever step fails below, no PDF or OpenVEX file from an earlier run may be left looking like this run's result.
 rm -f dist/briefing.pdf dist/technical.pdf dist/appendix.pdf dist/test-plan.pdf dist/threat-model.pdf dist/threats-and-verdicts.pdf dist/leverage-and-coverage.pdf dist/what-the-model-revealed.pdf dist/leverage-appendix.pdf dist/tpra.pdf dist/vendor-questions.pdf dist/conditions.pdf dist/ir.pdf dist/ir-brief.pdf dist/dm.pdf dist/CSIRT.pdf dist/ndr.pdf dist/ndr-brief.pdf dist/scope.pdf dist/openvex.json
 NDR_ONLY=

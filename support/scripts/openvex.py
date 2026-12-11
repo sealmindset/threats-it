@@ -22,11 +22,21 @@ import sys
 DATED = r"\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2} (?:January|February|March|April|May|June|July|August|September|October|November|December) \d{4}\b"
 JUST = {"component_not_present", "vulnerable_code_not_present", "vulnerable_code_not_in_execute_path",
         "vulnerable_code_cannot_be_controlled_by_adversary", "inline_mitigations_already_exist"}
+def skill_version():
+    """The /threats-it version running: VERSION in the support folder once installed, at the repo root in a clone."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    for p in (os.path.join(here, "..", "VERSION"), os.path.join(here, "..", "..", "VERSION")):
+        if os.path.isfile(p):
+            return open(p, encoding="utf-8").read().strip()
+    return "version unknown"
+
+
 ap = argparse.ArgumentParser()
 ap.add_argument("vex")
 ap.add_argument("out")
 ap.add_argument("--author", required=True)
 ap.add_argument("--id-base", required=True)
+ap.add_argument("--tooling", default=None, help="the tool that wrote it (default: threats-it and its version)")
 a = ap.parse_args()
 if os.path.exists(a.out):  # an earlier run's file: whatever happens below, it is not this set's result
     os.remove(a.out)
@@ -49,7 +59,8 @@ for v in V:
 if errors:
     sys.exit("VEX validation failed:\n  " + "\n  ".join(errors))
 now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-doc = {"@context": "https://openvex.dev/ns/v0.2.0", "@id": f"{a.id_base}/{now[:10]}", "author": a.author, "timestamp": now, "version": 1, "statements": []}
+doc = {"@context": "https://openvex.dev/ns/v0.2.0", "@id": f"{a.id_base}/{now[:10]}", "author": a.author, "timestamp": now, "version": 1,
+       "tooling": a.tooling or f"threats-it {skill_version()}", "statements": []}
 for v in V:
     for cve in v.get("vulnerabilities") or [f"NOCVE-{v['id']}"]:
         st = {"vulnerability": {"name": cve}, "products": [{"@id": v["product"]}], "status": v["status"]}

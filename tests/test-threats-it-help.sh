@@ -43,4 +43,38 @@ print(("FAIL " if bad else "ok   ") + "the help, the README and the overview car
 sys.exit(1 if bad else 0)
 EOF
 [ $? -eq 0 ] || fail=1
+
+# Every run opens with its version, and what a build writes records it (1.20.0)
+chk "$C" '**Every run opens with its version.**' "the command says every run opens with its version"
+chk "$C" 'in one line: the version running' "a feed run's line of what was chosen names the version first"
+t="$(mktemp -d)"; trap 'rm -rf "$t"' EXIT
+mkdir -p "$t/proj/scripts"; cp support/templates/build.sh "$t/proj/scripts/build.sh"
+first="$(cd "$t/proj" && THREATS_IT="$root/support" sh scripts/build.sh 2>/dev/null | head -n 1)"
+check "the build's first line names the version (got: $first)" [ "$first" = "/threats-it $V: building proj" ]
+printf '%s\n' '[{"id": "V01", "vulnerabilities": ["CVE-2026-0001"], "product": "p1", "status": "fixed", "evidence": "a build at or above the fix"}]' > "$t/vex.json"
+python3 -I support/scripts/openvex.py "$t/vex.json" "$t/openvex.json" --author A --id-base urn:x >/dev/null 2>&1
+tooling="$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1])).get("tooling"))' "$t/openvex.json" 2>/dev/null)"
+check "dist/openvex.json names the version in tooling (got: $tooling)" [ "$tooling" = "threats-it $V" ]
+WP_PY=$(sed -n '1s/^#! *//p' "$(command -v weasyprint 2>/dev/null || echo /dev/null)")
+if command -v pandoc >/dev/null && [ -n "$WP_PY" ] && "$WP_PY" -E -P -c 'import weasyprint' 2>/dev/null; then
+  printf '# A page\n\nOne line.\n' > "$t/doc.md"
+  (cd "$t" && "$WP_PY" -E -P "$root/support/scripts/pdf_build.py" doc.md doc.pdf >/dev/null 2>&1)
+  creator() {   # the Creator in the PDF's info, which WeasyPrint keeps in a compressed object stream
+    python3 -I - "$1" <<'PY'
+import re, sys, zlib
+b, out = open(sys.argv[1], "rb").read(), []
+for m in re.finditer(rb"stream\r?\n(.*?)\r?\nendstream", b, re.S):
+    try:
+        out += re.findall(rb"/Creator\s*\(([^)]*)\)", zlib.decompress(m.group(1)))
+    except zlib.error:
+        pass
+out += re.findall(rb"/Creator\s*\(([^)]*)\)", b)
+print(out[0].decode() if out else "")
+PY
+  }
+  got="$(creator "$t/doc.pdf" 2>/dev/null)"
+  check "a PDF's Creator names the version (got: $got)" [ "$got" = "threats-it $V" ]
+else
+  echo "skip the PDF Creator check: pandoc or a Python with the weasyprint module is not installed here"
+fi
 exit $fail

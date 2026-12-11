@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.20.0 -- 2026-12-11
+Every run opens with its version, and what a build writes records it (owner, 2026-12-11: every skill keeps its
+version and informs of it: help, README, the first line of each run, an update before and after, and what it builds).
+- The command: the first line of every run starts with `/threats-it X.Y.Z`, read from the installed `VERSION`
+  (`version unknown` when it cannot be read, never a guess); a feed run's line of what was chosen names it first.
+- `update` says the version before and after.
+- `templates/build.sh` prints the version on its first line. A project made earlier prints it once its
+  `scripts/build.sh` is copied from the template; the PDFs and `dist/openvex.json` below need no copy, because the
+  build runs those scripts from the installed folder.
+- `openvex.py` writes `"tooling": "threats-it X.Y.Z"` (an OpenVEX v0.2.0 document field) into `dist/openvex.json`;
+  `--tooling` names another tool for a skill that borrows the script, so its file does not claim to be threats-it's.
+- `pdf_build.py` sets each PDF's Creator to `threats-it X.Y.Z`. The portrait-only fallback (no weasyprint module,
+  or `THREATS_IT_PDF=portrait`) is pandoc's own engine and does not.
+- The help, the README and the overview say so; `test-threats-it-help.sh` checks the command, the build line, the
+  OpenVEX `tooling` and, when weasyprint is there, a PDF's Creator.
+
 ## 1.19.1 -- 2026-12-11
 The help, the README and the overview give the version and say what 1.15.1 to 1.19.0 changed (owner, 2026-12-11: "Add
 the current version number into the help, update the help with all of the changes, and the README.md too").
