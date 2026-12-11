@@ -6,7 +6,7 @@ set -eu
 cd "$(dirname "$0")/.."
 SKILL="${THREATS_IT:-$HOME/.claude/threats-it-support}"
 # Whatever step fails below, no PDF or OpenVEX file from an earlier run may be left looking like this run's result.
-rm -f dist/briefing.pdf dist/technical.pdf dist/appendix.pdf dist/test-plan.pdf dist/threat-model.pdf dist/threats-and-verdicts.pdf dist/leverage-and-coverage.pdf dist/what-the-model-revealed.pdf dist/leverage-appendix.pdf dist/tpra.pdf dist/vendor-questions.pdf dist/conditions.pdf dist/ir.pdf dist/ir-brief.pdf dist/dm.pdf dist/CSIRT.pdf dist/ndr.pdf dist/ndr-brief.pdf dist/openvex.json
+rm -f dist/briefing.pdf dist/technical.pdf dist/appendix.pdf dist/test-plan.pdf dist/threat-model.pdf dist/threats-and-verdicts.pdf dist/leverage-and-coverage.pdf dist/what-the-model-revealed.pdf dist/leverage-appendix.pdf dist/tpra.pdf dist/vendor-questions.pdf dist/conditions.pdf dist/ir.pdf dist/ir-brief.pdf dist/dm.pdf dist/CSIRT.pdf dist/ndr.pdf dist/ndr-brief.pdf dist/scope.pdf dist/openvex.json
 NDR_ONLY=
 if [ -f data/derived/ndr-head.json ] && [ ! -f briefing.md ] && [ ! -f technical.md ] && [ ! -f data/derived/model-head.json ] && [ ! -f data/derived/tpra-head.json ]; then
   NDR_ONLY=1   # an --ndr run: ndr.md and ndr-brief.md only. They make up no ids and relate to no framework: no references to write or check
@@ -16,9 +16,8 @@ fi
 for step in scripts/extract.py scripts/assess.py scripts/appendix.py; do
   [ -f "$step" ] && python3 -I "$step"
 done
-if [ -f data/derived/vex.json ]; then
-  python3 -I "$SKILL/scripts/openvex.py" data/derived/vex.json dist/openvex.json \
-    --author "${VEX_AUTHOR:-${THREATS_IT_ORG:-Your Organisation} Information Security}" --id-base "${VEX_ID_BASE:-urn:threats-it:vex:$(basename "$PWD")}"
+if [ -f data/derived/scope.json ]; then  # the in-scope gate (references/in-scope.md): every asset and indicator classified from its evidence; only CONFIRMED ones count
+  python3 -I "$SKILL/scripts/in_scope.py" .
 fi
 if [ -f data/derived/paths.json ]; then
   python3 -I "$SKILL/scripts/check_paths.py" .
@@ -68,17 +67,24 @@ fi
 if [ -f data/derived/ndr-head.json ]; then  # ndr.md and ndr-brief.md exactly as written, one set of figures, no names
   python3 -I "$SKILL/scripts/check_ndr.py" .
 fi
+# No asset or indicator counts in a VEX statement, a headline, an answer, a message or a sentence unless it is CONFIRMED
+python3 -I "$SKILL/scripts/check_scope.py" .
 python3 -I "$SKILL/scripts/agent_origins.py" --names-outside .   # a person's name from the agent trace: appendix.md only
 
 # No published document names a file, folder or drive of this run: where to look, never where we keep it
 python3 -I "$SKILL/scripts/check_local.py" .
 mkdir -p dist
+# OpenVEX only once every check has passed: a statement the gate refuses never reaches dist/openvex.json
+if [ -f data/derived/vex.json ]; then
+  python3 -I "$SKILL/scripts/openvex.py" data/derived/vex.json dist/openvex.json \
+    --author "${VEX_AUTHOR:-${THREATS_IT_ORG:-Your Organisation} Information Security}" --id-base "${VEX_ID_BASE:-urn:threats-it:vex:$(basename "$PWD")}"
+fi
 # Portrait where a table fits, landscape where it does not ($SKILL/scripts/pdf_build.py). It runs under the Python
 # named on the weasyprint command's first line, which has the weasyprint module; without one it builds portrait only
 # and says so.
 WP_PY=$(sed -n '1s/^#! *//p' "$(command -v weasyprint 2>/dev/null || echo /dev/null)")
 [ -n "$WP_PY" ] && "$WP_PY" -E -P -c 'import weasyprint' 2>/dev/null || WP_PY=python3
-for doc in briefing technical appendix test-plan threat-model threats-and-verdicts leverage-and-coverage what-the-model-revealed leverage-appendix ndr ndr-brief tpra vendor-questions conditions ir ir-brief dm CSIRT; do
+for doc in briefing technical appendix scope test-plan threat-model threats-and-verdicts leverage-and-coverage what-the-model-revealed leverage-appendix ndr ndr-brief tpra vendor-questions conditions ir ir-brief dm CSIRT; do
   [ -f "$doc.md" ] || continue
   log=$(mktemp)
   if ! "$WP_PY" -E -P "$SKILL/scripts/pdf_build.py" "$doc.md" "dist/$doc.pdf" --css scripts/pdf.css 2>"$log" ||

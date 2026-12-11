@@ -20,6 +20,11 @@ Every run ships a **pair**, written together from the same derived data, plus a 
   that place from the saved read; what it cannot describe goes in `data/derived/places.json`, written by the
   analyst. Evidence the organisation holds (a file the vendor sent) is named by what it is and who holds it (a
   role), never by where it is kept. `check_local.py` refuses a document that breaks this, and the build runs it.
+- **Only what is live and in scope counts** (owner, 2026-12-10; `references/in-scope.md`). No asset or indicator
+  is counted as affected, exposed, vulnerable, contacted or compromised in either document, the VEX table, the
+  answers or the messages unless `in_scope.py` classifies it CONFIRMED from saved evidence. Every other one is listed
+  under its class (listed but not confirmed, not in scope, not assessed with what closes it) in the generated
+  `scope.md`, and `check_scope.py` fails the build when a count does not hold to the ledger.
 - **Write them together, not in sequence.** Derive figures once (scripts), then write both documents from the
   derived JSON. Never write the briefing from memory of the companion.
 - **Names go in a generated appendix** (servers, apps, repositories, accounts, IOCs, rule names). Generate it with a

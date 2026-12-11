@@ -1,5 +1,71 @@
 # Changelog
 
+## 1.19.0 -- 2026-12-11
+
+The in-scope gate (owner, 2026-12-10: "/threats-it has reported assets and indicators that are not alive: hosts not
+running the service, names that are parked. Reporting what does not exist makes the analyst stop trusting the tool.").
+No asset or indicator counts in a finding, a headline, a VEX statement, an incident-response answer or a message
+unless it passed both checks, with the evidence saved.
+
+- **The two checks** (`references/in-scope.md`). In scope: in an inventory the run read (Defender devices, Resource
+  Graph, Arc, vCenter, the directory, the vendor's own record) and on the product and version the threat names, with
+  the version read, never inferred from a name, an OS label or an image. Tested live: last seen within 7 days of the
+  read (owner's pick), not powered off or decommissioned, and the service running or listening within those 7 days;
+  for a kernel or OS flaw reached over the network, a listening port read per machine (owner's pick), not the running
+  kernel alone. An indicator: the connection completed, not only attempted, inside the window, and the destination's
+  state from passive sources only (our DNS logs, our proxy logs, the feed's own tag). Nothing of an indicator's is
+  contacted or resolved.
+- **Four classes**, worked out from the evidence and never typed: CONFIRMED (the only ones counted), LISTED, NOT
+  CONFIRMED (in an inventory, but stale, the service not shown running, or a connection only attempted or failed),
+  NOT IN SCOPE (powered off, decommissioned, a version that is not affected, a destination parked, sinkholed or
+  expired), NOT ASSESSED (a check not read, with what closes it).
+- **`data/derived/scope.json`**, the ledger the project's assess script writes from saved reads: each item with its
+  inventory, version, last seen, power and service (or connection and destination), each check naming its source,
+  saved read and read time, or what closes it.
+- **New `in_scope.py`** classifies the ledger offline and writes `data/derived/scope-classified.json` and `scope.md`
+  (each row with its source, read time, last seen and service state; counts by set and class; what closes each NOT
+  ASSESSED). It refuses a ledger with a check whose saved read is not on disk, a destination state from anything but
+  `dns`, `proxy` or `feed`, a last-seen window other than 7 days without its reason, or a check not read with
+  nothing to close it.
+- **New `check_scope.py`**, run by every build: fails when a VEX `affected` statement lists an asset that is not
+  CONFIRMED (or lists none), a headline figure that counts assets or indicators is not the ledger's count (`counts`),
+  a YES to a gated question lists none or one that is not CONFIRMED, a message lists one that is not CONFIRMED, or a
+  sentence counts hosts, servers, devices, addresses or indicators as affected, exposed, vulnerable, unfixed,
+  contacted or compromised with a number the ledger does not confirm and no class named; also when the classified
+  ledger or `scope.md` was edited by hand, and when a count has no ledger behind it.
+- **Identities, credentials, grants and cloud objects** (owner, 2026-12-11), `"kind": "identity"`: in scope when
+  the directory object was read and a record ties it to the threat (the vendor's own list, or an app, credential or
+  resource id match; never a name, tag or role); live when enabled, or holding a valid credential for something that
+  signs in with its own secret, at a read within 7 days. Disabled is LISTED, NOT CONFIRMED; expired, revoked, no
+  credential, deleted or never created is NOT IN SCOPE. **Exposed then** (`exposed_then`, inside the window) is
+  stated and never counted as live.
+- `status` on a check is the gate's marker only (`not read`, `absent`, and on the inventory `decommissioned` or
+  `deleted`, which now carry their evidence); a system's own status stored there is refused by name.
+- `ir-questions.json`: Q2 exposed, Q3 exploited, Q4 compromised, Q10 spread and Q11 persistence are gated on assets
+  (and identities), Q9 on indicators, and Q7 secrets exposed and Q8 secrets used on what was exposed then.
+- **After an independent review** (2026-12-11), the classifier refuses: a `component` or `reach` not written exactly
+  so, an item that widens what counts as running (a `local` item under a `network` kernel threat), a service shown
+  running with no time it ran, a time after its own read or a read after `as_of`, a window of dates alone, a last-seen
+  window longer than 7 days, and an identity with no `type`. Client software counts only once its program started.
+- `check_scope.py` reads counts in bold, code, with a plus, as number words, after their noun, in tables and across
+  hard-wrapped lines; holds each count to the kind its noun names (hosts to assets, accounts to identities), clause by
+  clause; reads exploited, impacted, leaked, breached and stolen; allows "of N" only with a CONFIRMED numerator and
+  the exposed-then count only for identities called exposed alone; refuses a label of an item not CONFIRMED called
+  affected; reads every published document but the vendor assessment's, the VEX `hosts` beside `assets` and each
+  statement's text, gates the head's `extra` questions, checks every list a YES carries and an item listed twice; no
+  longer refuses "Windows 11 devices", "Of the 7 hosts we read, 1 is affected" or "aren't affected".
+- The build writes `dist/openvex.json` only after every check has passed.
+- The build classifies the ledger after the project's own steps, runs `check_scope.py` before `check_local.py`, and
+  renders `dist/scope.pdf`. Phase 5f in the command; fact-check item 17; the VEX, IR, DM, NDR and report-standard
+  references say only CONFIRMED items count.
+- New `test-threats-it-in-scope.sh`: a dead host, a stale host, an installed-not-running service, a version from a
+  name, a host in no inventory, a fixed version, a network kernel flaw with only the running kernel, a failed
+  connection, an attempted connection, a parked indicator, a destination not read, a revoked credential, a service
+  principal with no credential, a disabled account, a stale state read, an identity tied only by a tag and one a record
+  shows is not the threat's: none is counted, and each place that tries to count one fails the build. A system's own
+  status in a check's `status`, a decommissioned record with no evidence, and exposed then outside the window are
+  refused. The README, overview and command say so.
+
 ## 1.18.1 -- 2026-12-10
 
 Windows paths print as written in the PDFs.

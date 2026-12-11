@@ -98,6 +98,12 @@ value runs to the next flag, so quotes are optional.
   and the documents say "not searched", never "nothing found".
   `--no-ndr` leaves it out; `--ndr` runs only it. It is set up once, in `~/.claude/threats-it/extrahop.json` on your
   machine only; the README's Install section says how.
+- **Only what is live and in scope counts.** A host, server or indicator is counted as affected, exposed or contacted
+  only when it is CONFIRMED: in an inventory the run read, running the version the threat names (read, never guessed
+  from its name), seen within 7 days with the service running or listening; for an indicator, a connection to it that
+  completed, with its state from our own DNS or proxy logs or the feed's own tag, never from contacting it.
+  Everything else is listed under its class in `scope.md` (listed but not confirmed, not in scope, not assessed with
+  what would settle it), and the build fails when any document counts it.
 - **The briefing is the CEO page**: should you be concerned, what this is about, impact and blast radius, resolved
   or still under investigation and why, whether outside help is needed, what was considered and found, and what is
   not claimed, one or two lines each, agreeing with `ir.md`. The detail (attacker behaviours, the VEX table, the
@@ -119,6 +125,7 @@ Each run is a project folder of Markdown documents, each with its PDF in `dist/`
 | `appendix.md` | The names and identifiers behind every count, generated |
 | `ir.md`, `ir-brief.md` | The incident-response answers: for the SOC analyst, and in plain English |
 | `ndr.md`, `ndr-brief.md` | The ExtraHop network detection search: by detection and device id, and in plain English |
+| `scope.md` | The in-scope gate: every asset and indicator the run considered, CONFIRMED or not and why, with its source, read time, last seen and service state |
 | `dm.md`, `CSIRT.md` | The messages for the CSIRT channel, drafted for you to post; then, for the CSIRT team, the record behind each posted one and where to verify it |
 | `threat-model.md`, `threats-and-verdicts.md`, `leverage-and-coverage.md` | The threat model, when a subject was modelled |
 | `tpra.md`, `vendor-questions.md`, `conditions.md` | The vendor assessment, when a vendor was assessed |

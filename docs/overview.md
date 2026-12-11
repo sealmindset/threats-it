@@ -107,6 +107,12 @@ value runs to the next flag, so quotes are optional.
   and the documents say "not searched", never "nothing found".
   `--no-ndr` leaves it out; `--ndr` runs only it. It is set up once, in `~/.claude/threats-it/extrahop.json` on your
   machine only; the README's Install section says how.
+- **Only what is live and in scope counts.** A host, server or indicator is counted as affected, exposed or contacted
+  only when it is CONFIRMED: in an inventory the run read, running the version the threat names (read, never guessed
+  from its name), seen within 7 days with the service running or listening; for an indicator, a connection to it that
+  completed, with its state from our own DNS or proxy logs or the feed's own tag, never from contacting it.
+  Everything else is listed under its class in `scope.md` (listed but not confirmed, not in scope, not assessed with
+  what would settle it), and the build fails when any document counts it.
 - **The briefing is the CEO page**: should you be concerned, what this is about, impact and blast radius, resolved
   or still under investigation and why, whether outside help is needed, what was considered and found, and what is
   not claimed, one or two lines each, agreeing with `ir.md`. The detail (attacker behaviours, the VEX table, the
@@ -134,6 +140,7 @@ the file paths and anything time-sensitive (fix deadlines, log retention running
 | `ir-brief.md` / `.pdf` | Readers with no technical background: the same answers in plain English, from the same files as `ir.md`. A cover page (what happened, how our systems connect to it and how we know), then for each answer what it means and why it matters, ahead of the proof; tables (who, what access, on what, before and after) with labels in place of ids |
 | `ndr.md` / `.pdf` | The SOC analyst: what ExtraHop holds that names the threat's indicators, by detection and device id, every read with its status, what could not be read and what closes it, and the rest of the window (detections assigned to no one) |
 | `ndr-brief.md` / `.pdf` | Readers with no technical background: the same search in plain English, from the same files as `ndr.md` |
+| `scope.md` / `.pdf` | Engineers and the fact-check: every asset and indicator the run considered, CONFIRMED (counted) or listed but not confirmed, not in scope or not assessed, each with its source, read time, last seen and service state, and what closes each gap |
 | `dm.md` / `.pdf` | You, the analyst: the messages for the CSIRT channel, drafted from the answers for you to post (the skill never posts). A lead-in that counts the leads by area, one lead per message as a flag to triage or a precaution to take, what you posted word for word, and, for your visibility only, the evidence clocks and the decisions that belong to others. Unless `--no-ir` or `--no-dm` |
 | `CSIRT.md` / `.pdf` | The CSIRT team, once you record what you posted: for each part, the record behind it, where to look in your own systems and what to expect there, by label and object id |
 | `threats-and-verdicts.md` / `.pdf` | The one table of every threat with its verdict, per system. Threats are labelled `TM1`, `TM2`…: this run's own numbering |
@@ -158,6 +165,9 @@ All evidence stays in the project folder (`data/`), which is a local git reposit
   An expired appliance certificate is used only when it is the exact one you pinned, after its owner confirmed it;
   for RevealX 360 behind TLS inspection, only the strict profile is relaxed, and the chain and the name are still checked.
 - Treat "no evidence found" as "it did not happen" — the reports say which logs were searched and for how long.
+- Count a host, server or indicator as affected, exposed or contacted unless it is confirmed live and in scope:
+  in an inventory, on an affected version that was read, seen within 7 days with the service running; for an
+  indicator, a completed connection. "Installed" is not "running", and a parked name is not a live one.
 
 ---
 

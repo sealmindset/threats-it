@@ -31,6 +31,11 @@ One thing per message, as a lead for the team that owns it. A message is never t
 - **Decisions that belong to others:** an answer's act that no message raises is listed in `dm.md`, for the analyst's
   visibility, not as a message.
 
+- **Hosts, identities and indicators count only when CONFIRMED** (`references/in-scope.md`). A message that names
+  hosts, servers, accounts, credentials or indicators lists them in `assets`, `identities` or `indicators`, each
+  CONFIRMED in the ledger (what was exposed then goes in `exposed_then`, stated as such); one that is listed but
+  not confirmed is raised as such ("listed, not confirmed: should be checked"), never as affected or contacted.
+
 ## How a message reads
 
 - **Lead:** one plain sentence saying who or what, and the fact, joined with " - ". No bold heading, no "Asks:" list.

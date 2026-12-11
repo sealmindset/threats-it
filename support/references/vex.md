@@ -13,6 +13,11 @@ the whole set when one statement lacks what its status must carry below, leaving
 | `under_investigation` | Anything else — including "probably present" and "probably absent" | `evidence` (what was seen), `action_statement` (the check that resolves it), `owner` |
 
 Rules learned:
+- **Only CONFIRMED assets are `affected`** (owner, 2026-12-10; `references/in-scope.md`). An `affected` statement
+  lists its `assets` (and `identities`; ledger ids or labels), each CONFIRMED by `in_scope.py`: in an inventory read, on an affected
+  version that was read, seen within 7 days with the service running or listening. An asset that is listed but not
+  confirmed, not assessed or not in scope goes in an `under_investigation` statement (with what settles it) or none,
+  never under `affected`. `check_scope.py` fails the build otherwise.
 - Tenant evidence can prove absence only of things that live in the tenant (an OAuth app, a service principal).
   Appliances, on-prem servers, websites and devices stay `under_investigation` until their owner confirms — even with
   zero hints. Name hints raise priority; they never settle status.
