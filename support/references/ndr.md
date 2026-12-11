@@ -86,6 +86,9 @@ ExtraHop rows, and what ExtraHop names is reported in `technical.md` and the inc
 
 ## What the documents never say
 
+- That an indicator was contacted. A detection that names an indicator is not a completed connection: an indicator
+  counts as contacted only when the in-scope ledger confirms the connection completed and its state from a passive
+  source (`references/in-scope.md`).
 - "No network activity", "clean" or "nothing happened". A detection is what ExtraHop chose to raise, on the traffic its
   sensors watch, for as long as it keeps it. "No detection names an indicator" is the most a clean search says.
 - "None found" when the detections were not all read, or when ExtraHop was not set up or was skipped.

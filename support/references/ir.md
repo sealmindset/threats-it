@@ -59,6 +59,16 @@ there: every answer ends with how to validate it, and the leads they can act on 
   says what it changes: a cost, a decision, a deadline, a duty. Neither softens the answer: a NOT PROVEN is still
   "we cannot say yet", never "probably not". No grey words in either.
 
+- **A YES counts only CONFIRMED items** (owner, 2026-12-10; `references/in-scope.md`). A YES to a question with a
+  `gate` in `ir-questions.json`, or in the head's `questions` or `extra` (exposed, exploited, compromised,
+  indicators, spread, persistence), lists its `assets` (and `identities`) or `indicators` by ledger id, and every
+  item a YES lists in those fields is CONFIRMED by `in_scope.py`. A YES to Q7, secrets exposed, or Q8, secrets used,
+  lists `exposed_then`: each with its exposure inside the window in the ledger, stated and never counted as live (a
+  credential revoked since is NOT IN SCOPE now). A host that was not seen live with the
+  service running, or an indicator whose connection was only attempted, failed, or whose destination is parked,
+  does not make a YES: the answer is NOT PROVEN, with what would confirm it. `check_scope.py` fails the build
+  otherwise.
+
 ## Where to look
 
 Each item under an answer (`proof` in the answer file) is one of the kinds below. The run keeps the saved read or
@@ -93,7 +103,8 @@ Each line names the id to open, or the access to ask for. An `act` on a YES or N
   searched), `companion` (`technical.md`), `appendix` (`appendix.md`), `scope` (one line: what was searched, where),
   `people` (each `{"file": <saved read>, "keys": ["userPrincipalName", "displayName"]}`: whose names must stay in
   the appendix), `extra` (optional: run-specific questions, each `{"id": "Q17", "text": ..., "yes_means": ...,
-  "no_means": ...}`, numbered after the last standard one), `clocks` (each `{"evidence": ..., "leaves": <date>,
+  "no_means": ..., "gate"?}`, numbered after the last standard one; `gate` is `asset`, `indicator` or `exposed` when
+  its YES counts items, held by `check_scope.py` to that question's own id), `clocks` (each `{"evidence": ..., "leaves": <date>,
   "source": <saved read or file>}`).
   `brief` (for `ir-brief.md`: `cover`, a list of plain-English paragraphs; `connections`, each `{"system", "how",
   "source"}`, how a system of ours connects to the subject and how we know, a record or "the owner, <date>";
@@ -102,7 +113,9 @@ Each line names the id to open, or the access to ask for. An `act` on a YES or N
   written by a project script and never typed; placed after question `after`; each column `{"header", "ir"?,
   "brief"?}` names the row key shown in each document, so `ir.md` shows object ids and the brief shows labels).
 - `data/derived/ir/<id>.json`: one file per question, `{"id", "answer", "finding", "means", "matters", "basis"?,
-  "proof"?, "scope"?, "validate"?, "why"?, "needs"?, "value"?, "clock"?, "act"?, "act_plain"?}`; `needs` items are
+  "proof"?, "scope"?, "validate"?, "why"?, "needs"?, "value"?, "clock"?, "act"?, "act_plain"?, "assets"?,
+  "identities"?, "indicators"?, "exposed_then"?}`; the last four list ledger ids or labels (`references/in-scope.md`):
+  every item a YES lists is CONFIRMED, and `exposed_then` items carry their exposure in the ledger; `needs` items are
   `{"access", "grants", "blocked", "why_not_us"}`; `act_plain` is the act in plain English for the brief's "What to do now". One file per
   answer, never the whole report at once.
 - `ir_build.py <project>` writes `data/derived/ir.json`, `ir.md` and `ir-brief.md`; `check_ir.py <project>` must

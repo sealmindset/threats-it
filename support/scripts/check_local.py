@@ -6,7 +6,7 @@
 The run keeps its reads in data/ and the project's git keeps that trail; no document a reader is given names them.
 It refuses, in every published document of the project (briefing, technical companion, appendix, the incident-response
 answers and brief, the messages for the CSIRT channel and CSIRT.md, the threat model's and the vendor assessment's
-documents, the test plan):
+documents, the test plan, scope.md):
 
   - a path under the project (data/, scripts/, dist/) or an absolute local one (/Users/, /Volumes/, /home/, ~/)
   - the name of the evidence drive (THREATS_IT_EVIDENCE_DRIVE, default PRO-BLADE)
@@ -25,7 +25,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL = os.path.dirname(HERE)
 DOCS = ("briefing", "technical", "appendix", "ir", "ir-brief", "threat-model", "threats-and-verdicts", "leverage-and-coverage",
         "what-the-model-revealed", "leverage-appendix", "tpra", "vendor-questions", "conditions", "test-plan", "dm", "CSIRT",
-        "ndr", "ndr-brief")
+        "ndr", "ndr-brief", "scope")
 PUBLISHED = {f"{d}.{x}" for d in DOCS for x in ("md", "pdf")} | {"openvex.json"}
 UNDESCRIBED = "a record of this run (not described)"
 PATH = re.compile(r"(?<![\w.-])(?:\./)?(?:data|scripts|dist)/[\w./*<>{}-]*|(?:/Users|/Volumes|/home|/private/tmp|/tmp)/[^\s`|)]*|~/[^\s`|)]*")

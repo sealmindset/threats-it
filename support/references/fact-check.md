@@ -101,6 +101,15 @@ Check claim by claim. Flag:
    when they answered 422 or 403 or were partial; a console that was not searched told as clean; totals across the two
    consoles told as separate events; a brief sentence stronger than `ndr.md` (a match told as the attack, "clean" for a search that only covers
    detections). Flag as medium: a user or device name printed; a "what closes it" that would not close the gap.
+17. The in-scope gate: read `scope.md`, `data/derived/scope.json` and `data/derived/scope-classified.json` against
+   the saved read each check names (`references/in-scope.md`). Flag as high: an asset or indicator counted as
+   affected, exposed, vulnerable, unfixed, contacted or compromised anywhere (a finding, the headline, a VEX
+   statement, an answer, a message, a table) that is not CONFIRMED in the ledger, or not in it; a check whose saved
+   read does not show what the ledger says (a version guessed from a name recorded as read, a last-seen or service
+   time the read does not hold, "installed" recorded as running, an attempted connection recorded as completed, a
+   destination state from anything but our DNS, our proxy or the feed's own tag); an item called NOT IN SCOPE on less
+   than a read showing it powered off, decommissioned, on a version that is not affected, or parked. Flag as medium:
+   a NOT ASSESSED whose `closes` would not close it; a count of another class told without naming its class.
 Be adversarial and specific; skip style. Output a severity-ordered list (high/medium/low): file:line, quoted claim,
 problem, evidence. End with "checked N claims, flagged M".
 ```

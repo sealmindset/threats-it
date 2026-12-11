@@ -120,6 +120,12 @@ value runs to the next flag, so quotes are optional.
   and the documents say "not searched", never "nothing found".
   `--no-ndr` leaves it out; `--ndr` runs only it. It is set up once, in `~/.claude/threats-it/extrahop.json` on your
   machine only; the README's Install section says how.
+- **Only what is live and in scope counts.** A host, server or indicator is counted as affected, exposed or contacted
+  only when it is CONFIRMED: in an inventory the run read, running the version the threat names (read, never guessed
+  from its name), seen within 7 days with the service running or listening; for an indicator, a connection to it that
+  completed, with its state from our own DNS or proxy logs or the feed's own tag, never from contacting it.
+  Everything else is listed under its class in `scope.md` (listed but not confirmed, not in scope, not assessed with
+  what would settle it), and the build fails when any document counts it.
 - **The briefing is the CEO page**: should you be concerned, what this is about, impact and blast radius, resolved
   or still under investigation and why, whether outside help is needed, what was considered and found, and what is
   not claimed, one or two lines each, agreeing with `ir.md`. The detail (attacker behaviours, the VEX table, the
@@ -190,6 +196,12 @@ and `weasyprint` for PDFs. No tenant access → run phases 0–4 and 6–9 as a 
   vendors without the user's explicit approval for that action. Real indicator found → stop, tell the user plainly,
   preserve evidence, do not remediate.
 - **Prove it or don't report it.** WebFetch is for discovery only, never a figure's source (`references/sources.md`).
+- **Only what is live and in scope counts** (owner, 2026-12-10; `references/in-scope.md`). No asset or indicator counts
+  in a finding, a headline, a VEX statement, an answer or a message unless it passed both checks, with the evidence
+  saved: in an inventory read and on an affected version that was read; seen within 7 days, not powered off, with the
+  service running or listening (a listening port per machine for a kernel flaw reached over the network), or, for an
+  indicator, a completed connection with its state from passive sources only. Never connect to an indicator or probe
+  a public endpoint to learn its state.
 - **Report pair standard** (`references/report-standard.md`): one set of figures; briefing names the companion;
   coverage limits in plain words; names in a generated appendix; PDFs built by a committed script.
 - **The briefing is the CEO page** (owner, 2026-12-09): should you be concerned; what is this about; impact and blast
@@ -225,6 +237,8 @@ and `weasyprint` for PDFs. No tenant access → run phases 0–4 and 6–9 as a 
 | `extrahop.py <dir> access \| hunt ioc.json [--since D --until D]` | Network detection and response (NDR): read-only ExtraHop REST API reads (GET, and POST only to its search endpoints). Each console set up is searched on its own: the appliance (`extrahop_*` reads) and RevealX 360 (`revealx360_*`, a token from its API credential, kept in memory only). `access`: each console's version, networks, threat collections, and what the credential can search. `hunt`: every detection in the window (paged), those naming an IOC, devices with an IOC address, and flow, DNS and HTTP records naming one when the console's records can be read; records kept in RevealX 360 (HTTP 422 on the appliance; HTTP 403 from RevealX 360 without Premium Investigation) are NOT ASSESSED (exit 4). Settings from `EXTRAHOP_*`, `REVEALX360_*` or `~/.claude/threats-it/extrahop.json` and its key file (local, never committed); an expired appliance certificate is used only when it is the pinned one (`EXTRAHOP_PIN_SHA256`), and the key is sent only after that check; RevealX 360 behind TLS inspection whose root has no key usage extension is read with only the strict profile off |
 | `ndr_build.py <project>` | Network detection: writes `ndr.md` (every detection and device naming an indicator by id, every read with its status, what was not assessed and what closes it, the rest of the window) and `ndr-brief.md` (the same in plain English) from `data/derived/ndr-head.json` and the newest `data/raw/ndr-*/`; no user or device name is printed |
 | `check_ndr.py <project>` | Network detection: the two documents are exactly what `ndr_build.py` writes, every figure in the brief is in `ndr.md`, the brief names its companion, no user or device name and no local reference |
+| `in_scope.py <project>` | The in-scope gate: classifies every asset and indicator in `data/derived/scope.json` from its saved evidence as CONFIRMED, LISTED, NOT CONFIRMED, NOT IN SCOPE or NOT ASSESSED, and writes `scope-classified.json` and `scope.md` (each row with its source, read time, last seen and service state; what closes each NOT ASSESSED). Offline; a destination state from anything but our DNS, our proxy or the feed's own tag is refused |
+| `check_scope.py <project>` | The in-scope gate at build time: fails when a VEX `affected` statement, a headline figure, a YES to a gated question, a message or a sentence counts an asset or indicator that is not CONFIRMED, or when there is no ledger behind a count; refuses a hand-edited `scope-classified.json` or `scope.md` |
 | `check_paths.py <project>` | Paths built from small findings: every link in evidence and confirmed, status "not exercised" unless a person's test record says otherwise, a break and a test plan per path |
 | `model_build.py <project>` | Threat model: puts `model.json` together from `model-head.json` and one small file per card in `data/derived/threats/`, and writes `threat-model.md` (the cards), `threats-and-verdicts.md` (the table) and `leverage-and-coverage.md` from it; a card file that was cut off is named and nothing is left from the earlier run |
 | `vendor_lookup.py <domain> <outdir>` | Vendor assessment: the passive lookups allowed against a vendor's own domain, once each (DNS, TLS certificate, home page headers, `security.txt`); no redirect followed, nothing retried; a lookup that did not answer is named and the script exits 3 |
@@ -385,6 +399,8 @@ the vendor, never say whether to use the vendor, and never publish without the a
 
 **5e — Network detection (ExtraHop).** In every threat-feed run unless `--no-ndr` was given; in a `--ndr` run it is the run (the `ndr` step). Follow `references/ndr.md`: `extrahop.py data/raw/ndr-<date> access`, then `extrahop.py data/raw/ndr-<date> hunt ioc.json` over the hunt's window. Not set up (exit 2, "NOT SET UP"): say so in one line and go on; the table of what ran shows it as not assessed, and the documents say network detection was not searched. Then write `data/derived/ndr-head.json`; the build writes `ndr.md` and `ndr-brief.md` and `check_ndr.py` holds them to the evidence. What ExtraHop holds is a finding of this run like any other: an indicator it names is reported in `technical.md` and the incident-response answers, by detection and device id. With `--no-ndr`, every place its result would be says "skipped (`--no-ndr`)".
 
+**5f — The in-scope gate.** In every run that counts an asset or indicator. Follow `references/in-scope.md`. For every host, server, device, account or indicator the run would count as affected, exposed, vulnerable, contacted or compromised, the project's assess script writes `data/derived/scope.json` from saved reads: the inventory that holds it, the version as read (never from its name), last seen, power, and the service running or listening within 7 days of the read; for an indicator, whether the connection completed and its state from our own DNS or proxy logs or the feed's own tag; for an identity, credential, grant or cloud object (`"kind": "identity"`), the directory read, the record that ties it to the threat (the vendor's own list or an id match, never a name, tag or role), and its state (enabled, or its credential valid), with `exposed_then` for what was exposed inside the window, stated and never counted as live. A check that could not be read says what closes it. Read-only: the reads in the reference's table, never a connection to an indicator or a lookup of it. The build runs `in_scope.py` (each item CONFIRMED, LISTED, NOT CONFIRMED, NOT IN SCOPE or NOT ASSESSED, and `scope.md`) and `check_scope.py`. Only CONFIRMED items are counted, and they are what VEX `affected` statements (`assets`), headline figures (`counts`), YES answers to gated questions (`assets`, `identities`, `indicators`; Q7 secrets exposed lists `exposed_then`) and messages list; every other item is told under its class. Tell the user the counts by class and what closes the NOT ASSESSED.
+
 **6 — VEX.** One statement per product × item, following `references/vex.md`; write `data/derived/vex.json` from
 the assess script; `openvex.py` renders and validates it.
 
@@ -437,6 +453,8 @@ environment.
   its relation (used, same shape, comparable, not used), its archived source and its lines. Nothing is "based on" a
   framework that was only compared.
 - VEX validates; OpenVEX written; briefing VEX table matches it.
+- `check_scope.py` passes: every asset and indicator counted anywhere is CONFIRMED in the ledger, each with its saved
+  evidence, and `scope.md` lists the rest under their class with what closes each NOT ASSESSED.
 - Unless `--no-ir`: `check_ir.py` passes; every YES and NO in `ir.md` has proof that re-runs, every NOT PROVEN names
   what it needs and who grants it, and its figures are the companion's.
 - Unless `--no-ir` or `--no-dm`: `check_dm.py` passes; every message raises an answer, carries its record and is in
