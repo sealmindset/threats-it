@@ -20,6 +20,10 @@ the current version number into the help, update the help with all of the change
   credentials.
 - New `test-threats-it-help.sh`: the help, the README and the overview carry the version in `VERSION` and the same
   table and bullets, and the newest CHANGELOG entry is that version.
+- Fixed: `test-install.sh` (and the folder and model tests) read a script's output with a here-string, not
+  `printf | grep -q`. Under `pipefail`, `grep -q` stops at its first match and `printf` died of SIGPIPE (exit 141)
+  on Linux, failing a check whose output was right, more often the longer the CHANGELOG the installer prints (in a
+  Linux container, 142 of 1000 runs with 1.19.0's CHANGELOG, 494 of 1000 with this one's; none with a here-string).
 
 ## 1.19.0 -- 2026-12-11
 
