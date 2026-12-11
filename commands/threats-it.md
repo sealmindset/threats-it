@@ -51,6 +51,8 @@ assessment of one vendor, `references/tpra.md`), or `--ir <project>` (no feed: t
 
 **When the input is exactly `help` (any case), or `--help` or `-h`: show the list below as it is, and do nothing else.** No project, no fetch, no query, no question.
 
+**/threats-it 1.19.1.** `/threats-it update` checks for a newer one. What each release changed: https://github.com/sealmindset/threats-it/blob/main/CHANGELOG.md
+
 | You type | What runs |
 |---|---|
 | `/threats-it <feed>` | Everything: the analysis of the feed, a threat model, a vendor risk assessment, the incident-response answers, the messages for the CSIRT channel, and the ExtraHop network detection search when it is set up |
@@ -94,8 +96,8 @@ value runs to the next flag, so quotes are optional.
 - **The subject and the vendor come from the feed.** The model is of the product the feed is mainly about, and
   the assessment is of that product's vendor. When that is not clear, it asks you once before it starts.
 - **It tells you what it chose before it starts**: the subject, the vendor and its domains, whether the AI part
-  of the vendor assessment runs, whether the incident-response answers are written, and whether ExtraHop is searched
-  (or that it is not set up).
+  of the vendor assessment runs, whether the incident-response answers and the CSIRT messages are written, and
+  whether ExtraHop is searched (or that it is not set up).
 - **A product the feed names is modelled only when it is found in your environment.** Otherwise the report says
   "not present, not modelled". A subject you name with `--model` always gets a model; when it is not found, the
   model is generic and carries no verdict.
@@ -116,16 +118,28 @@ value runs to the next flag, so quotes are optional.
 - **ExtraHop is searched when it is set up.** When an ExtraHop appliance, RevealX 360 (ExtraHop's cloud console) or
   both are set up for the skill, every threat run searches each one's detections, devices and connection records for
   the feed's indicators, read-only, and writes `ndr.md` (every detection and device by id and console, what could not
-  be read and what closes it) and `ndr-brief.md` (the same in plain English). When it is not set up, the run says so
-  and the documents say "not searched", never "nothing found".
+  be read and what closes it) and `ndr-brief.md` (the same in plain English). RevealX 360 opens its connection
+  records only with Premium Investigation; without it they are reported as not assessed. When it is not set up, the
+  run says so and the documents say "not searched", never "nothing found".
   `--no-ndr` leaves it out; `--ndr` runs only it. It is set up once, in `~/.claude/threats-it/extrahop.json` on your
   machine only; the README's Install section says how.
 - **Only what is live and in scope counts.** A host, server or indicator is counted as affected, exposed or contacted
   only when it is CONFIRMED: in an inventory the run read, running the version the threat names (read, never guessed
   from its name), seen within 7 days with the service running or listening; for an indicator, a connection to it that
-  completed, with its state from our own DNS or proxy logs or the feed's own tag, never from contacting it.
-  Everything else is listed under its class in `scope.md` (listed but not confirmed, not in scope, not assessed with
-  what would settle it), and the build fails when any document counts it.
+  completed, with its state from our own DNS or proxy logs or the feed's own tag, never from contacting it. A flaw in
+  the kernel reached over the network needs a listening port read on that machine, and client software counts once
+  its program has started. Everything else is listed under its class in `scope.md` (listed but not confirmed, not in
+  scope, not assessed with what would settle it).
+- **Accounts and credentials count the same way.** An account, app, service principal, credential or grant counts
+  only when the directory object was read and a record ties it to the threat (the vendor's own list, or an app,
+  credential or resource id match; never a name, tag or role), and it is enabled, or holds a valid credential, at a
+  read within 7 days. Disabled is listed but not confirmed; revoked, expired, deleted or with no credential is not in
+  scope. One exposed during the attack and revoked since is stated as "exposed then", and never counted as live.
+- **The build fails when anything counts what is not CONFIRMED**: a VEX statement, a headline figure, an
+  incident-response YES, a CSIRT message, or a sentence or table in a published document. `dist/openvex.json` is
+  written only once every check has passed. The sentence check is a backstop: a count carried across two sentences
+  is not caught. A project made before 1.19.0 is held to it once its `scripts/build.sh` is copied from the template;
+  from then on, a count with no ledger (`data/derived/scope.json`) behind it fails too.
 - **The briefing is the CEO page**: should you be concerned, what this is about, impact and blast radius, resolved
   or still under investigation and why, whether outside help is needed, what was considered and found, and what is
   not claimed, one or two lines each, agreeing with `ir.md`. The detail (attacker behaviours, the VEX table, the
@@ -133,6 +147,9 @@ value runs to the next flag, so quotes are optional.
 - **No document points at your machine.** No published document names a file, folder, drive or hash of the run,
   the project or the repository. Each says where a reader looks instead: the system and the call or query keyed on
   ids, the console path, or a public source's URL and the day it was read.
+- **Every document is also a PDF, laid out to fit.** A page is portrait where its tables fit, Letter landscape
+  where one does not, and 11x17 landscape for a table too wide even for that; the build stops rather than publish a
+  cut-off column. Windows paths print as written. `THREATS_IT_PDF=portrait` keeps every page portrait.
 - **The threat model starts with "Where to start"**: the few projects that remove the most threats, in the
   order to fund them, so the reader does not face the whole list first.
 

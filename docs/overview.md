@@ -1,5 +1,8 @@
 # /threats-it — Does this new threat affect us? Answered with proof
 
+**/threats-it 1.19.1.** What each release changed: [CHANGELOG.md](../CHANGELOG.md). `/threats-it update` checks for a
+newer one.
+
 ---
 
 ## What is it?
@@ -31,6 +34,9 @@ briefing for leaders (the CEO page) and a technical companion for engineers.
   controls would break it.
 - **Saying what is and isn't affected** (VEX): one line per product — affected, not affected, fixed, or still being
   checked — with the evidence and the owner.
+- **Counting only what is real**: a host, indicator or account counts as affected only when the run read it in an
+  inventory or the directory and saw it live within 7 days; the rest is listed in `scope.md` with why, and never
+  counted.
 - **Seeing whether you would be alerted**: your Sentinel detection rules are checked against the logs they need;
   rules that read empty tables are reported as blind.
 
@@ -81,8 +87,8 @@ value runs to the next flag, so quotes are optional.
 - **The subject and the vendor come from the feed.** The model is of the product the feed is mainly about, and
   the assessment is of that product's vendor. When that is not clear, it asks you once before it starts.
 - **It tells you what it chose before it starts**: the subject, the vendor and its domains, whether the AI part
-  of the vendor assessment runs, whether the incident-response answers are written, and whether ExtraHop is searched
-  (or that it is not set up).
+  of the vendor assessment runs, whether the incident-response answers and the CSIRT messages are written, and
+  whether ExtraHop is searched (or that it is not set up).
 - **A product the feed names is modelled only when it is found in your environment.** Otherwise the report says
   "not present, not modelled". A subject you name with `--model` always gets a model; when it is not found, the
   model is generic and carries no verdict.
@@ -103,16 +109,28 @@ value runs to the next flag, so quotes are optional.
 - **ExtraHop is searched when it is set up.** When an ExtraHop appliance, RevealX 360 (ExtraHop's cloud console) or
   both are set up for the skill, every threat run searches each one's detections, devices and connection records for
   the feed's indicators, read-only, and writes `ndr.md` (every detection and device by id and console, what could not
-  be read and what closes it) and `ndr-brief.md` (the same in plain English). When it is not set up, the run says so
-  and the documents say "not searched", never "nothing found".
+  be read and what closes it) and `ndr-brief.md` (the same in plain English). RevealX 360 opens its connection
+  records only with Premium Investigation; without it they are reported as not assessed. When it is not set up, the
+  run says so and the documents say "not searched", never "nothing found".
   `--no-ndr` leaves it out; `--ndr` runs only it. It is set up once, in `~/.claude/threats-it/extrahop.json` on your
   machine only; the README's Install section says how.
 - **Only what is live and in scope counts.** A host, server or indicator is counted as affected, exposed or contacted
   only when it is CONFIRMED: in an inventory the run read, running the version the threat names (read, never guessed
   from its name), seen within 7 days with the service running or listening; for an indicator, a connection to it that
-  completed, with its state from our own DNS or proxy logs or the feed's own tag, never from contacting it.
-  Everything else is listed under its class in `scope.md` (listed but not confirmed, not in scope, not assessed with
-  what would settle it), and the build fails when any document counts it.
+  completed, with its state from our own DNS or proxy logs or the feed's own tag, never from contacting it. A flaw in
+  the kernel reached over the network needs a listening port read on that machine, and client software counts once
+  its program has started. Everything else is listed under its class in `scope.md` (listed but not confirmed, not in
+  scope, not assessed with what would settle it).
+- **Accounts and credentials count the same way.** An account, app, service principal, credential or grant counts
+  only when the directory object was read and a record ties it to the threat (the vendor's own list, or an app,
+  credential or resource id match; never a name, tag or role), and it is enabled, or holds a valid credential, at a
+  read within 7 days. Disabled is listed but not confirmed; revoked, expired, deleted or with no credential is not in
+  scope. One exposed during the attack and revoked since is stated as "exposed then", and never counted as live.
+- **The build fails when anything counts what is not CONFIRMED**: a VEX statement, a headline figure, an
+  incident-response YES, a CSIRT message, or a sentence or table in a published document. `dist/openvex.json` is
+  written only once every check has passed. The sentence check is a backstop: a count carried across two sentences
+  is not caught. A project made before 1.19.0 is held to it once its `scripts/build.sh` is copied from the template;
+  from then on, a count with no ledger (`data/derived/scope.json`) behind it fails too.
 - **The briefing is the CEO page**: should you be concerned, what this is about, impact and blast radius, resolved
   or still under investigation and why, whether outside help is needed, what was considered and found, and what is
   not claimed, one or two lines each, agreeing with `ir.md`. The detail (attacker behaviours, the VEX table, the
@@ -120,6 +138,9 @@ value runs to the next flag, so quotes are optional.
 - **No document points at your machine.** No published document names a file, folder, drive or hash of the run,
   the project or the repository. Each says where a reader looks instead: the system and the call or query keyed on
   ids, the console path, or a public source's URL and the day it was read.
+- **Every document is also a PDF, laid out to fit.** A page is portrait where its tables fit, Letter landscape
+  where one does not, and 11x17 landscape for a table too wide even for that; the build stops rather than publish a
+  cut-off column. Windows paths print as written. `THREATS_IT_PDF=portrait` keeps every page portrait.
 - **The threat model starts with "Where to start"**: the few projects that remove the most threats, in the
   order to fund them, so the reader does not face the whole list first.
 
@@ -140,14 +161,14 @@ the file paths and anything time-sensitive (fix deadlines, log retention running
 | `ir-brief.md` / `.pdf` | Readers with no technical background: the same answers in plain English, from the same files as `ir.md`. A cover page (what happened, how our systems connect to it and how we know), then for each answer what it means and why it matters, ahead of the proof; tables (who, what access, on what, before and after) with labels in place of ids |
 | `ndr.md` / `.pdf` | The SOC analyst: what ExtraHop holds that names the threat's indicators, by detection and device id, every read with its status, what could not be read and what closes it, and the rest of the window (detections assigned to no one) |
 | `ndr-brief.md` / `.pdf` | Readers with no technical background: the same search in plain English, from the same files as `ndr.md` |
-| `scope.md` / `.pdf` | Engineers and the fact-check: every asset and indicator the run considered, CONFIRMED (counted) or listed but not confirmed, not in scope or not assessed, each with its source, read time, last seen and service state, and what closes each gap |
+| `scope.md` / `.pdf` | Engineers and the fact-check: every asset, indicator and identity the run considered, CONFIRMED (counted) or listed but not confirmed, not in scope or not assessed, each with its source, read time, last seen and service state (for an identity: its type, what ties it to the threat, its state, and what was exposed then, stated and never counted), and what closes each gap |
 | `dm.md` / `.pdf` | You, the analyst: the messages for the CSIRT channel, drafted from the answers for you to post (the skill never posts). A lead-in that counts the leads by area, one lead per message as a flag to triage or a precaution to take, what you posted word for word, and, for your visibility only, the evidence clocks and the decisions that belong to others. Unless `--no-ir` or `--no-dm` |
 | `CSIRT.md` / `.pdf` | The CSIRT team, once you record what you posted: for each part, the record behind it, where to look in your own systems and what to expect there, by label and object id |
 | `threats-and-verdicts.md` / `.pdf` | The one table of every threat with its verdict, per system. Threats are labelled `TM1`, `TM2`…: this run's own numbering |
 | `leverage-and-coverage.md` / `.pdf` | Which projects remove the most threats and in what order, what was covered, and what the model does not show |
 | `what-the-model-revealed.md` / `.pdf` | For readers who are not technical: each belief about the subject you asked the model to test, the model's answer (supported, not supported, partly, cannot say) and the threats it rests on. `/story-it` can tell it as a story |
 | `threat-model.md` / `.pdf` | A card per threat the subject could face, each with a verdict from evidence: Susceptible, Not susceptible or Not assessed. It opens with "Where to start": the few projects that remove the most threats. Every feed run makes one, of the product the feed is mainly about when you run it, or of the subject named with `--model` |
-| `dist/openvex.json` | Machine-readable status for tooling |
+| `dist/openvex.json` | Machine-readable status for tooling, written only once every check of the build has passed |
 
 All evidence stays in the project folder (`data/`), which is a local git repository and is never pushed.
 
@@ -165,9 +186,10 @@ All evidence stays in the project folder (`data/`), which is a local git reposit
   An expired appliance certificate is used only when it is the exact one you pinned, after its owner confirmed it;
   for RevealX 360 behind TLS inspection, only the strict profile is relaxed, and the chain and the name are still checked.
 - Treat "no evidence found" as "it did not happen" — the reports say which logs were searched and for how long.
-- Count a host, server or indicator as affected, exposed or contacted unless it is confirmed live and in scope:
-  in an inventory, on an affected version that was read, seen within 7 days with the service running; for an
-  indicator, a completed connection. "Installed" is not "running", and a parked name is not a live one.
+- Count a host, server, indicator or account as affected, exposed or contacted unless it is confirmed live and in
+  scope: in an inventory or the directory, on an affected version that was read, seen within 7 days with the service
+  running (an account enabled or holding a valid credential); for an indicator, a completed connection. "Installed"
+  is not "running", a parked name is not a live one, and a revoked credential is not a live one.
 
 ---
 
