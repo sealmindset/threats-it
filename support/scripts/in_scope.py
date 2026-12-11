@@ -371,7 +371,7 @@ def clear_text_faults(who, it):
             bad.append(f"{who}: needs {k}")
     if it.get("rule") not in CT.RULES:
         bad.append(f"{who}: rule {it.get('rule')} is not one of {list(CT.RULES)}")
-    logged = it.get("rule") in ("logged-header", "logged-body")
+    logged = it.get("rule") in ("logged-header", "logged-body", "logged-response-header")  # a setting: no value, no length
     n = it.get("length")
     if not (n is None and logged) and (not isinstance(n, int) or isinstance(n, bool) or n < 0):
         bad.append(f"{who}: length is the value's length in characters (a whole number), never the value")
@@ -416,10 +416,17 @@ def clear_text(item, cut, days):
         return NA, ["its place not read"], [(loc or {}).get("closes") or "a read of the place this run found it in"]
     owner_ok = was_read(own) and own.get("confirms") is True
     if item["rule"] in CT.OWNER_RULES and not owner_ok:
-        what = "a value under a credential's name only" if item["rule"] == "name-hint" else "message bodies logged"
-        return NA, [f"{what}: needs owner confirmation"], [
-            (own if isinstance(own, dict) else {}).get("closes") or
-            "the owner confirms whether it is a credential, from their own records, never by trying it"]
+        what, closes = {
+            "name-hint": ("a value under a credential's name only",
+                          "the owner confirms whether it is a credential, from their own records, never by trying it"),
+            "logged-body": ("message bodies logged",
+                            "the owner confirms whether the logged bodies carry a credential (a sign-in form, a token "
+                            "response), from the API's own design, never by querying the log for one"),
+            "logged-response-header": ("a credential-named response header logged",
+                                       "the owner confirms whether the API's responses carry a credential in that "
+                                       "header, from the API's own design, never by querying the log for one"),
+        }.get(item["rule"], ("needs its owner", "the owner confirms whether it is a credential, never by trying it"))
+        return NA, [f"{what}: needs owner confirmation"], [(own if isinstance(own, dict) else {}).get("closes") or closes]
     if ts(loc["read_at"]) < cut:
         return LISTED, [f"found in a read of {day(loc['read_at'])}, more than {days} days before the run's read time"], []
     if not was_read(pr):
@@ -429,6 +436,10 @@ def clear_text(item, cut, days):
         return LISTED, [f"still there at a read of {day(pr['read_at'])}, more than {days} days before the run's read time"], []
     how = f"the owner confirmed it ({own['source']})" if item["rule"] in CT.OWNER_RULES else item["rule"]
     size = f", {item['length']} chars, {item['entropy_band']} entropy" if item.get("length") is not None else ""
+    if item["rule"] in CT.LOGGING:  # a setting: it holds no value, so there is nothing to test
+        return CONFIRMED, [f"set to log a credential-bearing header, readable in clear text where the log goes ({how}), read "
+                           f"{day(loc['read_at'])}; still set at a read of {day(pr['read_at'])}; the setting holds no value "
+                           "and no log was read"], []
     return CONFIRMED, [f"readable in clear text ({how}{size}), read {day(loc['read_at'])}; still there at a read of "
                        f"{day(pr['read_at'])}; whether it still works was not tested"], []
 
@@ -475,7 +486,8 @@ def render(L, rows, T):
     th = L.get("threat") or {}
     out = ["# In scope: what counts and what does not", "",
            f"As of {L['as_of'][:16].replace('T', ' ')} UTC. Window searched: {day(L['window'][0])} to {day(L['window'][1])}. "
-           f"Threat: {th.get('product', '')}" + (f", affected {th['affected']}" if th.get("affected") else "") + ".", "",
+           + ((f"Threat: {th.get('product')}" + (f", affected {th['affected']}" if th.get("affected") else "") + ".")
+              if th.get("product") else "No threat: this ledger holds only what the run found while reading."), "",
            "Only CONFIRMED items are counted as affected, exposed or contacted anywhere in this run's documents. An asset is "
            "CONFIRMED when it is in an inventory we read, its version was read (not inferred from its name) and is affected, "
            f"and it was seen within {L.get('last_seen_days', DAYS)} days of the read with the service running or listening; "

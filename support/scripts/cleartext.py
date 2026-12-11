@@ -30,7 +30,8 @@ import sys
 # Pattern rules: a pattern matched at a place the run read. A CONFIRMED finding needs one of these.
 PATTERN_RULES = ("pem", "jwt", "key-prefix", "connection-string", "sas", "basic", "bearer", "high-entropy", "logged-header")
 # Never critical on their own: the owner confirms (never by trying the value)
-OWNER_RULES = ("name-hint", "logged-body")
+OWNER_RULES = ("name-hint", "logged-body", "logged-response-header")
+LOGGING = ("logged-header", "logged-body", "logged-response-header")  # a setting that sends values to a log: no value here
 RULES = PATTERN_RULES + OWNER_RULES
 BANDS = ("low", "medium", "high")
 WHAT = {"pem": "a private key block", "jwt": "a signed token (JWT)", "key-prefix": "a key with a known issuer prefix",
@@ -38,7 +39,8 @@ WHAT = {"pem": "a private key block", "jwt": "a signed token (JWT)", "key-prefix
         "basic": "a Basic authorization literal", "bearer": "a Bearer token literal",
         "high-entropy": "a high-entropy key (base64 or hex, 32+ characters) in a credential setting",
         "logged-header": "a credential-bearing header logged, unmasked", "name-hint": "a value under a credential name only",
-        "logged-body": "request or response bodies logged"}
+        "logged-body": "request or response bodies logged",
+        "logged-response-header": "a response header named for a credential, logged unmasked"}
 MARK = "[clear-text: {rule}, {n} chars, {band} entropy; not saved]"
 PREFIX_MARK = "[prefix of a credential: not saved]"
 MARK_RX = re.compile(r"\[clear-text: [a-z-]+, \d+ chars, [a-z]+ entropy; not saved\]|\[prefix of a credential: not saved\]")
@@ -69,7 +71,6 @@ REF = re.compile(r"^\s*(?:\{\{|@Microsoft\.KeyVault\(|\$\(|\$\{|#\{|%\w+%|@\(|@\
                  r"listKeys|listSecrets)\(|\{\d*\}\s*$|\{[A-Za-z_][\w.-]*\}\s*$)", re.I)
 PLACEHOLDER = re.compile(r"^\s*(?:<[^>]*>|\*+|[xX]{3,}|\.{3,}|-+|_+)\s*$|EXAMPLE|[Ee]xample|[Pp]laceholder|PLACEHOLDER|"
                          r"[Rr]edacted|REDACTED|^\s*your[-_ ]")
-URLISH = re.compile(r"^\s*(?:[a-z][a-z0-9+.-]*://|/)|/subscriptions/", re.I)
 GUID = re.compile(r"^\{?[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\}?$")
 BOOLS = {"true", "false", "null", "none", "enabled", "disabled", "yes", "no", "on", "off"}
 TOKEN = re.compile(r"(?<![A-Za-z0-9+/=_-])([A-Za-z0-9+/_-]{32,}={0,2})(?![A-Za-z0-9+/=_-])")
@@ -81,7 +82,7 @@ STRONG_HINT = ("password", "passwd", "pwd", "passphrase", "secret", "apikey", "a
 WEAK_HINT = ("key", "auth", "sig", "signature", "sas")
 NOT_HINT = re.compile(r"public|cert|thumbprint|keyvault|identifier|partition|routing|sortkey|foreign|lookup|cache|idempot|"
                       r"dedup|rowkey|keyboard|hotkey|keyname|keytype|keyid|keysource|keyusage|keysize|tokenurl|tokentype|"
-                      r"tokenendpoint")
+                      r"tokenendpoint|counterkey")
 NO_ENTROPY = re.compile(r"hash|sha\d*|md5|thumbprint|etag|checksum|digest|fingerprint|version|nonce|serial|cert|"
                         r"(?:^|[^k])id$|ids$|correlation|trace|request")
 NAMEISH = ("name", "displayName", "Name", "key", "Key", "variable", "header", "parameter")
@@ -117,11 +118,59 @@ def band(s):
     return "high" if e >= 4.0 else "medium" if e >= 3.0 else "low"
 
 
+def urlish(s):
+    """A URL or a path, never a key that opens with a slash: base64's alphabet has '/', so one token of 32 or more
+    characters is a key's shape, not a path's."""
+    t = s.strip()
+    if re.match(r"[a-z][a-z0-9+.-]*://", t, re.I) or "/subscriptions/" in t.lower():
+        return True
+    return t.startswith("/") and not TOKEN.fullmatch(t)
+
+
+SCHEMED = re.compile(r"(?i)^(?:basic|bearer|sharedaccesssignature|ssws|token|apikey|key|digest|negotiate|ntlm)\s+(.*)$", re.S)
+
+
 def literal(c):
-    """A credential's text that is a value of its own: not a reference, a placeholder or one of our markers."""
+    """A credential's text that is a value of its own: not a reference, a placeholder or one of our markers. A scheme
+    word before a reference (`Bearer {{token}}`, `Basic @(...)`), or references joined by punctuation
+    (`{{user}}:{{password}}`), are references too."""
     c = c.strip()
+    m = SCHEMED.match(c)
+    if m and REF.match(m.group(1)):
+        return False
+    if REF_SPAN.search(c) and re.fullmatch(r"[\s:;,=/-]*", REF_SPAN.sub("", c)):
+        return False
     return (bool(c) and not REF.match(c) and not PLACEHOLDER.search(c) and not MARK_RX.search(c)
             and not c.startswith(("[clear-text", "[prefix of a credential")))
+
+
+def public_der(tok):
+    """A base64 token that is a public certificate or a public key (DER), not a credential. Decoded in memory to tell
+    it from a private key (PKCS#1, PKCS#8, PKCS#12 and EC keys open with a version number; an encrypted private key's
+    second element is an octet string), never kept."""
+    try:
+        raw = base64.b64decode(tok + "=" * (-len(tok) % 4), validate=True)
+    except ValueError:
+        return False
+
+    def tlv(i):
+        if i + 2 > len(raw):
+            return None
+        tag, n, i = raw[i], raw[i + 1], i + 2
+        if n & 0x80:
+            k = n & 0x7F
+            if not 0 < k <= 4 or i + k > len(raw):
+                return None
+            n, i = int.from_bytes(raw[i:i + k], "big"), i + k
+        return (tag, i, i + n) if i + n <= len(raw) else None
+
+    outer = tlv(0)
+    if not outer or outer[0] != 0x30 or outer[2] != len(raw):
+        return False
+    first = tlv(outer[1])
+    second = first and first[0] == 0x30 and tlv(first[2])
+    # a certificate: SEQUENCE {tbsCertificate, signatureAlgorithm, signature}; a public key: SEQUENCE {algorithm, BIT STRING}
+    return bool(second) and second[0] in (0x30, 0x03)
 
 
 def basic_pair(tok):
@@ -146,22 +195,37 @@ def strong(s):
                 continue
             if rule == "basic" and not basic_pair(c):
                 continue
+            # a connection string's value is one word: whitespace or a call (`password = extract(...)` in a query, a
+            # script's `Password = Get-Secret(...)`) is code that names a password, not one
+            if rule == "connection-string" and (re.search(r"[\s()]", c) or s[b:b + 1] == "("):
+                continue
             hits.append((rule, a, b))
     return hits
 
 
+REF_SPAN = re.compile(r"\{\{[^{}]*\}\}|@Microsoft\.KeyVault\([^)]*\)", re.I)
+
+
 def high_entropy(s):
-    """[(start, end)]: base64 or hex tokens of 32+ characters with the spread of a key, not of a word or a path."""
+    """[(start, end)]: base64 or hex tokens of 32+ characters with the spread of a key, not of a word or a path, and
+    never inside a reference (`{{Logger-Credentials--<24 hex>}}` names a named value; it is not one)."""
     out = []
+    refs = [m.span() for m in REF_SPAN.finditer(s)]
     for m in TOKEN.finditer(s):
+        if any(a <= m.start(1) and m.end(1) <= b for a, b in refs):
+            continue
         t = m.group(1)
         if MARK_RX.search(s[max(0, m.start() - 20):m.end() + 20]):
             continue
+        if public_der(t):
+            continue  # a public certificate or public key is published by design
         if HEX.match(t):
             ok = any(c.isdigit() for c in t) and any(c.isalpha() for c in t) and entropy(t) >= 3.0
         elif ("/" in t or "+" in t) and ("-" in t or "_" in t):
             ok = False  # two alphabets: a path or a name, not one key
         else:
+            # a digit as well as both cases: a long camelCase name has none. A random key with no digit (about one in
+            # 250 of 32 characters, one in 1,700 of 44) is not found by its shape (references/clear-text.md)
             ok = (any(c.isdigit() for c in t) and any(c.isupper() for c in t) and any(c.islower() for c in t)
                   and entropy(t) >= 4.0)
         if ok:
@@ -169,10 +233,27 @@ def high_entropy(s):
     return out
 
 
+QPARAM = re.compile(r"[?&;]([A-Za-z][\w.-]*)=([^&;#\s\"'<>]+)")
+URL_KEYS = {"code", "key", "apikey", "token", "accesstoken", "authtoken", "subscriptionkey", "clientsecret", "secret",
+            "password", "pwd"}
+
+
+def query_keys(s):
+    """[(start, end)]: a key in a URL's query string (`?code=`, `&key=`, `?access_token=`). The parameter's name is the
+    place; the value must still have a key's shape. `sig=` is the sas rule's."""
+    out = []
+    for m in QPARAM.finditer(s):
+        n = norm(m.group(1))
+        if n == "sig" or not (n in URL_KEYS or hint_of(m.group(1)) == "strong"):
+            continue
+        out += [(a + m.start(2), b + m.start(2)) for a, b in high_entropy(m.group(2))]
+    return out
+
+
 def hinted(v, strength):
     """A value under a credential's name that may itself be one: the owner confirms it, never we."""
     s = v.strip()
-    if not literal(s) or s.lower() in BOOLS or URLISH.search(s) or GUID.match(s):
+    if not literal(s) or s.lower() in BOOLS or urlish(s) or GUID.match(s) or public_der(s):
         return False
     if strength == "strong":
         return True
@@ -242,9 +323,10 @@ class Scan:
         if self.mode == "config":
             h, slot = self.slot(key, anc, pair)
             skip = bool(key) and bool(NO_ENTROPY.search(norm(key)))
-            if slot and not skip and not URLISH.search(s):
+            if slot and not skip and not urlish(s):
                 hits += [("high-entropy", a, b, None) for a, b in high_entropy(s)
                          if not any(a < y and x < b for _, x, y, _ in hits)]
+            hits += [("high-entropy", a, b, None) for a, b in query_keys(s) if not any(a < y and x < b for _, x, y, _ in hits)]
             if not hits and h and not skip and hinted(s, h):
                 hits = [("name-hint", 0, len(s), None)]
         return self.redact(s, hits, path, oid)
@@ -252,7 +334,7 @@ class Scan:
     def value_hits(self, text, off, xp, h):
         """The hits in one value of a policy document that sits where a credential is kept."""
         hits = [(r, a + off, b + off, xp) for r, a, b in strong(text)]
-        if not URLISH.search(text):
+        if not urlish(text):
             hits += [("high-entropy", a + off, b + off, xp) for a, b in high_entropy(text)
                      if not any(a + off < y and x < b + off for _, x, y, _ in hits)]
         if not hits and h and hinted(text, h):
@@ -263,6 +345,15 @@ class Scan:
     def xml(self, s, path, oid):
         """A policy document (APIM rawxml and the like), read as text: never parsed, so nothing in it is resolved."""
         hits, nth = [], collections.Counter()
+        comments = [(m.start(), m.end()) for m in re.finditer(r"<!--.*?-->", s, re.S)]
+
+        def cm(a, xp):
+            """An element written inside an XML comment is named as in that comment: the owner finds it there."""
+            for k, (x, y) in enumerate(comments, 1):
+                if x <= a < y:
+                    return (f"comment[{k}]" + (" before <policies>" if "<policies" in s[y:] and "<policies" not in s[:x]
+                                               else "")) + (f" > {xp}" if xp else "")
+            return xp
 
         def free(a, b):
             return not any(a < y and x < b for _, x, y, _ in hits)
@@ -272,27 +363,43 @@ class Scan:
             h = hint_of(nm) or ("strong" if CRED_HEADER.search(norm(nm)) else None)
             for j, v in enumerate(re.finditer(r"<value>(.*?)</value>", m.group(3), re.S), 1):
                 hits += [x for x in self.value_hits(v.group(1), m.start(3) + v.start(1),
-                                                    f"{m.group(1)}[@name='{nm}']/value[{j}]", h) if free(x[1], x[2])]
+                                                    cm(m.start(), f"{m.group(1)}[@name='{nm}']/value[{j}]"), h)
+                         if free(x[1], x[2])]
         for m in re.finditer(r"<([A-Za-z][\w-]*)\b([^<>]*?)/?>", s):
             tag = m.group(1)
             nth[tag] += 1
             for am in re.finditer(r"([\w-]+)\s*=\s*\"([^\"]*)\"", m.group(2)):
                 an = am.group(1)
                 h = hint_of(an) or ("strong" if an == "body" and tag == "authentication-certificate" else None)
+                if tag.startswith("cache-") and an == "key":
+                    h = None  # a cache entry's key is its name
                 if h:
-                    got = self.value_hits(am.group(2), m.start(2) + am.start(2), f"{tag}[{nth[tag]}]/@{an}", h)
+                    got = self.value_hits(am.group(2), m.start(2) + am.start(2), cm(m.start(), f"{tag}[{nth[tag]}]/@{an}"), h)
                     if tag == "authentication-basic" and an == "password":  # a Basic credential, by the policy's own definition
                         got = [("basic" if r == "name-hint" else r, a, b, xp) for r, a, b, xp in got]
                     hits += [x for x in got if free(x[1], x[2])]
         kth = collections.Counter()
         for m in re.finditer(r"<(key|password|secret|token|client-secret)\b[^>]*>(.*?)</\1\s*>", s, re.S):
             kth[m.group(1)] += 1
-            hits += [x for x in self.value_hits(m.group(2), m.start(2), f"{m.group(1)}[{kth[m.group(1)]}]", "strong")
+            hits += [x for x in self.value_hits(m.group(2), m.start(2), cm(m.start(), f"{m.group(1)}[{kth[m.group(1)]}]"), "strong")
                      if free(x[1], x[2])]
-        for r, a, b in strong(s):
+        def where(a):
+            """The element a match sits in, named as an owner finds it: a comment is a comment, and a <value> is named
+            with the element that holds it (check-header[@name='X']/value), never by the tags written inside a comment."""
+            if cm(a, "") != "":
+                return cm(a, "")
+            pre = re.sub(r"<!--.*?-->", lambda m: " " * len(m.group()), s[:a], flags=re.S)
+            tags = re.findall(r"<([A-Za-z][\w-]*)", pre)
+            if not tags:
+                return "text"
+            if tags[-1] == "value":
+                own = list(re.finditer(r"<([A-Za-z][\w-]*)\b[^<>]*\bname\s*=\s*\"([^\"]*)\"", pre))
+                if own:
+                    return f"{own[-1].group(1)}[@name='{own[-1].group(2)}']/value"
+            return f"{tags[-1]}[{tags.count(tags[-1])}]"
+        for r, a, b in strong(s) + [("high-entropy", a, b) for a, b in query_keys(s)]:
             if free(a, b):
-                tags = re.findall(r"<([A-Za-z][\w-]*)", s[:a])
-                hits.append((r, a, b, f"{tags[-1]}[{tags.count(tags[-1])}]" if tags else "text"))
+                hits.append((r, a, b, where(a)))
         return self.redact(s, hits, path, oid)
 
     def redact(self, s, hits, path, oid):
@@ -332,17 +439,23 @@ class Scan:
 
     def logging(self, x, path, oid, key):
         """A logging setting (an API Management diagnostic: frontend and backend, request and response) that writes a
-        credential-bearing header unmasked, or bodies, to its store. Settled from the setting: no log is read."""
+        credential-bearing header unmasked, or bodies, to its store. Settled from the setting: no log is read. One place
+        per direction, since a direction's header list is one setting: a request's credential headers are logged-header;
+        a response carries a credential only in Set-Cookie, so another credential-named response header is
+        logged-response-header, for its owner to confirm."""
         if key not in ("request", "response"):
             return
         heads = x.get("headers") if isinstance(x.get("headers"), list) else []
         dm = x.get("dataMasking") if isinstance(x.get("dataMasking"), dict) else {}
         masked = {norm(m.get("value")) for m in dm.get("headers") or []
                   if isinstance(m, dict) and str(m.get("mode", "")).lower() in ("hide", "mask")}
-        for i, h in enumerate(heads):
-            if isinstance(h, str) and CRED_HEADER.search(norm(h)) and norm(h) not in masked:
-                self.found.append({"object": oid, "path": path_str(path + ["headers", i]) + f" ({h})", "rule": "logged-header",
-                                   "length": None, "entropy_band": None})
+        cred = sorted({h for h in heads if isinstance(h, str) and CRED_HEADER.search(norm(h)) and norm(h) not in masked},
+                      key=str.lower)
+        sure = cred if key == "request" else [h for h in cred if norm(h) == "setcookie"]
+        for rule, hs in (("logged-header", sure), ("logged-response-header", [h for h in cred if h not in sure])):
+            if hs:
+                self.found.append({"object": oid, "path": path_str(path + ["headers"]) + f" ({', '.join(hs)})",
+                                   "rule": rule, "length": None, "entropy_band": None})
         body = x.get("body") if isinstance(x.get("body"), dict) else {}
         if isinstance(body.get("bytes"), int) and not isinstance(body["bytes"], bool) and body["bytes"] > 0:
             self.found.append({"object": oid, "path": path_str(path + ["body", "bytes"]) + f" ({body['bytes']} bytes)",
@@ -365,7 +478,10 @@ class Scan:
 
 
 def mode_of(kind):
-    return "config" if kind in CONFIG_KINDS else "log"
+    """'config' or 'log', from the kind a read was saved under, as scripts write it: "resource graph" and
+    "resource_graph" are one kind, and "arm (reduced: ...)" is an ARM read."""
+    k = re.sub(r"\s*\(.*$", "", str(kind or "")).strip().lower().replace(" ", "_")
+    return "config" if k in CONFIG_KINDS else "log"
 
 
 def scan_read(rec):
@@ -544,9 +660,16 @@ def technical(rows, items, cov):
             f"({cov.get('config_reads', 0)} of configuration, {cov.get('log_reads', 0)} of logs), from "
             f"{cov.get('from', '')[:10]} to {cov.get('to', '')[:10]}. No value was saved, printed, hashed or kept in part: "
             "each one found was replaced before its read reached the disk.", "",
-            f"Credentials readable in clear text: {n['CONFIRMED']} CONFIRMED. Of the other places found, "
+            f"Credentials readable in clear text: {n['CONFIRMED']} CONFIRMED. Of the other items found, "
             f"{n['LISTED, NOT CONFIRMED']} are listed, not confirmed, {n['NOT IN SCOPE']} are not in scope and "
             f"{n['NOT ASSESSED']} are not assessed (they need owner confirmation).", ""]
+    ci = [items.get(r["id"], {}) for r in rows if r["class"] == "CONFIRMED"]
+    if ci:
+        lg = sum(1 for i in ci if i.get("rule") in LOGGING)
+        out += [f"Of the {len(ci)} CONFIRMED, {len(ci) - lg} are stored values and {lg} are logging settings (a setting "
+                "that sends a credential-bearing header to a log holds no value itself). They sit at "
+                f"{len({(i.get('object'), i.get('path')) for i in ci})} places: one element of one object is a place, and "
+                "each rule matched there is an item.", ""]
     if not rows:
         return "\n".join(out + ["None was found in what this run read. That is not the same as none existing: only what "
                                 "this run read was classified."])
@@ -565,12 +688,15 @@ def technical(rows, items, cov):
     conf = sorted((r for r in rows if r["class"] == "CONFIRMED"), key=lambda r: r["label"])
     if conf:
         out += ["Each CONFIRMED one, at its place:", ""]
-        out += [f"- {r['label']}: readable in clear text at {items.get(r['id'], {}).get('place')}, "
-                f"{items.get(r['id'], {}).get('path')}; whether it still works was not tested." for r in conf]
+        out += [(f"- {r['label']}: {'set to log' if items.get(r['id'], {}).get('rule') in LOGGING else 'readable in clear text at'} "
+                 f"{items.get(r['id'], {}).get('place')}, {items.get(r['id'], {}).get('path')}"
+                 + ("; what it logs is readable in clear text where the log goes, and the setting holds no value itself"
+                    if items.get(r['id'], {}).get('rule') in LOGGING else "")
+                 + ("." if items.get(r['id'], {}).get('rule') in LOGGING else "; whether it still works was not tested.")) for r in conf]
         out.append("")
     out += ["What closes each one:", "",
-            "- Readable in clear text: move the credential to Key Vault (or the platform's secret store) and refer to it "
-            "there, then replace it at its issuer, since anyone who could read the place may hold it.",
+            "- Readable in clear text: replace it at its issuer first, since anyone who could read the place may hold it; "
+            "then put the new one in Key Vault (or the platform's secret store) and refer to it there.",
             "- A credential-bearing header logged: remove the header from the logging setting, or mask it; then replace "
             "the credentials that were logged at their issuer.",
             "- Needs owner confirmation: the owner says whether the value is a credential, from its own records, never "
@@ -580,20 +706,32 @@ def technical(rows, items, cov):
     return "\n".join(out)
 
 
-def briefing(rows, cov):
+def briefing(rows, cov, items=None):
     n = collections.Counter(r["class"] for r in rows)
     if not cov.get("reads"):
         return None
     if n["CONFIRMED"]:
-        s = (f"**Passwords and keys readable in clear text:** {n['CONFIRMED']} credentials are readable in clear text "
-             "(stored as plain, readable text rather than locked in a secrets vault) at places this run read. Each one is "
-             "a critical finding of its own, separate from this threat. Nobody tried them to see whether they still work.")
+        it = [(items or {}).get(r["id"], {}) for r in rows if r["class"] == "CONFIRMED"]
+        c = n["CONFIRMED"]
+        logged = sum(1 for i in it if i.get("rule") in LOGGING)
+        places = len({(i.get("object"), i.get("path")) for i in it}) if items else c
+        s = (f"**Passwords and keys readable in clear text:** {c} critical {'finding' if c == 1 else 'findings'} of passwords "
+             "and keys readable in clear text, from what this run read. Of them, " + ", and ".join(x for x in (
+                 f"{c - logged} {'is a value' if c - logged == 1 else 'are values'} stored as plain text rather than locked in "
+                 "a secrets vault" if c - logged else "",
+                 f"{logged} {'is a logging setting' if logged == 1 else 'are logging settings'} that send{'s' if logged == 1 else ''} "
+                 "one into a log as plain text (the setting holds no value, and no log was read)" if logged else "") if x) + ". "
+             + (f"They sit at {places} places{' (some places hold more than one)' if places < c else ''}, and a credential "
+                "copied to several places counts once for each. " if c > 1 else "")
+             + "Each is a critical finding of its own, separate from this threat. Nobody tried them to see whether they "
+             "still work.")
     else:
         s = ("**Passwords and keys readable in clear text:** none was found in what this run read. That is not the same "
              "as none existing: only what this run read was checked.")
     if n["NOT ASSESSED"]:
-        s += (f" {n['NOT ASSESSED']} more places hold a value under a password or key name, or record message contents, "
-              "and need their owner to confirm whether a credential is there: they are not assessed.")
+        s += (f" {n['NOT ASSESSED']} more {'item needs' if n['NOT ASSESSED'] == 1 else 'items need'} their owner to confirm "
+              "whether a credential is there (a value under a password or key name, or a logging setting that records "
+              "message contents or a credential-named reply header): they are not assessed.")
     return "\n".join([BEGIN, s + " The technical companion lists each one under \"Clear-text credentials found while "
                       "hunting\".", END])
 
@@ -645,7 +783,7 @@ def report(project):
     else:  # a threat model or a network detection search on its own: no companion, so the section goes with its places
         blocks = (technical(rows, items, cov), appendix(rows, items)) if rows else ()
     if os.path.isfile(brief):
-        line = briefing(rows, cov)
+        line = briefing(rows, cov, items)
         if line:
             put(brief, line, heading=r"(?:\d+\.\s*)?should you be concerned")
     if blocks and (os.path.isfile(app) or rows):
@@ -683,7 +821,7 @@ def check(project):
     for p, rec in saved_reads(project):
         _, sc = scan_read(rec)
         hits += [f"{os.path.relpath(p, project)}: {f['path']}: {f['rule']}, {f['length']} chars" for f in sc.found
-                 if f["rule"] not in ("logged-header", "logged-body")]
+                 if f.get("length") is not None]  # a logging setting holds no value: nothing of it can be in the read
     for p in sorted(glob.glob(os.path.join(project, "data", "raw", "**", "clear-text", "*.json"), recursive=True)) + \
             sorted(glob.glob(os.path.join(project, "data", "derived", "**", "*.json"), recursive=True)):
         try:

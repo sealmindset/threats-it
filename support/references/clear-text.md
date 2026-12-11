@@ -38,7 +38,7 @@ A finding needs a pattern rule matched at a place the run read:
 | `key-prefix` | a key with a known issuer's prefix (cloud access keys, source-hosting and package tokens, chat and payment API keys) |
 | `basic` | a `Basic` literal that decodes to `user:password`; a backend's `authorization` with scheme Basic; `authentication-basic`'s `password` |
 | `bearer` | a `Bearer` literal of 20 or more characters |
-| `high-entropy` | base64 or hex of 32 or more characters with the spread of a key, **only where credentials are kept**: under a credential's name, as the value of a name/value pair (a named value, an app setting, a variable), in a header or query parameter a policy sets, or under `credentials` |
+| `high-entropy` | base64 or hex of 32 or more characters with the spread of a key, **only where credentials are kept**: under a credential's name, as the value of a name/value pair (a named value, an app setting, a variable), in a header or query parameter a policy sets, in a URL's query parameter named for one (`?code=`, `&key=`, `?access_token=`), or under `credentials`; never a public certificate or public key |
 | `logged-header` | a logging setting that writes `Authorization`, an API-key, subscription-key or functions-key header, a token header or a cookie, unmasked, to its store |
 
 In a log row only the strong patterns count (the first seven): a high-entropy value in a log is a correlation id or
@@ -52,14 +52,20 @@ digest or certificate field, a GUID, a URL or a resource id.
 **A name hint alone needs owner confirmation, never critical.** A value under a credential's name (password, secret,
 token, key, ...) that matched no pattern is `name-hint`: NOT ASSESSED, "needs owner confirmation", closed by the owner
 saying whether it is a credential, from their own records. So are bodies logged (`logged-body`): whether the bodies
-carry credentials is the owner's to say. The owner's answer is recorded as the item's `owner` check (`confirms` true
+carry credentials is the owner's to say; and a credential-named response header logged (`logged-response-header`).
+A scheme word before a reference (`Bearer {{token}}`, `Basic @(...)`), references joined by punctuation, a cache
+entry's key and a rate limit's counter key are not values at all. The owner's answer is recorded as the item's `owner` check (`confirms` true
 or false, with its source); never by trying the value.
 
 ## Logging is settled from configuration
 
 Whether credentials are written to a log is read from the logging setting (an API Management diagnostic's frontend
 and backend, request and response: `headers`, `body.bytes` and `dataMasking`), never by querying the log for header
-values. A header masked (`Hide` or `Mask`) is not logged in clear text.
+values. A header masked (`Hide` or `Mask`) is not logged in clear text. A direction's header list is one setting, so
+it is one place, naming the credential headers it logs. A request's credential headers (Authorization, a
+subscription or API key, a token, Cookie) are `logged-header`. A response carries a credential only in `Set-Cookie`,
+which is `logged-header` too; another credential-named header logged on a response is `logged-response-header`,
+NOT ASSESSED until its owner says whether responses carry one.
 
 ## Never used, tested or validated
 
@@ -129,5 +135,8 @@ recorded identifier it matched), and the gate shows it NOT IN SCOPE, "our own se
 
 - No evidence of a credential readable in clear text is not the same as none existing: only what the run read was
   classified, and a value under a name the run does not recognise and matching no pattern is not found.
+- A random key is found by its shape only when it has a digit as well as both cases (a long camelCase name has
+  none): about one random key in 250 of 32 characters, and one in 1,700 of 44, has no digit and is found only under a
+  credential's name, as NEEDS OWNER CONFIRMATION.
 - Readable in clear text is where a credential sits as plain text at the read, not that anyone took it or used it.
 - Whether a credential still works was not tested, so a CONFIRMED one may be expired or revoked at its issuer.

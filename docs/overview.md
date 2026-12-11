@@ -1,6 +1,6 @@
 # /threats-it — Does this new threat affect us? Answered with proof
 
-**/threats-it 1.21.0.** What each release changed: [CHANGELOG.md](../CHANGELOG.md). `/threats-it update` checks for a
+**/threats-it 1.21.1.** What each release changed: [CHANGELOG.md](../CHANGELOG.md). `/threats-it update` checks for a
 newer one.
 
 ---

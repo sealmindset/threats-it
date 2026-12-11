@@ -57,7 +57,8 @@ threat's exposure, as `"kind": "clear-text"` in the set `clear-text`. `cleartext
 what the run's reads held as they were saved; nobody types them. Its own two checks:
 
 1. **Found.** Its place was read in this run and a pattern rule matched it there (`location`; `rule` one of the
-   pattern rules). A name hint alone (`name-hint`), or bodies logged (`logged-body`), is NOT ASSESSED, "needs owner
+   pattern rules). A name hint alone (`name-hint`), bodies logged (`logged-body`) or a credential-named response
+   header logged (`logged-response-header`), is NOT ASSESSED, "needs owner
    confirmation", until the owner's record says whether it is a credential (`owner`, `confirms` true or false).
 2. **Still there.** A read within 7 days of the run's read time still shows it (`present`, `state` present). Gone
    from a later read of the same object is NOT IN SCOPE; found or still there only at a read older than 7 days is

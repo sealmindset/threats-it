@@ -61,6 +61,21 @@ V = {  # the credentials, made now
     "hexkey": secrets.token_hex(16),
     "hinted": "Ab" + rnd(6) + "#1",
 }
+
+
+def der(tag, body):
+    n = len(body)
+    return bytes([tag]) + (bytes([n]) if n < 128 else bytes([0x80 | (n.bit_length() + 7) // 8]) + n.to_bytes((n.bit_length() + 7) // 8, "big")) + body
+
+
+ALG = der(0x30, der(0x06, bytes([0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x01, 0x0B])))
+V["rawkey"] = base64.b64encode(der(0x30, der(0x02, b"\x00") + ALG + der(0x04, os.urandom(600)))).decode()  # PKCS#8, no armour
+V["dbpw"] = rnd(14)
+V["shorttok"] = "Pt" + rnd(10)  # a short literal under a credential header's name, no pattern: the owner confirms
+V["fnkey"] = url64(os.urandom(40)) + "Aa1"  # an Azure Functions key, in a URL's query string
+V["fnkey2"] = url64(os.urandom(40)) + "Bb2"
+V["slashkey"] = "/Aa1" + b64(45)  # base64's alphabet has '/': a key that opens with one is still a key
+CERT = base64.b64encode(der(0x30, der(0x30, der(0x02, b"\x01") + der(0x04, os.urandom(600))) + ALG + der(0x03, b"\x00" + os.urandom(256)))).decode()
 DECOY = rnd(44)  # high-entropy in a log row: not a credential on its own, so it stays
 V["basic"] = base64.b64encode(b"svc:" + V["basicpw"].encode()).decode()
 APIM = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg/providers/Microsoft.ApiManagement/service/apim1"
@@ -68,11 +83,18 @@ POLICY = ("<policies><inbound>"
           f'<set-header name="Authorization" exists-action="override"><value>Bearer {V["jwt"]}</value></set-header>'
           f'<set-header name="x-api-key"><value>{V["hexkey"]}</value></set-header>'
           '<set-header name="x-from-vault"><value>{{backend-key}}</value></set-header>'
+          f'<set-header name="x-api-key-2"><value>{{{{Backend-Credentials--{secrets.token_hex(12)}}}}}</value></set-header>'
           '<set-header name="x-request"><value>@(context.RequestId)</value></set-header>'
           f'<authentication-basic username="svc" password="{V["basicpw"]}" />'
           f'<send-request mode="new"><set-url>https://store.example/c?sv=2024&amp;sig={V["sas"]}</set-url></send-request>'
           f'<set-body>{V["pem"]}</set-body><set-variable name="k" value="{V["prefix"]}" />'
           f'<set-header name="x-upstream"><value>Bearer {V["bearer"]}</value></set-header>'
+          f'<set-backend-service base-url="https://fn1.azurewebsites.net/api/orders?code={V["fnkey"]}" />'
+          '<set-header name="Proxy-Authorization"><value>Bearer {{upstream-token}}</value></set-header>'
+          '<set-header name="X-Auth-Token"><value>Basic @(context.Variables.GetValueOrDefault<string>("c"))</value></set-header>'
+          '<cache-store-value key="partner-session-key" value="@(context.Variables["s"])" duration="60" />'
+          '<rate-limit-by-key calls="10" renewal-period="60" counter-key="partnerA-fixed-key" />'
+          f'<set-header name="X-Partner-Token"><value>{V["shorttok"]}</value></set-header>'
           "</inbound></policies>")
 ARM = {"value": [
     {"id": APIM + "/namedValues/nv-key", "properties": {"displayName": "partner-config", "value": V["namedkey"], "secret": False}},
@@ -88,15 +110,25 @@ ARM = {"value": [
     {"id": APIM + "/loggers/eh1", "properties": {"loggerType": "azureEventHub", "credentials": {
         "name": "hub1", "connectionString": f"Endpoint=sb://ns1.servicebus.windows.net/;SharedAccessKeyName=send;SharedAccessKey={V['account']}"}}},
     {"id": APIM + "/loggers/ai1", "properties": {"loggerType": "applicationInsights",
-                                                "credentials": {"instrumentationKey": "{{Logger-Credentials--0123}}"}}},
+                                                "credentials": {"instrumentationKey": "{{Logger-Credentials--" + secrets.token_hex(12) + "}}"}}},
     {"id": APIM + "/diagnostics/applicationinsights", "properties": {"loggerId": APIM + "/loggers/ai1", "frontend": {
-        "request": {"headers": ["Authorization", "User-Agent"], "body": {"bytes": 8192}},
+        "request": {"headers": ["Authorization", "User-Agent", "Ocp-Apim-Subscription-Key"], "body": {"bytes": 8192}},
         "response": {"headers": ["Ocp-Apim-Subscription-Key"], "body": {"bytes": 0},
-                     "dataMasking": {"headers": [{"value": "Ocp-Apim-Subscription-Key", "mode": "Hide"}]}}}}},
+                     "dataMasking": {"headers": [{"value": "Ocp-Apim-Subscription-Key", "mode": "Hide"}]}}},
+        "backend": {"response": {"headers": ["Set-Cookie", "Authorization"]}}}},
     {"id": APIM + "/certificates/c1", "properties": {"thumbprint": secrets.token_hex(20), "etag": secrets.token_hex(16),
                                                     "sha256": secrets.token_hex(32), "subject": "CN=api", "description": "A certificate"}},
     {"id": APIM + "/x/ref", "properties": {"settings": {"name": "DbConn", "value": "@Microsoft.KeyVault(SecretUri=https://kv1.vault.azure.net/secrets/db)"},
                                           "header": "Basic realm", "tenantId": "0f8fad5b-d9cb-469f-a165-70867728950e"}},
+    {"id": APIM + "/x/sp1", "keyCredentials": [{"key": CERT, "type": "AsymmetricX509Cert", "usage": "Verify"}]},
+    {"id": APIM + "/x/pk", "properties": {"privateKey": V["rawkey"]}},
+    {"id": APIM + "/x/query", "properties": {"query": '| extend password = extract(@"pw=(\\S+)", 1, CommandLine)',
+                                            "description": 'CommandLine has "Password=" or CommandLine has "pwd="'}},
+    {"id": APIM + "/x/slash", "properties": {"displayName": "partner-config-2", "value": V["slashkey"], "secret": False}},
+    {"id": APIM + "/x/path", "properties": {"displayName": "partner-path", "value": "/api/v1/orders/items", "secret": False}},
+    {"id": APIM + "/x/url", "properties": {"serviceUrl": f"https://fn2.azurewebsites.net/api/x?code={V['fnkey2']}&page=2",
+                                          "next": "https://x.example/list?state=" + rnd(40) + "&page=2"}},
+    {"id": APIM + "/x/conn", "properties": {"connectionString": f"Server=tcp:db1,1433;User ID=app;Password={V['dbpw']};Encrypt=True"}},
 ]}
 LOG = [{"TimeGenerated": "2026-12-11T09:00:00Z", "Url": "https://x.example/api", "Message": f"retry with Authorization: Bearer {V['jwt']}"},
        {"TimeGenerated": "2026-12-11T09:01:00Z", "Correlation": DECOY, "Message": "high-entropy in a log row is not a credential on its own"}]
@@ -151,19 +183,50 @@ check(f"a high-entropy key in a non-secret named value is found (got {rules('nam
 check(f"a value under a password name alone needs owner confirmation (got {rules('namedValues/nv-pass')})", rules("namedValues/nv-pass") == ["name-hint"])
 check("a word, a Key Vault reference and a documentation sample are not found",
       not F.get("namedValues/nv-region") and not F.get("namedValues/nv-vault") and not F.get("namedValues/nv-sample"))
-want = ["basic", "bearer", "high-entropy", "jwt", "key-prefix", "pem", "sas"]
-check(f"in a policy: a JWT, a Bearer token, a hex key under x-api-key, a Basic password, a SAS signature, a private key and a "
-      f"known key prefix; never the vault reference or the expression (got {rules('policies/policy')})", rules("policies/policy") == want)
+want = ["basic", "bearer", "high-entropy", "high-entropy", "jwt", "key-prefix", "name-hint", "pem", "sas"]
+check(f"in a policy: a JWT, a Bearer token, a hex key under x-api-key, a Basic password, a SAS signature, a private key, a "
+      f"known key prefix and a key in a backend URL; never the vault reference or the expression (got {rules('policies/policy')})", rules("policies/policy") == want)
 check("a policy finding says where in the policy", any("set-header[@name='Authorization']/value[1]" in p for _, p, _ in F["policies/policy"]))
 check(f"a backend: a Basic parameter and a function key, never the certificate thumbprint (got {rules('backends/be1')})",
       rules("backends/be1") == ["basic", "high-entropy"])
 check(f"a logger: the shared access key in its connection string, never its name; an instrumentation key by reference is not "
       f"(got {rules('loggers/eh1')}, {rules('loggers/ai1')})", rules("loggers/eh1") == ["connection-string"] and not F.get("loggers/ai1"))
-check(f"a diagnostic: the Authorization header logged and bodies logged; never a masked header or zero bytes "
-      f"(got {rules('diagnostics/applicationinsights')})", rules("diagnostics/applicationinsights") == ["logged-body", "logged-header"])
+check(f"a diagnostic: a request's credential headers logged are one place, bodies logged another; a response's Set-Cookie "
+      f"is logged-header and its Authorization the owner's to confirm; never a masked header or zero bytes "
+      f"(got {F.get('diagnostics/applicationinsights')})",
+      sorted(F.get("diagnostics/applicationinsights", [])) == sorted([
+          ("logged-header", "properties.frontend.request.headers (Authorization, Ocp-Apim-Subscription-Key)", None),
+          ("logged-body", "properties.frontend.request.body.bytes (8192 bytes)", None),
+          ("logged-header", "properties.backend.response.headers (Set-Cookie)", None),
+          ("logged-response-header", "properties.backend.response.headers (Authorization)", None)]))
+check("a scheme word before a reference, an expression, a cache entry's key and a counter key are not found; a short "
+      "literal under a credential header's name needs owner confirmation",
+      [p for r, p, _ in F["policies/policy"] if r == "name-hint"] == ["properties.value > set-header[@name='X-Partner-Token']/value[1]"])
 check("a thumbprint, an etag, a SHA-256, a GUID, an app setting's vault reference and 'Basic realm' are not found",
       not F.get("certificates/c1") and not F.get("x/ref"))
+check(f"a public certificate under a key's name is not found and is saved as it was; a private key with no PEM armour is "
+      f"found (got {rules('x/sp1')}, {rules('x/pk')})",
+      not F.get("x/sp1") and rules("x/pk") == ["high-entropy"] and CERT in open(os.path.join(OD, "apim_config.json")).read())
+check(f"a query that names a password is not found; a password in a connection string is (got {rules('x/query')}, {rules('x/conn')})",
+      not F.get("x/query") and rules("x/conn") == ["connection-string"])
+check(f"a key that opens with a slash is found; a path is not (got {rules('x/slash')}, {rules('x/path')})",
+      rules("x/slash") == ["high-entropy"] and not F.get("x/path"))
+check(f"a key in a URL's query string (?code=) is found, in a policy and in a setting; a random value under a parameter "
+      f"not named for a key is not (got {rules('x/url')}, {[r for r, p, _ in F['policies/policy'] if 'set-backend-service' in p]})",
+      rules("x/url") == ["high-entropy"] and [r for r, p, _ in F["policies/policy"] if "set-backend-service" in p] == ["high-entropy"])
+check("a read's kind is read as scripts write it: 'resource graph' and 'arm (reduced)' are configuration, a log query a log",
+      [cleartext.mode_of(k) for k in ("resource graph", "resource_graph", "arm (reduced: see the script)", "log_analytics", "log analytics")]
+      == ["config", "config", "config", "log", "log"])
 check("each length is the value's own length", all(l == len(V["jwt"]) for r, _, l in F["policies/policy"] if r == "jwt"))
+_sc = cleartext.Scan()
+_sc.xml('<!-- e.g. <base /> <set-header name="Authorization"><value>' + V["basic"] + '</value></set-header> -->\n'
+        '<policies><inbound><base /><check-header name="X-Partner" failed-check-httpcode="401"><value>Basic ' + V["basic"]
+        + '</value></check-header></inbound></policies>', ["properties", "value"], "/x/where")
+_paths = sorted(f["path"] for f in _sc.found)
+check(f"a match inside an XML comment is named as in the comment, and a <value> by the element that holds it (got {_paths})",
+      len(_paths) == 2 and any("comment[1] before <policies> > set-header[@name='Authorization']" in x for x in _paths)
+      and any(x.endswith("check-header[@name='X-Partner']/value") for x in _paths)
+      and not any("base[" in x for x in _paths))
 lside = json.load(open(os.path.join(OD, "clear-text", "apim_logs.clear-text.json")))
 check(f"a log row: a Bearer JWT is found, a high-entropy correlation id is not (got {[f['rule'] for f in lside['found']]})",
       [f["rule"] for f in lside["found"]] == ["jwt"] and lside["mode"] == "log"
@@ -270,6 +333,17 @@ conf = sorted(r["label"] for r in rows if r["kind"] == "clear-text" and r["class
 na = next(r["label"] for r in rows if r["kind"] == "clear-text" and r["class"] == "NOT ASSESSED")
 out_ = next(r["label"] for r in rows if r["kind"] == "clear-text" and r["class"] == "NOT IN SCOPE")
 n = len(conf)
+RULE = {i["label"]: i["rule"] for i in L["items"] if i["kind"] == "clear-text"}
+why = {r["label"]: " ".join(r.get("why") or []) + " " + " ".join(r.get("closes") or []) for r in rows if r["kind"] == "clear-text"}
+check("a logging setting that is CONFIRMED says it holds no value and no log was read, never that its working was not tested",
+      all("no log was read" in why[c] and "still works" not in why[c] for c in RULE if RULE[c] == "logged-header" and c in conf)
+      and any(RULE[c] == "logged-header" for c in conf))
+check("an owner item says which kind it is, and what its owner settles",
+      all("message bodies logged" in why[c] and "bodies carry a credential" in why[c] for c in RULE if RULE[c] == "logged-body"
+          and c in why)
+      and all("response header logged" in why[c] and "responses carry a credential" in why[c] for c in RULE
+              if RULE[c] == "logged-response-header" and c in why)
+      and any(RULE[c] == "logged-response-header" for c in why))
 for d in ("ir", "dm"):
     os.makedirs(os.path.join(der, d), exist_ok=True)
 VEX = [{"id": "V01", "vulnerabilities": ["CVE-2026-0001"], "product": "p", "status": "affected", "action_statement": "a", "assets": [conf[0]]}]
@@ -346,7 +420,8 @@ doc("readable in clear text, called exposed", f"{n} credentials readable in clea
 doc("compromised beside clear text", "The keys stored in clear text are compromised.", "never exposed or compromised")
 doc("the clear-text count passed off as the threat's exposure", f"{n} credentials were exposed.", f"of {n}")
 doc("a label that needs owner confirmation called readable in clear text", f"{na} is readable in clear text.", f"calls {na}")
-doc("the class named for the ones that need owner confirmation", "2 values are readable in clear text: they need owner confirmation.")
+n_na = sum(1 for r in rows if r["kind"] == "clear-text" and r["class"] == "NOT ASSESSED")
+doc("the class named for the ones that need owner confirmation", f"{n_na} values are readable in clear text: they need owner confirmation.")
 doc("a table row", f"| Set | Count |\n|---|---|\n| Readable in clear text | {n + 1} |", f"of {n + 1}")
 
 # ---- Part 4: the report and a full build ---------------------------------------------------------------------------
@@ -359,11 +434,16 @@ app = open(os.path.join(P, "appendix.md")).read()
 check(f"report writes the section into technical.md (got {rc}: {o.strip()[:160]})",
       rc == 0 and "## Clear-text credentials found while hunting" in tech and tech.count(cleartext.BEGIN) == 1)
 check("each CONFIRMED one is CRITICAL, readable in clear text, and its working was not tested; nothing else is CRITICAL",
-      tech.count("| CRITICAL |") == n and all(f"- {c}: readable in clear text at" in tech for c in conf)
+      tech.count("| CRITICAL |") == n
+      and all((f"- {c}: set to log" in tech) if RULE[c] in cleartext.LOGGING else (f"- {c}: readable in clear text at" in tech)
+              for c in conf)
+      and any(RULE[c] in cleartext.LOGGING for c in conf) and "the setting holds no value itself" in tech
       and "whether it still works was not tested" in tech)
 check("technical.md holds no object id and no value", "/subscriptions/" not in tech and not leaks(os.path.join(T, "none"), tech))
 check("the briefing's line is in 'Should you be concerned?', with the count, plain words and where to look",
-      brief.index(cleartext.BEGIN) < brief.index("## 3. Next") and f"{n} credentials are readable in clear text" in brief
+      brief.index(cleartext.BEGIN) < brief.index("## 3. Next") and f"{n} critical findings of passwords and keys readable in clear text" in brief and "no log was read" in brief
+      and "counts once for each" in brief and "logging setting" in brief and "items need their owner" in brief
+      and "replace it at its issuer first" in tech and "Threat: ." not in open(os.path.join(P, "scope.md")).read()
       and "Nobody tried them" in brief and "Clear-text credentials found while hunting" in brief)
 check("the appendix holds the object id of each, by label, and says it leaves out the values",
       all(c in app for c in conf) and APIM in app and "deliberately leaves out the values" in app)
