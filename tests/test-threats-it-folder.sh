@@ -11,7 +11,7 @@ run() { env -i PATH="$PATH" HOME="$H" THREATS_IT_ICLOUD_DOCS=0 THREATS_IT_ICLOUD
 refused() { # $1 label, rest: env assignments
   local label="$1"; shift
   local out; out="$(run "$@")"; local code=$?
-  if [ $code -ne 0 ] && printf '%s' "$out" | grep -qi "syncs to the cloud" && ! find "$H" -type d -name "2026-01-01-demo" | grep -q .; then ok "$label"
+  if [ $code -ne 0 ] && grep -qi <<<"$out" "syncs to the cloud" && ! find "$H" -type d -name "2026-01-01-demo" | grep -q .; then ok "$label"
   else bad "$label (exit $code: $out)"; fi
 }
 out="$(run)"; [ "$out" = "$H/threat-briefs/2026-01-01-demo" ] && [ -d "$out/.git" ] && ok "the default folder is ~/threat-briefs, outside Documents" || bad "default folder: $out"

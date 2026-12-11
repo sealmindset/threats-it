@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.19.1 -- 2026-12-11
+The help, the README and the overview give the version and say what 1.15.1 to 1.19.0 changed (owner, 2026-12-11: "Add
+the current version number into the help, update the help with all of the changes, and the README.md too").
+- `/threats-it help` opens with the version, that `/threats-it update` checks for a newer one, and where each
+  release's changes are listed. The README and the overview give the same line at the top.
+- The in-scope bullet adds the kernel rule (a listening port read on that machine) and the client rule (the program
+  started). New bullets: accounts and credentials count the same way (a directory read and a record tying them to
+  the threat, never a name, tag or role; enabled or holding a valid credential; exposed then stated, never counted),
+  and what the build refuses, with `dist/openvex.json` written only once every check has passed, the sentence check
+  a backstop, and that a project made before 1.19.0 is held to it once its `scripts/build.sh` is copied from the
+  template.
+- New bullet: every document is also a PDF, portrait where its tables fit, Letter landscape or 11x17 landscape where
+  one does not, never a cut-off column; Windows paths print as written (1.15.1, 1.15.2, 1.18.1).
+- "What it chose" names the CSIRT messages, as the command does; the ExtraHop bullet says RevealX 360 opens its
+  connection records only with Premium Investigation (1.18.0).
+- README and overview: `scope.md` lists identities, `dist/openvex.json` is written last, the README's opening says
+  only what is live and in scope is counted, and the overview's "What it will not do" names accounts and
+  credentials.
+- New `test-threats-it-help.sh`: the help, the README and the overview carry the version in `VERSION` and the same
+  table and bullets, and the newest CHANGELOG entry is that version.
+- Fixed: `test-install.sh` (and the folder and model tests) read a script's output with a here-string, not
+  `printf | grep -q`. Under `pipefail`, `grep -q` stops at its first match and `printf` died of SIGPIPE (exit 141)
+  on Linux, failing a check whose output was right, more often the longer the CHANGELOG the installer prints (in a
+  Linux container, 142 of 1000 runs with 1.19.0's CHANGELOG, 494 of 1000 with this one's; none with a here-string).
+
 ## 1.19.0 -- 2026-12-11
 
 The in-scope gate (owner, 2026-12-10: "/threats-it has reported assets and indicators that are not alive: hosts not

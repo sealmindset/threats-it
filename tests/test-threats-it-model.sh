@@ -164,7 +164,7 @@ say "each card it rests on is named with its verdict" grep -qF -- '- TM1 Floodin
 say "an answer the cards do not bear on reads as the model cannot say" grep -qF '**The model'"'"'s answer:** The model cannot say.' "$W"
 say "it says who it is for and that it is not a measurement" grep -qF 'For readers who are not technical.' "$W"
 say "a model with its beliefs answered passes the check" python3 -I "$K" "$rev"
-refuse() { local out; out="$(python3 -I "$K" "$rev" 2>&1)" && { echo "FAIL $1 (passed)"; fail=1; return; }; if printf '%s' "$out" | grep -qF "$2"; then echo "ok   $1"; else echo "FAIL $1: $out"; fail=1; fi; }
+refuse() { local out; out="$(python3 -I "$K" "$rev" 2>&1)" && { echo "FAIL $1 (passed)"; fail=1; return; }; if grep -qF <<<"$out" "$2"; then echo "ok   $1"; else echo "FAIL $1: $out"; fail=1; fi; }
 echo "edited by hand" >> "$W"
 refuse "the fourth document changed by hand is refused" "what-the-model-revealed.md is missing or is not what the model gives"
 belief "$rev/data/derived/beliefs/1.json" "It thinks for itself" "supported" ""; python3 -I "$B" "$rev" >/dev/null
@@ -174,7 +174,7 @@ refuse "a card that is not in the model is refused" "belief 1: rests on TM99, wh
 belief "$rev/data/derived/beliefs/1.json" "It thinks for itself" "true" "TM1"; python3 -I "$B" "$rev" >/dev/null
 refuse "an answer outside the four is refused" "belief 1: needs the belief, why, and a verdict from"
 printf '{"belief": "cut o' > "$rev/data/derived/beliefs/1.json"
-out="$(python3 -I "$B" "$rev" 2>&1)" && { echo "FAIL a belief file that was cut off is named"; fail=1; } || { printf '%s' "$out" | grep -q "beliefs/1.json is not valid JSON" && [ ! -e "$W" ] && echo "ok   a belief file that was cut off is named, and no document from before is left" || { echo "FAIL cut-off belief: $out"; fail=1; }; }
+out="$(python3 -I "$B" "$rev" 2>&1)" && { echo "FAIL a belief file that was cut off is named"; fail=1; } || { grep -q <<<"$out" "beliefs/1.json is not valid JSON" && [ ! -e "$W" ] && echo "ok   a belief file that was cut off is named, and no document from before is left" || { echo "FAIL cut-off belief: $out"; fail=1; }; }
 rm -r "$rev/data/derived/beliefs"; python3 -I "$B" "$rev" >/dev/null
 say "taking the beliefs away takes the document away, and the model still passes" sh -c "[ ! -e '$W' ] && python3 -I '$K' '$rev' >/dev/null"
 say "the model and the document it writes pass check_model.py" python3 -I "$T/scripts/check_model.py" "$split"
