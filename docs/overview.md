@@ -1,6 +1,6 @@
 # /threats-it — Does this new threat affect us? Answered with proof
 
-**/threats-it 1.21.3.** What each release changed: [CHANGELOG.md](../CHANGELOG.md). `/threats-it update` checks for a
+**/threats-it 1.22.0.** What each release changed: [CHANGELOG.md](../CHANGELOG.md). `/threats-it update` checks for a
 newer one.
 
 ---
@@ -28,6 +28,11 @@ briefing for leaders (the CEO page) and a technical companion for engineers.
   searched across every log workspace you can read, and the report says exactly which logs and how many days.
 - **Checking the network too**: when ExtraHop is set up, the same indicators are searched in its detections and
   devices, and the report counts how many of the detections in that window are assigned to no one.
+- **Checking for what the attack does**: indicators change by the hour, so for an attack that comes in through a web
+  server the skill also looks at what the server itself did: a shell or tool its web process started, what ran next,
+  files left behind, where it connected, and who sent the request. It gives a sorted list for people to decide
+  on and never says compromised itself. A clean result is never called clean when some servers send no process
+  logs.
 - **Correcting the news**: sources go stale fast ("not exploited" on Monday, on the government's exploited list on
   Tuesday). The skill checks each claim on the day and keeps a corrections table.
 - **Explaining how the attack works**: each attack becomes a step-by-step diagram, with the point where your
@@ -114,6 +119,14 @@ value runs to the next flag, so quotes are optional.
   run says so and the documents say "not searched", never "nothing found".
   `--no-ndr` leaves it out; `--ndr` runs only it. It is set up once, in `~/.claude/threats-it/extrahop.json` on your
   machine only; the README's Install section says how.
+- **Behaviours are hunted, not only indicators.** When the attack comes in through a web server, the run looks for
+  what it has to do there: a shell or tool started by the web server's worker process, directly or through the
+  compiler; what was run next; files left behind; where it connected; and who sent the request. Each is compared
+  with what that server did before the attack began, and the result is one sorted list of findings: evidence tied
+  to the threat for a person to read in the tenant now, then what is new as questions for the application's owner,
+  then what was seen before. The script never says compromised: a person does. No command line is read out of the
+  tenant. An empty result is never called clean: some attacks start no process at all, and a server with no process
+  logs was not looked at. `/threats-it --ir <project>` adds the hunt to an earlier project.
 - **Only what is live and in scope counts.** A host, server or indicator is counted as affected, exposed or contacted
   only when it is CONFIRMED: in an inventory the run read, running the version the threat names (read, never guessed
   from its name), seen within 7 days with the service running or listening; for an indicator, a connection to it that

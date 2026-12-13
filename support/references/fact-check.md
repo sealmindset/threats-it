@@ -118,6 +118,19 @@ Check claim by claim. Flag:
    value, a prefix, a suffix or a hash of one in any file or document; a claim that one still works or does not (it
    was never tried). Flag as medium: a place told without its element; a "none found" not limited to what the run
    read.
+19. Behaviour hunts (`references/behaviours.md`): read `behaviour-summary.json`, the findings and the saved reads beside
+   them in the newest `data/raw/tenant-*/` against what the documents say. Flag as high: a server called clean, not
+   compromised or not exploited on an empty result, where the summary's `limits` apply (a payload that starts no
+   process, a host with no worker telemetry, a step that failed, was partial or was not run); a server called
+   compromised, or counted, on a finding with no recorded answer from a person (the role that answered and the
+   date); a `STOP AND VERIFY` or `ASK THE OWNER` finding told as clean, as nothing found or as answered when no
+   answer is recorded; `SEEN BEFORE` told as the application's own or as safe; a finding the saved file does not
+   hold; a sender named when several requests were in flight and none had the threat's shape, the only request in
+   flight told as certain, or a proxy's address given as the sender; "hands-on" told as proof of a person; a status
+   code used to say the attack failed or worked; "the attack was run against us" from a request pattern any scanner
+   matches; a command line, or any part of one, in a document or a saved read. Flag as medium: a device or account
+   name outside the appendix; a derived indicator counted before the in-scope gate classified it, or added to
+   `ioc.json` from a finding its owner called the application's own.
 Be adversarial and specific; skip style. Output a severity-ordered list (high/medium/low): file:line, quoted claim,
 problem, evidence. End with "checked N claims, flagged M".
 ```
