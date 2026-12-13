@@ -4,15 +4,17 @@
 
 Built only from files the run already wrote. No search is run here and nothing is judged:
   - the newest data/raw/tenant-*/ folder: access.json and workspace_coverage.json (tenant_access.py), hunt-summary.json,
-    web-hunt-summary.json, exposure.json, sentinel-coverage.json, and each one's "failed_queries"
+    web-hunt-summary.json, behaviour-summary.json (hunt_behaviour.py: one row per query per workspace, "<step> (<pack>)"),
+    exposure.json, sentinel-coverage.json, and each one's "failed_queries"
   - every attack_ids.py output saved as data/raw/attack-ids*.json or data/curated/attack-ids*.json
   - the newest data/raw/ndr-*/ folder (extrahop.py): extrahop-access.json and extrahop-summary.json (the appliance), and
     revealx360-access.json and revealx360-summary.json (RevealX 360), one set of rows each; ExtraHop that was
     not set up reads "NOT ASSESSED (not set up: ...)", never missing
-The result is one of: "found something", "found nothing" (the search answered and held nothing), "FAILED (<status>)",
-or "NOT ASSESSED (<why>)". A search that failed, a workspace with no access and a partial answer never read "found
-nothing": whatever a file's "failed_queries" names replaces the row it covers. The access probes are in S0 of the
-companion, not here, unless one failed. The table carries no time, no account and no version.
+The result is one of: "found something", "found nothing" (the search answered and held nothing; a behaviour step
+with nothing to follow, because the step before it answered in full and held nothing, says so in brackets),
+"FAILED (<status>)", or "NOT ASSESSED (<why>)". A search that failed, a workspace with no access and a partial answer
+never read "found nothing": whatever a file's "failed_queries" names replaces the row it covers. The access probes
+are in S0 of the companion, not here, unless one failed. The table carries no time, no account and no version.
 
 The table is written into technical.md between these two lines, which mark where it goes (put them under S0):
   <!-- what ran: generated from the run's records, do not edit by hand -->
@@ -79,6 +81,14 @@ def rows(root):
         out["web tables (Usage)", ws] = result(s["web_tables_mb_30d"])
         for key, v in s["results"].items():
             out[WEB[key], ws] = result(v["rows"], v["status"])
+    for pack, p in read("behaviour-summary.json").get("packs", {}).items():   # its failed_queries use the same "<step> (<pack>)"
+        for ws, s in p["workspaces"].items():
+            for q, v in s["queries"].items():
+                out[f"{q} ({pack})", ws] = result(v["rows"], v["status"])
+            for q, why in s["not_run"].items():
+                out[f"{q} ({pack})", ws] = f"NOT ASSESSED (not run: {why})"
+            for q, why in s["nothing_to_follow"].items():   # the step it follows answered in full and held nothing
+                out[f"{q} ({pack})", ws] = f"found nothing ({why})"
     exp = read("exposure.json")
     for key, name in DIRECTORY.items() if exp else ():
         out[name, "Microsoft Graph"] = result(exp[key])
