@@ -31,7 +31,7 @@ SH
 chmod +x "$t/bin/pandoc"
 
 PATH="$t/bin:$PATH" python3 -I - "$TI" "$t" "$root" <<'PY' || fail=1
-import base64, contextlib, copy, datetime as dt, glob, hashlib, io, json, os, re, secrets, shutil, string, subprocess, sys
+import base64, contextlib, copy, datetime as dt, glob, hashlib, io, json, os, re, secrets, shutil, string, subprocess, sys, time
 TI, T, ROOT = sys.argv[1:4]
 S = os.path.join(TI, "scripts")
 sys.path.insert(0, S)
@@ -253,6 +253,273 @@ rc, o = tool("cleartext.py", "scrub", P)
 rc2, o2 = tool("cleartext.py", "check", P)
 check(f"scrub replaces it in place and writes its record; the check then passes (got {rc}, {rc2}: {o2.strip()[:160]})",
       rc == 0 and rc2 == 0 and not leaks(P, o + o2) and os.path.isfile(os.path.join(OLD, "clear-text", "old_read.clear-text.json")))
+
+# ---- Part 2b: command lines: never saved from a log; a password on one is a finding --------------------------------
+# No pattern set is complete, so from a log read a command line is never saved: only its length and the marker of each
+# credential the rule recognises in it. The rule records the finding. In a configuration read (a start-up command) only
+# the credential is replaced. No check below prints a saved line: a failure names the form, never what was saved.
+pw = lambda: rnd(11) + "!"
+CMARK = lambda line: f"[command line: {len(line)} chars; not saved]"
+FORMS = [  # (form, command line with {v} where the password goes)
+    ("net user <name> <password> /add", "net user svc_backup {v} /add"),
+    ("net1 user, a switch before the name", "net1 user /domain svc_x {v}"),
+    ("net.exe user, the password quoted", 'C:\\Windows\\System32\\net.exe user svc_y "{v}" /add'),
+    ("net use <device> <target> <password> /user:", "net use Z: \\\\srv1\\share {v} /user:corp\\svc"),
+    ("net use <target> <password>", "net use \\\\srv1\\ipc$ {v} /user:corp\\svc"),
+    ("net use <target> /user:<x> <password>", "net use \\\\fs01\\ipc$ /user:corp\\admin {v}"),
+    ("net use <target> /u:<x> <password>", "net use \\\\fs01\\c$ /u:corp\\admin {v}"),
+    ("sqlcmd -P", "sqlcmd -S db -U sa -P {v}"),
+    ("sqlcmd -P<password>, attached", "sqlcmd -S db -U sa -P{v}"),
+    ('sqlcmd -P"<password>", attached and quoted', 'sqlcmd -S db -U sa -P"{v}" -Q x'),
+    ("osql -P", "osql.exe -S db -U sa -P {v} -Q x"),
+    ("bcp -P", "bcp db.dbo.t out t.dat -S db -U sa -P {v} -c"),
+    ("psexec -p", "PsExec64.exe \\\\host1 -u corp\\adm -p {v} cmd.exe"),
+    ("paexec -p", "paexec \\\\host1 -u adm -p '{v}' cmd"),
+    ("plink -pw", "plink.exe -ssh root@10.0.0.5 -pw {v} uptime"),
+    ("pscp -pw", "pscp -pw {v} f.txt root@10.0.0.5:/tmp"),
+    ("schtasks /rp", "schtasks /create /tn t1 /tr c.exe /ru corp\\svc /rp {v}"),
+    ("schtasks /p", "schtasks.exe /query /s host1 /u corp\\adm /p {v}"),
+    ("cmdkey /pass:", "cmdkey /generic:host1 /user:adm /pass:{v}"),
+    ("wmic /password:, quoted", 'wmic /node:host1 /user:adm /password:"{v}" process list'),
+    ("mysql -p<password>", "mysql -u root -p{v} shop"),
+    ("mysqldump -p<password>", "mysqldump -h db -u root -p{v} shop"),
+    ("curl -u <user:password>", "curl -u admin:{v} https://x.example/y"),
+    ("curl -u<user:password>, attached", "curl -uadmin:{v} https://x.example/y"),
+    ("curl --user <user:password>", "curl.exe --user admin:{v} https://x.example/y"),
+    ("wget --proxy-user=<user:password>", "wget --proxy-user=admin:{v} https://x.example/f"),
+    ("--password <v>", "app.exe --password {v} --verbose"),
+    ("-Password <v>", "New-Thing -Name x -Password {v}"),
+    ("-AdminPassword, quoted", "Install.ps1 -AdminPassword '{v}' -Force"),
+    ("/password:<v>", "tool.exe /user:x /password:{v}"),
+    ("--passphrase <v>", "gpg --batch --passphrase {v} -d f.gpg"),
+    ("-secret <v>", "tool -secret {v}"),
+    ("-ClientSecret <v>", "Connect-Thing -ClientId abc -ClientSecret {v}"),
+    ("-apikey <v>", "x.exe -apikey {v}"),
+    ("--api-key <v>", "nuget push p.nupkg --api-key {v}"),
+    ("--token <v>", "agent.exe --token {v} --url https://x.example"),
+    ("-AccessKey <v>", "Set-Thing -AccessKey {v}"),
+    ("ConvertTo-SecureString <v> -AsPlainText", 'ConvertTo-SecureString "{v}" -AsPlainText -Force'),
+    ("ConvertTo-SecureString -AsPlainText -Force -String <v>", "ConvertTo-SecureString -AsPlainText -Force -String {v}"),
+    ("a password in a URL's user part", "git clone https://deploy:{v}@git.example/r.git"),
+]
+NOT = ["net user john /domain", "net user john *", "net user", "net user administrator /active:yes", "ssh -p 2222 host",
+       "mkdir -p /a/b", "netstat -p tcp", "sqlcmd -S db -E -p", "Set-ADUser x -PasswordNeverExpires $true",
+       "New-Thing -Password $cred", "New-Thing -Password (Get-Secret x)", "curl -u %USER% https://x",
+       "curl -X POST https://x/y -d @b.json", "app.exe --token-url https://x", "cmd /c dir /p", "tool -TokenType Bearer",
+       "tool --password-file f.txt", "dotnet user-secrets set k v", "net use Z: \\\\srv1\\share /persistent:no",
+       "net use * \\\\srv1\\share", "curl -u admin: https://x", "ConvertTo-SecureString $enc -Key $k",
+       "ConvertTo-SecureString 01000000d08c9ddf0115d1118c7a00c04fc297eb", "tool --password -", "wget -U a:b https://x",
+       "mysql -u root -p shop", "tool --token ''", "net user svc [clear-text: command-line, 12 chars, high entropy; not saved] /add",
+       'PsExec.exe \\\\h1 -s cmd /c "app.exe -p 8080"', "paexec \\\\h1 -p 22 cmd", "ffmpeg -i a.mp4 -pass 1 -f null x",
+       "x264 --pass 2 in.y4m", "app.exe --no-password x", "app.exe --no_token x", "app.exe --without-password x",
+       "app.exe --skip-token x", "app.exe --token ab", "sqlcmd -S db -E -P -Q x"]
+for i, (_, line) in enumerate(FORMS):
+    V[f"cmd{i}"] = pw()
+# a switch of any tool whose name ends in a credential word is a name hint only: its owner confirms
+HINT = {"--password <v>", "-Password <v>", "-AdminPassword, quoted", "/password:<v>", "--passphrase <v>", "-secret <v>",
+        "-ClientSecret <v>", "-apikey <v>", "--api-key <v>", "--token <v>", "-AccessKey <v>"}
+rule_of = lambda i: "name-hint" if FORMS[i][0] in HINT else "command-line"
+mark_of = lambda rule, v: cleartext.MARK.format(rule=rule, n=len(v), band=cleartext.band(v))
+inline = lambda i: FORMS[i][1].format(v=mark_of(rule_of(i), V[f"cmd{i}"]))  # a configuration read: the rest is kept
+CL = os.path.join(T, "cmdline")
+CD = os.path.join(CL, "data", "raw", "tenant-2026-12-12")
+ROWS = [{"Timestamp": "2026-12-12T09:00:00Z", "DeviceName": "dev-1", "ProcessCommandLine": line.format(v=V[f"cmd{i}"])}
+        for i, (_, line) in enumerate(FORMS)]
+ROWS += [{"Timestamp": "2026-12-12T09:00:00Z", "DeviceName": "dev-1", "ProcessCommandLine": line} for line in NOT]
+ROWS += [{"Timestamp": "2026-12-12T09:00:00Z", "Description": line.format(v=pw())} for _, line in FORMS]  # kept, so not in V
+# the forms an adversarial review found reaching the disk (1.21.4): the rule knows three; the line is never saved
+LEAKED = [  # (form, line with {u} a user, {h} a host and {v} the password, the rule that records it or None)
+    ("net use <target> /user:<x> <password>", "net use \\\\{h}\\ipc$ /user:corp\\{u} {v}", "command-line"),
+    ("sqlcmd -P<password>", "sqlcmd -S {h} -U {u} -P{v}", "command-line"),
+    ("curl -u<user:password>", "curl -u{u}:{v} https://{h}.example/y", "command-line"),
+    ("7z a -p<password>", "7z.exe a -p{v} out.7z C:\\Users\\{u}\\docs", None),
+    ("rar -hp<password>", "rar a -hp{v} out.rar \\\\{h}\\share", None),
+    ("reg add Winlogon DefaultPassword", 'reg add "HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon" /v '
+                                         "DefaultPassword /t REG_SZ /d {v} /f", None),
+    ("openssl -passout pass:", "openssl pkcs12 -export -in {u}.pem -out {h}.p12 -passout pass:{v}", None),
+    ("az login -p", "az login -u {u}@{h}.example -p {v}", None),
+    ("docker login -p", "docker login -u {u} -p {v} {h}.azurecr.io", None),
+    ("sshpass -p", "sshpass -p {v} ssh {u}@{h}", None),
+    ("winrs -p:", "winrs -r:{h} -u:{u} -p:{v} ipconfig", None),
+    ("dsadd -pwd", "dsadd user cn={u},dc=corp,dc=local -pwd {v}", None),
+    ("ConvertTo-SecureString, piped", "powershell -c \"'{v}' | ConvertTo-SecureString -AsPlainText -Force\"", None),
+    ("java -D...keyStorePassword=", "java -Djavax.net.ssl.keyStorePassword={v} -jar {h}.jar", None),
+    ("msbuild /p:DeployPassword=", "msbuild app.sln /p:DeployUser={u} /p:DeployPassword={v}", None),
+    ("a webhook URL whose path is the secret", "curl -X POST https://{h}.example/services/{v} -d @m.json", None),
+]
+LK = []
+for i, (_, line, _) in enumerate(LEAKED):
+    V[f"lk_v{i}"], V[f"lk_u{i}"], V[f"lk_h{i}"] = pw(), "u" + rnd(9), "h" + rnd(9)
+    LK.append(line.format(v=V[f"lk_v{i}"], u=V[f"lk_u{i}"], h=V[f"lk_h{i}"]))
+ROWS += [{"Timestamp": "2026-12-12T09:00:00Z", "DeviceName": "dev-1", "ProcessCommandLine": line} for line in LK]
+o_cl = io.StringIO()
+with contextlib.redirect_stdout(o_cl):
+    _common.save(CD, "proc_events", "log_analytics", {"workspace": "ws", "query": "DeviceProcessEvents | take 9"}, 200, copy.deepcopy(ROWS))
+    _common.save(CD, "proc_config", "rest", "x", 200, [{"CommandLine": FORMS[0][1].format(v=V["cmd0"])}])
+sv = json.load(open(os.path.join(CD, "proc_events.json")))["result"]
+cs = json.load(open(os.path.join(CD, "clear-text", "proc_events.clear-text.json")))
+byrow = {}
+for f in cs["found"]:
+    byrow.setdefault(int(f["path"][1:f["path"].index("]")]), []).append(f)
+for i, (form, line) in enumerate(FORMS):
+    f, v = byrow.get(i, []), V[f"cmd{i}"]
+    check(f"command line, {form}: from a log only the line's length and a {rule_of(i)} marker are saved; its record names "
+          f"the rule and the length (got {[(x['rule'], x['length'] == len(v)) for x in f]})",
+          sv[i]["ProcessCommandLine"] == CMARK(line.format(v=v)) + " " + mark_of(rule_of(i), v) and sv[i]["DeviceName"] == "dev-1"
+          and [(x["rule"], x["length"], x["path"]) for x in f] == [(rule_of(i), len(v), f"[{i}].ProcessCommandLine")])
+for line, v, kw in (("chrome.exe --type=renderer --service-request-channel-token={v} --field-trial-handle=1", secrets.token_hex(16),
+                     "a browser's --service-request-channel-token=<hex>"),
+                    ("docker build --secret {v} .", "id=x,src=path", "docker build --secret id=x,src=path")):
+    sc = cleartext.Scan("log")
+    got = sc.run([{"ProcessCommandLine": line.format(v=v)}])[0]["ProcessCommandLine"]
+    check(f"command line, {kw}: recorded as a name hint for its owner to confirm, never command-line "
+          f"(got {[f['rule'] for f in sc.found]})",
+          got == CMARK(line.format(v=v)) + " " + mark_of("name-hint", v) and [f["rule"] for f in sc.found] == ["name-hint"])
+o0 = len(FORMS)
+nf = [NOT[n - o0] for n in range(o0, o0 + len(NOT)) if byrow.get(n) or sv[n]["ProcessCommandLine"] != CMARK(NOT[n - o0])]
+check(f"not a password on a command line: no finding, and from a log only the line's length is saved "
+      f"(wrong for: {'; '.join(nf) or 'none'})", not nf)
+o1 = o0 + len(NOT)
+nd = [FORMS[n - o1][0] for n in range(o1, o1 + len(FORMS)) if byrow.get(n) or sv[n]["Description"] != ROWS[n]["Description"]]
+check(f"the same lines under a key that is not a command line (Description) are left alone (got {nd})", not nd)
+o2 = o1 + len(FORMS)
+for i, (form, line, rule) in enumerate(LEAKED):
+    f, v = byrow.get(o2 + i, []), V[f"lk_v{i}"]
+    check(f"command line found reaching the disk, {form}: none of its text is saved, only the marker form; "
+          f"{'its record names ' + rule if rule else 'the rule does not know it, so it has no record'} "
+          f"(got {[x['rule'] for x in f]})",
+          sv[o2 + i]["ProcessCommandLine"] == CMARK(LK[i]) + (" " + mark_of(rule, v) if rule else "")
+          and [x["rule"] for x in f] == ([rule] if rule else []))
+pc = json.load(open(os.path.join(CD, "proc_config.json")))["result"]
+check("in a configuration read, a password under a CommandLine key is replaced and the rest of the line kept",
+      pc[0]["CommandLine"] == inline(0))
+V["app_v"] = pw()
+AC = '/bin/sh -c "curl -u deploy:{v} https://x.example/warmup && node server.js"'
+SITE = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg/providers/Microsoft.Web/sites/app1"
+with contextlib.redirect_stdout(io.StringIO()):
+    _common.save(CD, "site_config", "arm", "x", 200, {"id": SITE, "properties": {"siteConfig": {"appCommandLine": AC.format(v=V["app_v"])}}})
+sc_ = json.load(open(os.path.join(CD, "site_config.json")))["result"]
+scs = json.load(open(os.path.join(CD, "clear-text", "site_config.clear-text.json")))
+check(f"a configured start-up command (appCommandLine) keeps its text, and only its recognised credential is replaced "
+      f"(got {[x['rule'] for x in scs['found']]})",
+      sc_["properties"]["siteConfig"]["appCommandLine"] == AC.format(v=mark_of("command-line", V["app_v"]))
+      and [(x["rule"], x["length"]) for x in scs["found"]] == [("command-line", len(V["app_v"]))])
+check(f"no saved read, record or printed line holds a password, a user or a host of a command line, a prefix, a suffix "
+      f"or a hash of one (got {leaks(CL, o_cl.getvalue())[:4]})", not leaks(CL, o_cl.getvalue()))
+sc2 = cleartext.Scan("log")
+again = sc2.run(copy.deepcopy(sv))
+sc3 = cleartext.Scan("config")
+again3 = sc3.run(copy.deepcopy(sc_))
+check("a line saved in the marker form, scanned again, is left as it is and records nothing (log and configuration)",
+      again == sv and not sc2.found and not sc2.lines and again3 == sc_ and not sc3.found and not sc3.lines)
+V["after_mark"] = pw()
+tail = f"[command line: 13 chars; not saved] {mark_of('command-line', pw())} net user a {V['after_mark']}"
+sc4 = cleartext.Scan("log")
+got4 = sc4.run([{"ProcessCommandLine": tail}])[0]["ProcessCommandLine"]
+check(f"a line that only starts with the marker form and goes on is not saved already: it is replaced again and its "
+      f"credential recorded (got {[(f['rule'], f['length']) for f in sc4.found]}, {len(sc4.lines)} lines)",
+      got4 == CMARK(tail) + " " + mark_of("command-line", V["after_mark"]) and len(sc4.lines) == 1
+      and [(f["rule"], f["length"]) for f in sc4.found] == [("command-line", len(V["after_mark"]))])
+for line, kw in (("app.exe --password={v}", "--password=<v>"), ("wget --http-password={v} https://x.example/f", "--http-password=<v>")):
+    v = pw()
+    sc = cleartext.Scan("log")
+    got = sc.run([{"ProcessCommandLine": line.format(v=v)}])[0]["ProcessCommandLine"]
+    check(f"command line, {kw}: recorded as the connection string pattern it already was (got {[f['rule'] for f in sc.found]})",
+          got == CMARK(line.format(v=v)) + " " + mark_of("connection-string", v) and [f["rule"] for f in sc.found] == ["connection-string"])
+# the three lines an independent review found saved whole (1.21.4): in a log read, and nested in a derived record
+R3 = ["net user svc_backup {v} /add", "sqlcmd -S db -U sa -P {v}", "curl -u admin:{v} https://x/y"]
+R3V = [rnd(7) + "!" + rnd(2), rnd(10) + "!", rnd(13)]
+for k, v in enumerate(R3V):
+    V[f"r3_{k}"] = v
+R3W = [CMARK(l.format(v=v)) + " " + mark_of("command-line", v) for l, v in zip(R3, R3V)]
+with contextlib.redirect_stdout(io.StringIO()):
+    _common.save(CD, "r3_log", "log_analytics", {"workspace": "ws", "query": "q"}, 200,
+                 [{"ProcessCommandLine": l.format(v=v)} for l, v in zip(R3, R3V)])
+    _common.save(CD, "r3_trees", "derived", "x", 200, [{"tree": 1, "processes": [{"pid": 7, "command_line": l.format(v=v)}]}
+                                                      for l, v in zip(R3, R3V)])
+r3l = [r["ProcessCommandLine"] for r in json.load(open(os.path.join(CD, "r3_log.json")))["result"]]
+r3t = [t["processes"][0]["command_line"] for t in json.load(open(os.path.join(CD, "r3_trees.json")))["result"]]
+check("the three lines found saved whole (net user, sqlcmd -P, curl -u): a ProcessCommandLine column keeps the marker form only",
+      r3l == R3W)
+check("and so does a command_line nested in a derived record", r3t == R3W)
+check("no file holds one of the three", not leaks(CL))
+before = {p: open(p, "rb").read() for p, _ in every_file(CL)}
+rc, o = tool("cleartext.py", "check", CL)
+rc2, o2 = tool("cleartext.py", "scrub", CL)
+check(f"cleartext.py check passes on what save() wrote, and scrub changes nothing in it (got {rc}, {rc2}: {o.strip()[:160]})",
+      rc == 0 and rc2 == 0 and before == {p: open(p, "rb").read() for p, _ in every_file(CL)})
+CW = os.path.join(T, "cmdwhole")
+RAW = os.path.join(CW, "data", "raw", "tenant-2026-12-12")
+os.makedirs(RAW)
+json.dump({"name": "proc", "kind": "log_analytics", "request": "q", "run_at": "2026-12-12T09:00:00+00:00", "http_status": 200,
+           "result": [{"DeviceName": "dev-1", "ProcessCommandLine": "cmd /c whoami"}]}, open(os.path.join(RAW, "proc.json"), "w"))
+rc, o = tool("cleartext.py", "check", CW)
+check(f"cleartext.py check fails a log read holding a command line whole, with no credential in it: it names the file, the "
+      f"element and the length, never the text, and says to scrub (got {rc})",
+      rc == 1 and "proc.json: [0].ProcessCommandLine: a command line, 13 chars" in o and "whoami" not in o and "scrub" in o)
+rc, o = tool("cleartext.py", "scrub", CW)
+rc2, o2 = tool("cleartext.py", "check", CW)
+check(f"scrub replaces it, and the check then passes (got {rc}, {rc2}: {o2.strip()[:160]})",
+      rc == 0 and rc2 == 0 and json.load(open(os.path.join(RAW, "proc.json")))["result"][0]["ProcessCommandLine"]
+      == "[command line: 13 chars; not saved]")
+CK = os.path.join(T, "cmdcheck")
+os.makedirs(os.path.join(CK, "data", "raw", "tenant-2026-12-12"))
+os.makedirs(os.path.join(CK, "data", "derived"))
+json.dump({"name": "proc", "kind": "log_analytics", "request": "q", "run_at": "2026-12-12T09:00:00+00:00", "http_status": 200,
+           "result": [{"ProcessCommandLine": R3[0].format(v=R3V[0])}]},
+          open(os.path.join(CK, "data", "raw", "tenant-2026-12-12", "proc.json"), "w"))
+json.dump({"trees": [{"processes": [{"command_line": R3[0].format(v=R3V[0])}]}]}, open(os.path.join(CK, "data", "derived", "trees.json"), "w"))
+rc, o = tool("cleartext.py", "check", CK)
+check(f"cleartext.py check fails a saved read and a derived file still holding a password on a command line, names the "
+      f"rule and the length, and never prints the value (got {rc})",
+      rc == 1 and "proc.json" in o and "trees.json" in o and o.count(f"command-line, {len(R3V[0])} chars") == 2
+      and not leaks(os.path.join(T, "none"), o))
+CD = os.path.join(T, "cmdderived")
+os.makedirs(os.path.join(CD, "data", "derived"))
+json.dump({"trees": [{"processes": [{"command_line": "cmd /c whoami"}]}]}, open(os.path.join(CD, "data", "derived", "trees.json"), "w"))
+rc, o = tool("cleartext.py", "check", CD)
+check(f"cleartext.py check fails a derived file holding a command line whole, with no credential in it (got {rc})",
+      rc == 1 and "trees.json: trees[0].processes[0].command_line: a command line, 13 chars" in o and "whoami" not in o)
+check("command-line is a rule the gate knows, with words for the reports",
+      "command-line" in cleartext.PATTERN_RULES and cleartext.WHAT.get("command-line") == "a password given on a command line")
+# bounded work: a long line of a tool's name, or of URL-like text, over and over is scanned in linear time ("a." is
+# the one a URL's scheme run made quadratic: 1.46 s on 32 KB)
+for unit in ("curl ", "psexec ", "net user a ", "ConvertTo-SecureString ", "http://a ", "a:b@", "a."):
+    big = unit * (200_000 // len(unit))
+    t0 = time.perf_counter()
+    cleartext.Scan("log").run([{"ProcessCommandLine": big}])
+    took = time.perf_counter() - t0
+    print(f"     (200 KB of {unit.strip()!r}: {took:.3f} s)")
+    check(f"200 KB of repeated {unit.strip()!r} under ProcessCommandLine is scanned in under 1 second (took {took:.2f} s)", took < 1.0)
+# a password typed on a command line is in a process log, not a stored value: the two counts say so, apart
+COVL = {"reads": 3, "values": 9, "config_reads": 2, "log_reads": 1, "from": "2026-12-12T00:00:00Z", "to": "2026-12-12T00:00:00Z"}
+
+
+def confirmed(*rules):
+    rows = [{"id": f"o{k}|p{k}|{r}", "label": f"CT-{k:03d}", "class": "CONFIRMED"} for k, r in enumerate(rules, 1)]
+    return rows, {w["id"]: {"rule": r, "object": f"o{k}", "path": f"p{k}", "place": "x", "length": 9, "entropy_band": "high",
+                            "location": {}, "present": {}} for k, (w, r) in enumerate(zip(rows, rules), 1)}
+
+
+LOGT = ("(a setting set to send a credential-bearing header to a log holds no value itself, and sends one only when a "
+        "call carries it; no log was read, so whether one was written is not known)")
+LOGB = ("1 is a logging setting set to write one into a log as plain text whenever a call carries one (the setting holds "
+        "no value, and no log was read, so whether one was written is not known).")
+STORED = "1 is a value stored as plain text rather than locked in a secrets vault"
+for rules, tech_s, brief_s, what in (
+        (("high-entropy", "logged-header", "command-line"),
+         f"Of the 3 CONFIRMED, 1 are stored values, 1 was typed on a command line (the process log holds the command), and 1 "
+         f"are logging settings {LOGT}.", f"Of them, {STORED}, 1 was typed on a command line and recorded in a process log, "
+         f"and {LOGB}", "one stored value, one logging setting and one typed on a command line: each counted apart"),
+        (("command-line", "command-line"),
+         f"Of the 2 CONFIRMED, 0 are stored values, 2 were typed on a command line (the process log holds the command), and "
+         f"0 are logging settings {LOGT}.", "Of them, 2 were typed on a command line and recorded in a process log.",
+         "two typed on a command line: were"),
+        (("high-entropy", "logged-header"), f"Of the 2 CONFIRMED, 1 are stored values and 1 are logging settings {LOGT}.",
+         f"Of them, {STORED}, and {LOGB}", "no command-line item: the sentences read exactly as before")):
+    rows_, items_ = confirmed(*rules)
+    t_, b_ = cleartext.technical(rows_, items_, COVL), cleartext.briefing(rows_, COVL, items_)
+    check(f"the counts, {what}", tech_s in t_ and brief_s in b_)
 
 # ---- Part 3: the gate's clear-text set -----------------------------------------------------------------------------
 now = dt.datetime.fromisoformat(side["read_at"])

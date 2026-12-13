@@ -17,6 +17,7 @@ prefix, a suffix or a hash of it, and nothing of it is printed. Nothing found is
 opens no connection, and reads no log for header values (logging is settled from the logging configuration).
 """
 import base64
+import bisect
 import collections
 import datetime as dt
 import glob
@@ -28,7 +29,8 @@ import subprocess
 import sys
 
 # Pattern rules: a pattern matched at a place the run read. A CONFIRMED finding needs one of these.
-PATTERN_RULES = ("pem", "jwt", "key-prefix", "connection-string", "sas", "basic", "bearer", "high-entropy", "logged-header")
+PATTERN_RULES = ("pem", "jwt", "key-prefix", "connection-string", "sas", "basic", "bearer", "high-entropy", "logged-header",
+                 "command-line")
 # Never critical on their own: the owner confirms (never by trying the value)
 OWNER_RULES = ("name-hint", "logged-body", "logged-response-header")
 LOGGING = ("logged-header", "logged-body", "logged-response-header")  # a setting set to send values to a log: no value here
@@ -40,10 +42,14 @@ WHAT = {"pem": "a private key block", "jwt": "a signed token (JWT)", "key-prefix
         "high-entropy": "a high-entropy key (base64 or hex, 32+ characters) in a credential setting",
         "logged-header": "a credential-bearing header logged, unmasked", "name-hint": "a value under a credential name only",
         "logged-body": "request or response bodies logged",
-        "logged-response-header": "a response header named for a credential, logged unmasked"}
+        "logged-response-header": "a response header named for a credential, logged unmasked",
+        "command-line": "a password given on a command line"}
 MARK = "[clear-text: {rule}, {n} chars, {band} entropy; not saved]"
 PREFIX_MARK = "[prefix of a credential: not saved]"
 MARK_RX = re.compile(r"\[clear-text: [a-z-]+, \d+ chars, [a-z]+ entropy; not saved\]|\[prefix of a credential: not saved\]")
+CMD_MARK = "[command line: {n} chars; not saved]"  # a command line from a log: its length, then a marker per credential
+CMD_SAVED = re.compile(r"\[command line: \d+ chars; not saved\]"
+                       r"(?: \[clear-text: [a-z-]+, \d+ chars, [a-z]+ entropy; not saved\])*")
 # Reads of configuration; everything else (log tables, network detections) is a log, where only strong patterns count
 CONFIG_KINDS = {"arm", "graph", "resource_graph", "auditgithub", "probe", "config", "rest"}
 SOURCE = {"arm": "Azure Resource Manager", "graph": "Microsoft Graph", "resource_graph": "Azure Resource Graph",
@@ -203,6 +209,64 @@ def strong(s):
     return hits
 
 
+# A password given as an argument, in a command line. It decides only whether a FINDING is recorded: from a log a
+# command line is never saved (Scan.leaf), since no pattern set is complete. The value: quoted, or one word. A tool's
+# switch counts only after that tool's name in the same command (not past &, |, ; or a new line), and at most 512
+# characters after it, so a long line is scanned in linear time.
+_V = r"(\"[^\"]*\"|'[^']*'|[^\s\"']+)"
+_TOOL = r"(?i)(?<![\w.-])(?:{})(?:\.exe)?[\"']?\s(?:[^&|;\n]{{0,512}}?\s)?{}"
+CMDLINE = (
+    re.compile(r"(?i)(?<![\w.-])net1?(?:\.exe)?[\"']?\s+user\s+(?:/\S+\s+)*(?:\"[^\"]*\"|[^\s/\"]\S*)\s+(?![/-])" + _V),
+    # net use <target> [/user:x] <password> [/user:x]: the password on either side of the user switch
+    re.compile(r"(?i)(?<![\w.-])net1?(?:\.exe)?[\"']?\s+use\s+(?:/\S+\s+)*(?:(?:[a-z]:|\*)\s+)?"
+               r"(?:\"\\\\[^\"]*\"|\\\\\S+|https?://\S+)\s+(?:/\S+\s+)*(?![/-])" + _V),
+    re.compile(_TOOL.format("sqlcmd|osql|bcp", r"(?-i:-P)\s*(?!-)") + _V),  # -P x, -Px, -P"x"; -p (lower case) is not one
+    re.compile(_TOOL.format("psexec|psexec64|paexec", r"-p\s+(?![\"']?\d{1,5}[\"']?(?:\s|$))") + _V),  # -p 8080 is a port
+    re.compile(_TOOL.format("plink|pscp|psftp|putty", r"-pw\s+") + _V),
+    re.compile(_TOOL.format("schtasks", r"/r?p\s+(?!/)") + _V),
+    re.compile(_TOOL.format("cmdkey", r"/pass(?:word)?:") + _V),
+    re.compile(_TOOL.format("wmic", r"/password:") + _V),
+    re.compile(_TOOL.format("mysql|mysqldump|mysqladmin", r"(?-i:-p)(?=\S)") + _V),  # `-p db` asks; db is the database
+    # user:password, the password alone (curl splits at the first colon); -u x:y or -ux:y; wget's -U is a user agent
+    re.compile(_TOOL.format("curl|wget", r"(?:(?-i:-u)\s*|--(?:proxy-)?user(?:\s+|=))")
+               + r"(?:\"[^\":]*:([^\"]*)\"|'[^':]*:([^']*)'|[^\s\"':]*:([^\s\"']+))"),
+    # only with -AsPlainText: without it the string is already encrypted (DPAPI), not a password
+    re.compile(r"(?i)\bConvertTo-SecureString\b(?=[^|;\n]{0,512}-AsPlainText)(?:\s+-(?:AsPlainText|Force)\b)*\s+"
+               r"(?:-String\s+)?(?![-/])" + _V),
+    # scheme://user:password@host. The scheme is at most 32 characters: unbounded, `a.a.a.` was quadratic (each dot
+    # starts a word); the user stops at the first colon, and the password at the next slash, which every :// has
+    re.compile(r"(?i)\b[a-z][a-z0-9+.-]{0,31}://[^\s:/@\"']*:([^\s/\"']+)@"),
+)
+# Any tool: a switch whose name ends in a credential word (--password, -AdminPassword, -ClientSecret, --api-key), never
+# --password-file, -TokenType or --no-password. Its name is all that says it holds one (a browser's channel token,
+# docker's `--secret id=x,src=path`), so it is a name hint, for its owner to confirm, and never one of 1 or 2
+# characters. A /switch takes its value after : or = (`/secret x` is a path)
+NAMED_SWITCH = re.compile(r"(?i)(?<=[\s\"'])(?:--?|/(?=[\w-]+[=:]))(?!-|no[-_]|without-|skip-)[\w-]*?(?:password|passwd|"
+                          r"passphrase|secret|api[-_]?key|token|access[-_]?key)(?:\s*[=:]\s*|\s+(?![-/]))" + _V)
+
+
+def command_line(s):
+    """[(rule, start, end)], in order: a password given on a command line. Only for a value under a command-line key:
+    anywhere else `-p x` or `/p x` is a port, a path or a flag far more often than a password. A tool's own switch is
+    command-line; a switch known only by its name is name-hint, and a tool's own form is found first."""
+    hits, starts = [], []  # in order of start, never overlapping: each new one is checked against its two neighbours
+    for rule, rx in [("command-line", rx) for rx in CMDLINE] + [("name-hint", NAMED_SWITCH)]:
+        for m in rx.finditer(s):
+            a, b = m.span(m.lastindex)
+            c = m.group(m.lastindex)
+            if c[:1] in "\"'" and len(c) >= 2 and c[-1:] == c[:1]:
+                a, b, c = a + 1, b - 1, c[1:-1]
+            # a variable or an expression ($x, %X%, (Get-Secret), @file, {..}, <..>) is not the password itself
+            if b <= a or c[:1] in "$%(@{<" or c.lower() in BOOLS or not literal(c) or (rule == "name-hint" and len(c) < 3):
+                continue
+            i = bisect.bisect(starts, a)
+            if (i and hits[i - 1][2] > a) or (i < len(hits) and hits[i][1] < b):
+                continue
+            starts.insert(i, a)
+            hits.insert(i, (rule, a, b))
+    return hits
+
+
 REF_SPAN = re.compile(r"\{\{[^{}]*\}\}|@Microsoft\.KeyVault\([^)]*\)", re.I)
 
 
@@ -271,10 +335,11 @@ def path_str(path):
 
 class Scan:
     """Classify every value of a read in memory, and return it with each credential replaced. self.found holds,
-    per credential: object id, element path, rule, length and entropy band; never the value."""
+    per credential: object id, element path, rule, length and entropy band; never the value. self.lines holds, per
+    command line in a log that was not saved: element path and length (a command line is not a credential)."""
 
     def __init__(self, mode="config"):
-        self.mode, self.found, self.objects, self.values = mode, [], set(), 0
+        self.mode, self.found, self.objects, self.values, self.lines = mode, [], set(), 0, []
 
     def run(self, x, root=None, prefix=()):
         self.objects.add(root)
@@ -319,7 +384,21 @@ class Scan:
         self.values += 1
         if self.mode == "config" and re.match(r"\s*<[A-Za-z!?]", s) and re.search(r"</?[A-Za-z][\w-]*[\s/>]", s):
             return self.xml(s, path, oid)
+        cmd = key is not None and norm(key).endswith("commandline")
+        if cmd and self.mode == "log" and (not s or CMD_SAVED.fullmatch(s)):
+            return s  # empty, or saved already as below: scrub and check change nothing
         hits = [(r, a, b, None) for r, a, b in strong(s)]
+        if cmd:  # in a log too: a typed password is no correlation id
+            hits += [(r, a, b, None) for r, a, b in command_line(s) if not any(a < y and x < b for _, x, y, _ in hits)]
+        if cmd and self.mode == "log":
+            # No pattern set is complete (7z -p, reg add /d, a webhook's path...): from a log a command line is never
+            # saved, only its length and the marker of each credential recognised in it. A configured start-up command
+            # is configuration, and keeps its text less its credentials (below).
+            n = len(self.found)
+            self.redact(s, hits, path, oid, rebuild=False)
+            self.lines.append((path_str(path), len(s)))
+            return " ".join([CMD_MARK.format(n=len(s))]
+                            + [MARK.format(rule=f["rule"], n=f["length"], band=f["entropy_band"]) for f in self.found[n:]])
         if self.mode == "config":
             h, slot = self.slot(key, anc, pair)
             skip = bool(key) and bool(NO_ENTROPY.search(norm(key)))
@@ -402,7 +481,8 @@ class Scan:
                 hits.append((r, a, b, where(a)))
         return self.redact(s, hits, path, oid)
 
-    def redact(self, s, hits, path, oid):
+    def redact(self, s, hits, path, oid, rebuild=True):
+        """Record each hit, and return s with each replaced (rebuild=False: record only, for a line not saved)."""
         if not hits:
             return s
         base = path_str(path)
@@ -413,6 +493,8 @@ class Scan:
             seen[r, xp] += 1
             p = base + (f" > {xp}" if xp else "") + (f" ({seen[r, xp]} of {many[r, xp]})" if many[r, xp] > 1 else "")
             self.found.append({"object": oid, "path": p, "rule": r, "length": b - a, "entropy_band": band(s[a:b])})
+        if not rebuild:
+            return s
         for r, a, b, xp in sorted(hits, key=lambda h: -h[1]):
             s = s[:a] + MARK.format(rule=r, n=b - a, band=band(s[a:b])) + s[b:]
         return s
@@ -666,9 +748,12 @@ def technical(rows, items, cov):
     ci = [items.get(r["id"], {}) for r in rows if r["class"] == "CONFIRMED"]
     if ci:
         lg = sum(1 for i in ci if i.get("rule") in LOGGING)
-        out += [f"Of the {len(ci)} CONFIRMED, {len(ci) - lg} are stored values and {lg} are logging settings (a setting "
-                "set to send a credential-bearing header to a log holds no value itself, and sends one only when a call "
-                "carries it; no log was read, so whether one was written is not known). They sit at "
+        k = sum(1 for i in ci if i.get("rule") == "command-line")  # in a process log: not stored, and not a setting
+        typed = (f", {k} {'was' if k == 1 else 'were'} typed on a command line (the process log holds the command),"
+                 if k else "")
+        out += [f"Of the {len(ci)} CONFIRMED, {len(ci) - lg - k} are stored values{typed} and {lg} are logging settings "
+                "(a setting set to send a credential-bearing header to a log holds no value itself, and sends one only when "
+                "a call carries it; no log was read, so whether one was written is not known). They sit at "
                 f"{len({(i.get('object'), i.get('path')) for i in ci})} places: one element of one object is a place, and "
                 "each rule matched there is an item.", ""]
     if not rows:
@@ -715,14 +800,19 @@ def briefing(rows, cov, items=None):
         it = [(items or {}).get(r["id"], {}) for r in rows if r["class"] == "CONFIRMED"]
         c = n["CONFIRMED"]
         logged = sum(1 for i in it if i.get("rule") in LOGGING)
+        k = sum(1 for i in it if i.get("rule") == "command-line")
+        stored = c - logged - k
         places = len({(i.get("object"), i.get("path")) for i in it}) if items else c
+        parts = [x for x in (
+            f"{stored} {'is a value' if stored == 1 else 'are values'} stored as plain text rather than locked in a secrets "
+            "vault" if stored else "",
+            f"{k} {'was' if k == 1 else 'were'} typed on a command line and recorded in a process log" if k else "",
+            f"{logged} {'is a logging setting' if logged == 1 else 'are logging settings'} set to write one into a log as "
+            "plain text whenever a call carries one (the setting holds no value, and no log was read, so whether one was "
+            "written is not known)" if logged else "") if x]
         s = (f"**Passwords and keys readable in clear text:** {c} critical {'finding' if c == 1 else 'findings'} of passwords "
-             "and keys readable in clear text, from what this run read. Of them, " + ", and ".join(x for x in (
-                 f"{c - logged} {'is a value' if c - logged == 1 else 'are values'} stored as plain text rather than locked in "
-                 "a secrets vault" if c - logged else "",
-                 f"{logged} {'is a logging setting' if logged == 1 else 'are logging settings'} set to write one into a log as "
-                 "plain text whenever a call carries one (the setting holds no value, and no log was read, so whether one was "
-                 "written is not known)" if logged else "") if x) + ". "
+             "and keys readable in clear text, from what this run read. Of them, "
+             + ", ".join(parts[:-1]) + (", and " if len(parts) > 1 else "") + parts[-1] + ". "
              + (f"They sit at {places} places{' (some places hold more than one)' if places < c else ''}, and a credential "
                 "copied to several places counts once for each. " if c > 1 else "")
              + "Each is a critical finding of its own, separate from this threat. Nobody tried them to see whether they "
@@ -819,11 +909,12 @@ def saved_reads(project):
 
 
 def check(project):
-    hits = []
+    hits, whole = [], []
     for p, rec in saved_reads(project):
         _, sc = scan_read(rec)
         hits += [f"{os.path.relpath(p, project)}: {f['path']}: {f['rule']}, {f['length']} chars" for f in sc.found
                  if f.get("length") is not None]  # a logging setting holds no value: nothing of it can be in the read
+        whole += [f"{os.path.relpath(p, project)}: {w}: a command line, {n} chars" for w, n in sc.lines]
     for p in sorted(glob.glob(os.path.join(project, "data", "raw", "**", "clear-text", "*.json"), recursive=True)) + \
             sorted(glob.glob(os.path.join(project, "data", "derived", "**", "*.json"), recursive=True)):
         try:
@@ -833,6 +924,7 @@ def check(project):
         sc = Scan("log")
         sc.run(obj)
         hits += [f"{os.path.relpath(p, project)}: {f['path']}: {f['rule']}, {f['length']} chars" for f in sc.found]
+        whole += [f"{os.path.relpath(p, project)}: {w}: a command line, {n} chars" for w, n in sc.lines]
     for d in [f"{x}.md" for x in DOCS] + [os.path.join("dist", "openvex.json")]:
         p = os.path.join(project, d)
         if not os.path.isfile(p):
@@ -840,10 +932,16 @@ def check(project):
         with open(p, encoding="utf-8") as f:
             for i, line in enumerate(f, 1):
                 hits += [f"{d}:{i}: {r}, {b - a} chars" for r, a, b in strong(line)]
+    if whole:
+        print("cleartext check: FAILED: a command line is saved whole in a log read or a derived file (references/clear-text.md): from a "
+              "log only its length and the marker of each credential found in it are kept. Never its text here: where it "
+              "is and its length. Run cleartext.py scrub on the reads, and write a derived file again with the script "
+              "that made it:\n  " + "\n  ".join(whole))
     if hits:
         print("cleartext check: FAILED: a credential value is in a file of the run (references/clear-text.md). Never the "
               "value here: where it is, its rule and its length. Run cleartext.py scrub on the reads, and rewrite what "
               "copied it:\n  " + "\n  ".join(hits))
+    if hits or whole:
         return 1
     print("cleartext check passed: no saved read, derived file or published document holds a credential value")
     return 0
