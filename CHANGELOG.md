@@ -1,5 +1,56 @@
 # Changelog
 
+## 1.22.0 -- 2026-12-13
+Rob, with an incident responder's public checklist for CVE-2026-142748 (NemesIIS): "reverse engineer this to be added
+to this skill to be able to the threat hunt at least as one of many tactics and techniques to be used to positively
+identify". The hunt searched for an attacker's addresses, hashes and file names. Nothing looked for what the attack
+has to do on the server, which changes far less than its indicators do.
+
+- `hunt_behaviour.py` runs behaviour hunts, asked for in `ioc.json` under `behaviours` when an attack chain calls for
+  one (`references/behaviours.md`). The first technique is `web-server-shell`, a web server's worker process starting
+  a shell. It looks for the feed's request shape in the IIS log; what a worker (`w3wp.exe`) started as parent or
+  grandparent and two levels further, compiles left out; the app pool and the account by SID; the kinds of command
+  run; files written and public connections made under the worker; the requests in flight the first time each new
+  thing ran, and every IIS server that sender reached; and whether the gaps between the first runs of each new
+  thing look automated or hands-on.
+- The checklist was a lead, checked against the published research before anything was built on it. Where the
+  research went further, the research was followed. The shell was seen hanging off the compiler (`w3wp.exe` >
+  `vbc.exe` > `cmd.exe`), so the worker is matched as parent or grandparent. A request that takes seconds to compile
+  is not in the log at "the same second" as the shell, so every request in flight is a candidate and the sender is
+  named only when one has the threat's shape or is the only one. "POST then GET" is what every web form does, so it
+  is context on an address already tied to the attack and never a search of its own.
+- The script never says compromised: a person does. It writes one sorted list of findings, rolled up across
+  servers. `STOP AND VERIFY` holds evidence tied to the threat (a marker the feed names, a file the feed names,
+  credential dumping, the threat's request in flight at a first run), each with the innocent reading to rule out and
+  the query that reads its rows in the tenant. `ASK THE OWNER` holds what is new or could not be compared, as one
+  question each. `SEEN BEFORE` holds what an established program did before the window too, and is never called
+  the application's own. A site is compared with itself, the same app pool on the same server, never with another
+  app pool on that server. Three designs that had the script decide came first, and review broke all three: a
+  release's new helper read as a compromise, request text in an application's own command read as the attack's
+  marker, and a payload three levels down read as nothing. Review of the fourth found evidence it still dropped or
+  cleared on its own (an established program's connections, a new web script in a folder already written to, one
+  application's history clearing another's); each is a finding now. What the hunt does not read at all is listed
+  under "What it cannot see".
+- It works the way hunters stack by hand, inside the query: a row is a chain of programs on a site with its counts,
+  never a process, so an application that starts thousands of processes is one row. The first build read a row per
+  process and stopped at "partial" on a simulated estate of 30 servers.
+- A clean result is never called clean. Some of these attacks start no process at all (the machine keys were read
+  from inside the worker), a server with no process logs was not looked at, and a step that could not run reads NOT
+  ASSESSED with its query text kept for whoever can run it.
+- No command line is read out of the tenant: the kinds of command are counted where the logs are. A command line can
+  carry a password in more forms than any rule knows (review put 30 realistic ones through a pattern rule and 20
+  reached the disk). For any other read that does bring one back, `cleartext.py` now replaces every string under a
+  command-line column of a log read with `[command line: N chars; not saved]`, and `cleartext.py check` fails on a
+  saved read or derived file that holds one. A password its `command-line` rule recognises there (`net user <name>
+  <password>`, `sqlcmd -P`, `curl -u`, a password in a URL) is a clear-text finding of its own, told as typed on a
+  command line, not stored; a switch only named for a credential (`-ClientSecret`, `--token`) is a name hint for
+  its owner to confirm.
+- `/threats-it --ir <project>` runs the hunt first for an earlier project whose chains call for it. There is no new
+  flag.
+- Every query was parsed and type-checked with Microsoft's Kusto parser against the Log Analytics table schemas as
+  documented on 2026-12-13, and every regular expression in them compiled with an RE2 engine. None has run against
+  a live tenant yet: the first live run is the proof.
+
 ## 1.21.3 -- 2026-12-11
 Rob: "fix the clear-text briefing line still says idle gateways' logging settings \"send one into a log\"".
 

@@ -1,6 +1,6 @@
 # /threats-it
 
-**/threats-it 1.21.3.** What each release changed: [CHANGELOG.md](CHANGELOG.md). `/threats-it update` checks for a newer
+**/threats-it 1.22.0.** What each release changed: [CHANGELOG.md](CHANGELOG.md). `/threats-it update` checks for a newer
 one.
 
 A Claude Code skill that answers "does this new threat affect us?" with proof.
@@ -105,6 +105,14 @@ value runs to the next flag, so quotes are optional.
   run says so and the documents say "not searched", never "nothing found".
   `--no-ndr` leaves it out; `--ndr` runs only it. It is set up once, in `~/.claude/threats-it/extrahop.json` on your
   machine only; the README's Install section says how.
+- **Behaviours are hunted, not only indicators.** When the attack comes in through a web server, the run looks for
+  what it has to do there: a shell or tool started by the web server's worker process, directly or through the
+  compiler; what was run next; files left behind; where it connected; and who sent the request. Each is compared
+  with what that server did before the attack began, and the result is one sorted list of findings: evidence tied
+  to the threat for a person to read in the tenant now, then what is new as questions for the application's owner,
+  then what was seen before. The script never says compromised: a person does. No command line is read out of the
+  tenant. An empty result is never called clean: some attacks start no process at all, and a server with no process
+  logs was not looked at. `/threats-it --ir <project>` adds the hunt to an earlier project.
 - **Only what is live and in scope counts.** A host, server or indicator is counted as affected, exposed or contacted
   only when it is CONFIRMED: in an inventory the run read, running the version the threat names (read, never guessed
   from its name), seen within 7 days with the service running or listening; for an indicator, a connection to it that
@@ -242,6 +250,9 @@ not set up and goes on.
 
 - The sources you give it, and the official records it checks them against.
 - Your Microsoft tenant through Microsoft Graph, Log Analytics and Azure Resource Graph, with your `az login`.
+- When the attack comes in through a web server, the process, file and network events of your IIS servers and their
+  IIS logs, where a Log Analytics workspace holds them: what the web server's worker process started, wrote and
+  connected to, and who sent the request. A server with no such logs is reported as not assessed, never as clean.
 - For a threat model or a vendor assessment, also your AWS account and your code, read-only.
 - Findings your own security tools already hold (Secure Score, Defender, and optionally your AuditGitHub instance).
 - Your ExtraHop appliance and RevealX 360 (network detection and response), each when it is set up: read-only through

@@ -17,6 +17,7 @@ A scenario is a list of rules; the first whose "when" strings are ALL in the req
   {"when": [...], "mode": "redirect"} HTTP 302 to /elsewhere; a request that arrives there with credentials is noted in <scenario>.seen
   {"when": [...], "mode": "blocked"}  HTTP 200 with a block page ("Access Denied") where the real page should be
   {"when": [...], "mode": "pass"}     the fixture, as if no rule matched (put it before a wider rule to exempt a call)
+  {"when": [...], "columns": [...], "rows": [[...]]}  Log Analytics: HTTP 200 with that table (a test's own rows)
 No rule matches: HTTP 200 with the fixture below (attack.mitre.org: T1190 is a technique, T1086 forwards to T1059.001, any other ID is 404). tests/test-threats-it-failed-queries.sh drives every script with it.
 """
 import json
@@ -154,6 +155,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.end_headers()
         if mode in ("partial", "partial_empty"):
             return self.answer(200, dict(log_analytics(query, mode == "partial_empty" and "Usage" not in query), error={"code": "PartialError", "message": "some rows are missing"}))
+        if "rows" in rule:
+            return self.answer(200, table(rule["columns"], *rule["rows"]))
         if "status" in rule:
             return self.answer(rule["status"], {"error": {"code": "StandIn", "message": f"stand-in answered {rule['status']}"}})
         if self.path.startswith("/attack/"):

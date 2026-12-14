@@ -21,6 +21,10 @@ evidence (export the rows), and do not remediate.
 3. `hunt.py <outdir> ioc.json` — per workspace, only queries whose tables exist, each over full retention. Includes
    the **audit sweep of every app-initiated operation** (not a hand-picked list) and app-only privileged Graph writes,
    classified by the owner tenant of the initiating app.
+   **Behaviour hunts:** when a chain calls for one (`references/behaviours.md`), add the technique to `ioc.json` under
+   `behaviours` and run `hunt_behaviour.py <outdir> ioc.json` after `hunt.py`. A `STOP AND VERIFY` finding is a real
+   indicator until a person reads its rows and rules it out; an `ASK THE OWNER` finding is a question, never a
+   verdict; an empty result is not "clean" (its summary's `limits`); a step that could not run is not assessed.
    **Network detection (ExtraHop), phase 5e:** unless `--no-ndr`, when ExtraHop is set up, run `extrahop.py
    data/raw/ndr-<date> access`, then `extrahop.py data/raw/ndr-<date> hunt ioc.json` (same window), and write
    `data/derived/ndr-head.json`: `references/ndr.md`. Each console set up (the appliance, RevealX 360) is searched
