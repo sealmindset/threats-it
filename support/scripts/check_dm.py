@@ -44,6 +44,32 @@ def main():
     if not tech:
         fail.append(f"the companion {os.path.basename(comp_p)} is missing or empty")
 
+    # Rule 12: related alerts are one message per group (alert_groups.py), never one per alert
+    ag = (dm["ir"] or {}).get("alert_groups")
+    if ag is not None:
+        gids = {g["id"]: g for g in ag.get("groups") or []}
+        named = {}
+        for x in items:
+            w = f"message {x['id']!r} ({x['file']})"
+            g = x.get("group")
+            raises16 = "Q16" in (x.get("raises") or [])
+            if g is None:
+                if raises16 and x.get("kind") == "flag":
+                    fail.append(f"{w}: a flag that raises Q16 names its group of related alerts (group: one of {', '.join(gids) or 'none'}): "
+                                "one message per group, never one per alert")
+                continue
+            if g not in gids:
+                fail.append(f"{w}: group {g!r} is not a group of related alerts ({', '.join(gids) or 'none'})")
+            if not raises16 or x.get("kind") != "flag":
+                fail.append(f"{w}: a message for a group of related alerts is a flag that raises Q16")
+            if g in named:
+                fail.append(f"{w}: group {g!r} already has a message ({named[g]}): one message per group")
+            named.setdefault(g, x["file"])
+        for gid, g in gids.items():
+            if g.get("untriaged") and gid not in named:
+                fail.append(f"group {gid} of related alerts holds {g['untriaged']} untriaged and has no message: draft one flag for it "
+                            "(group: \"" + gid + "\")")
+
     # Rules 1 to 6, per message
     seen = {}
     for x in items:

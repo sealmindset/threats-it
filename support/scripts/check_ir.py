@@ -205,6 +205,25 @@ def main():
                 if grey(a.get(k)):
                     fail.append(f"{where}: grey word {grey(a.get(k))!r} in {k}: if that is the honest word, the answer is NOT PROVEN")
 
+    # Rule 11: Q16's related alerts, grouped (alert_groups.py): the grouping is the script's, and Q16 agrees with it
+    if ir.get("alert_groups") is not None:
+        import alert_groups as AG  # here: only a run with alert groups needs it
+        want, ag_problems = AG.build(root)
+        fail += [f"alert groups: {p}" for p in ag_problems]
+        if want is not None and want != ir["alert_groups"]:
+            fail.append("data/derived/alert-groups.json is not what alert_groups.py computes from its reads: run the build, never edit it")
+        tot = (ir["alert_groups"].get("totals") or {})
+        q16 = next((q for q in ir["questions"] if q.get("key") == "open-alerts"), None)
+        a16 = (q16 or {}).get("answers") or []
+        ans16 = a16[0].get("answer") if a16 else None
+        if ans16 == "NO" and tot.get("untriaged"):
+            fail.append(f"Q16 is NO, but {tot['untriaged']} related alerts or incidents are open and untriaged "
+                        f"(in {tot.get('untriaged_groups')} groups)")
+        if ans16 == "NO" and not ir["alert_groups"].get("listed"):
+            fail.append("Q16 is NO, but a read behind the alert groups did not answer: the listing is partial, so NOT PROVEN")
+        if ans16 == "YES" and not tot.get("untriaged"):
+            fail.append("Q16 is YES, but no related alert or incident in the groups is open and untriaged")
+
     # Clocks and Q14
     soon = []
     for c in h.get("clocks") or []:

@@ -97,6 +97,45 @@ the analyst can confirm and escalate today: an exposed credential still valid, a
 account in scope, evidence that expires soon, a lead nobody has followed, a NOT PROVEN that one request would settle.
 Each line names the id to open, or the access to ask for. An `act` on a YES or NO with no proof is refused.
 
+## Related alerts, grouped (Q16), and Q15's act from the detection drafts
+
+- **Related alerts are one lead, not many** (owner, 2026-12-14). When Q16 lists alerts or incidents, `alert_groups.py`
+  groups them by what they share: an account object id, a device id or host name, a file hash, an IP address or an app
+  id, directly or through another item; an alert inside an incident counts with its incident, which is what a person
+  triages. A password spray, an odd app sign-in and a new process on the same server read as one group. Each group is
+  one numbered lead under Q16 in `ir.md` (with the query keyed on its incident numbers and alert ids), one line in
+  `ir-brief.md`, and one flag message in `dm.md` (`references/dm.md`, `group`), never one per alert.
+- **How long each waited for a person.** From the records already read, never a new read: Sentinel's
+  `SecurityIncident` keeps a row for every change, so time to triage runs from `CreatedTime` to the first row with an
+  owner (`Owner.objectId`) or a status other than New; an alert outside any incident, to its first status other than
+  New. The Graph security API keeps only the last update, so an item read only there is "not measured", with the
+  access that closes it (Microsoft Sentinel Reader on the workspace). The reads to save, keyed on nothing but time
+  (a project `scripts/tenant/` script, through `_common.save()`, or `findings_sources.py` for the Graph API):
+
+  ```kql
+  SecurityIncident
+  | where CreatedTime >= datetime(<window start>)
+  | project TimeGenerated, IncidentNumber, Title, Severity, Status, Owner, CreatedTime, AlertIds
+
+  SecurityAlert
+  | where TimeGenerated >= datetime(<window start>)
+  | project TimeGenerated, SystemAlertId, AlertName, AlertSeverity, Status, Entities
+  ```
+
+- `data/derived/alert-groups-head.json`: `reads` (those saved reads), `in_scope` (optional: the ids in scope by type,
+  `account`, `device`, `host`, `hash`, `ip`, `app`; an item sharing none of them is left out and counted), and
+  `not_measured` (optional: `access` and `grants` when another access closes it). `alert_groups.py <project>` writes
+  `data/derived/alert-groups.json` and the section "Related alerts, grouped by what they share" in `technical.md`,
+  where every figure the leads give is. Owners by object id only; never a name or address.
+- When Q16 has groups with untriaged items and no `act`, `ir_build.py` writes one: triage each such group as one
+  incident. `check_ir.py` refuses a hand-edited `alert-groups.json`, a Q16 NO while an item is open and untriaged or
+  while a read behind the groups did not answer, and a Q16 YES with nothing open and untriaged.
+- **Q15's act from the drafts.** When the run wrote detection drafts (`references/detections.md`) and Q15 has no
+  `act`, `ir_build.py` writes one: the SOC reviews the drafts in `technical.md`, "Detection drafts for blind stages",
+  and turns on the log sources they need first. Nothing is ever deployed by the skill.
+- Neither does any containment or triage itself: no account disabled, no token revoked, no host isolated, no alert
+  closed or assigned. The leads go to the people who own them.
+
 ## Files
 
 - `data/derived/ir-head.json`: `subject`, `as_of` (the report date), `window` (`[from, to]`, the attack window
@@ -144,6 +183,9 @@ Each line names the id to open, or the access to ask for. An `act` on a YES or N
    `ir-brief.md` as they do for `ir.md`.
 10. A local reference in either document (`check_local.py`): a file, folder or drive of this run, the skill's
    files, or a hash of our copy of anything.
+11. With alert groups: an `alert-groups.json` that is not what `alert_groups.py` computes from its reads; a Q16 NO
+   while a related alert or incident is open and untriaged, or while a read behind the groups did not answer; a Q16
+   YES with none open and untriaged.
 
 ## What it does not do
 

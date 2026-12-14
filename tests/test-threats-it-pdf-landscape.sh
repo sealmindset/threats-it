@@ -76,6 +76,20 @@ else
   echo "skip the Windows path render: pandoc is not installed here"
 fi
 
+# --- "--" prints as typed (1.23.0): pandoc's smart typography made it an en dash, outside code spans -------------
+check "pdf_build.py reads Markdown with smart typography off (got $FROM)" grep -q -- '-smart' <<<"$FROM"
+cat > "$t/dashes.md" <<'EOF'
+Revision example-app--0000033 starts with npm run dev -- --host 0.0.0.0 here.
+EOF
+if command -v pandoc >/dev/null; then
+  dh=$(pandoc "$t/dashes.md" --from "$FROM" --to html5 | tr '\n' ' ')   # pandoc wraps its HTML lines
+  check "a revision id keeps its double hyphen in the HTML" grep -qF 'example-app--0000033' <<<"$dh"
+  check "a command's flags keep their double hyphens in the HTML" grep -qF 'npm run dev -- --host 0.0.0.0' <<<"$dh"
+  check "no en dash is made" bash -c '! grep -q "–" <<<"$1"' _ "$dh"
+else
+  echo "skip the double-hyphen render: pandoc is not installed here"
+fi
+
 # --- layout, where pandoc and weasyprint are installed --------------------------------------------------
 WP_PY=$(sed -n '1s/^#! *//p' "$(command -v weasyprint 2>/dev/null || echo /dev/null)")
 if command -v pandoc >/dev/null && [ -n "$WP_PY" ] && "$WP_PY" -E -P -c 'import weasyprint' 2>/dev/null; then
@@ -99,6 +113,16 @@ if command -v pandoc >/dev/null && [ -n "$WP_PY" ] && "$WP_PY" -E -P -c 'import 
   ledger_class() { tr '\n' ' ' <<<"$html" | grep -Eq 'class="ledger"> *<h2[^>]*>Wider still</h2>'; }
   check "a table bound for 11x17 is wrapped as such, with its heading" ledger_class
   check "every table is numbered in order" numbered
+  # The PDF itself keeps "--" (1.23.0): read back with pdftotext where it is installed
+  set +e; (cd "$t" && "$WP_PY" -E -P "$TI/scripts/pdf_build.py" dashes.md dashes.pdf --css scripts/pdf.css >/dev/null 2>"$t/err-d"); rc=$?; set -e
+  check "the double-hyphen document builds (exit 0)" [ "$rc" = 0 ]
+  if command -v pdftotext >/dev/null; then
+    pt=$(pdftotext "$t/dashes.pdf" - 2>/dev/null | tr '\n' ' ')
+    check "the PDF keeps the revision id's double hyphen" grep -qF 'example-app--0000033' <<<"$pt"
+    check "the PDF keeps the command's double hyphens" grep -qF 'npm run dev -- --host 0.0.0.0' <<<"$pt"
+  else
+    echo "skip reading the PDF's text back: pdftotext is not installed here (the HTML stage above checks the same)"
+  fi
 else
   echo "skip layout checks: pandoc or a Python with the weasyprint module is not installed here"
 fi

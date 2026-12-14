@@ -37,6 +37,12 @@ if [ -f data/derived/tpra-head.json ]; then  # a vendor assessment and its three
   python3 -I "$SKILL/scripts/tpra_build.py" .
   python3 -I "$SKILL/scripts/check_tpra.py" .
 fi
+if [ -f data/derived/alert-groups-head.json ]; then  # Q16's related alerts, grouped by what they share, with time to triage (references/ir.md): from the records already read
+  python3 -I "$SKILL/scripts/alert_groups.py" .
+fi
+if [ -f data/derived/detections-head.json ]; then  # a draft for each attack stage no live rule covers (references/detections.md): NOT TESTED, never deployed by the skill
+  python3 -I "$SKILL/scripts/detection_build.py" .
+fi
 if [ -f data/derived/ir-head.json ]; then  # incident-response answers: ir.md for the SOC analyst, ir-brief.md in plain English (references/ir.md), from one file per question
   python3 -I "$SKILL/scripts/ir_build.py" .
 fi
@@ -68,6 +74,9 @@ fi
 [ -n "$NDR_ONLY" ] || python3 -I "$SKILL/scripts/check_refs.py" .
 if [ -f data/derived/ir-head.json ]; then  # after the pair: ir.md's figures must be in technical.md as the build left it
   python3 -I "$SKILL/scripts/check_ir.py" .
+fi
+if [ -f data/derived/detections-head.json ]; then  # every draft NOT TESTED, never called live or deployed, keyed on behaviour; Q15's act names them
+  python3 -I "$SKILL/scripts/check_detections.py" .
 fi
 if [ -f data/derived/dm-head.json ]; then  # each message against its record, in the analyst's form; dm.md and CSIRT.md exactly as written
   python3 -I "$SKILL/scripts/check_dm.py" .

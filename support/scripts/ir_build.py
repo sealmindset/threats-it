@@ -121,6 +121,29 @@ def assemble(root):
         tables.append(dict(t, rows=r or []))
     ir = {"head": head, "questions": [dict(q, answers=given.get(q["id"], [])) for q in questions],
           "unknown_ids": sorted(set(given) - {q["id"] for q in questions}), "tables": tables, "root": root}
+    # Q16's related alerts, grouped by what they share (alert_groups.py), and Q15's act from the detection drafts
+    # (detection_build.py): both written by their own scripts before this one, never typed here
+    for name, field in (("alert-groups.json", "alert_groups"), ("detections.json", "detections")):
+        path = os.path.join(root, "data", "derived", name)
+        if os.path.isfile(path):
+            try:
+                ir[field] = read_json(path)
+            except ValueError as e:
+                problems.append(f"data/derived/{name} is not valid JSON (cut off?): {e}")
+    groups = (ir.get("alert_groups") or {}).get("groups") or []
+    open_groups = [g["id"] for g in groups if g.get("untriaged")]
+    drafts = (ir.get("detections") or {}).get("drafts") or []
+    for q in ir["questions"]:
+        for a in q["answers"]:
+            if q.get("key") == "open-alerts" and open_groups and not a.get("act"):
+                a["act"] = (f"The SOC triages each of the {len(open_groups)} groups under Q16 that hold untriaged items as one "
+                            f"incident: {', '.join(open_groups)}.")
+                a.setdefault("act_plain", "Have the security operations team look at each group of related alerts as one "
+                                          "case, starting with the ones nobody has picked up.")
+            if q.get("key") == "detect-repeat" and drafts and not a.get("act"):
+                import detection_build as D  # here: only a run with drafts needs it
+                a["act"], plain = D.q15_act(ir["detections"])
+                a.setdefault("act_plain", plain)
     return ir, problems
 
 
@@ -168,6 +191,70 @@ def tables_after(ir, qid, audience):
         if t.get("after") == qid:
             out += table_lines(t, t.get("rows"), audience)
     return out
+
+
+PLAIN_TYPES = {"account": "the same account", "device": "the same computer", "host": "the same computer",
+               "hash": "the same file", "ip": "the same internet address", "app": "the same app"}
+
+
+TYPE_WORDS = {"account": "account", "device": "device", "host": "host", "hash": "file hash", "ip": "IP address", "app": "app id"}
+
+
+def count(n, word):
+    return f"{n} {word}" + ("" if n == 1 else "s")
+
+
+def item_state(m):
+    if m.get("untriaged"):
+        return "untriaged"
+    if m.get("minutes") is not None:
+        return f"{m['minutes']} minutes to triage"
+    if not m.get("measured"):
+        return "time to triage not measured"
+    return m.get("status") or "closed"
+
+
+def group_lines(ir, audience):
+    """Q16's leads: one per group of related alerts (alert_groups.py), never one per alert."""
+    ag = ir.get("alert_groups")
+    if not ag:
+        return []
+    t = ag.get("totals") or {}
+    groups = ag.get("groups") or []
+    nm = ag.get("not_measured")
+    if audience == "ir":
+        out = ["### Q16 leads: related alerts, grouped by what they share", "",
+               f"{t.get('items', 0)} alerts and incidents in {t.get('groups', 0)} groups, joined by a shared account object id, "
+               "device id or host, file hash, IP address or app id; an alert inside an incident counts with it. Each group "
+               "is one lead. Time to triage runs from creation to the first owner or status change.", ""]
+        if nm:
+            out += [f"Time to triage not measured for {nm.get('items')} items: {nm.get('why')}. Needs: {nm.get('access')} "
+                    f"(granted by {nm.get('grants')}).", ""]
+        for n, g in enumerate(groups, 1):
+            shared = ", ".join(f"{TYPE_WORDS.get(s['type'], s['type'])} {code(s['value'])}" for s in g.get("shared") or []) or "nothing with another item"
+            items = ", ".join(f"{m['id']} ({item_state(m)})" for m in g.get("items") or [])
+            out += [f"{n}. **{g['id']}**: {count(len(g.get('items') or []), 'item')}; open {g.get('open')}; untriaged {g.get('untriaged')}"
+                    + (f", the oldest since {code((g.get('oldest_untriaged') or '')[:10])}" if g.get("oldest_untriaged") else "")
+                    + f". Shared: {shared}. Items: {items}."]
+            body = [x for x in [g.get("query") or ""] + list(g.get("calls") or []) if x]
+            if body:
+                out += ["", "   ```kql" if g.get("query") else "   ```", *[f"   {ln}" for ln in "\n".join(body).splitlines()], "   ```"]
+            out.append("")
+        return out
+    out = ["### Related alerts, taken together", "",
+           f"Alerts that point at the same account, computer, file, internet address or app are one case, not several: "
+           f"{t.get('items', 0)} alerts and incidents make {t.get('groups', 0)} groups.", ""]
+    for g in groups:
+        what = sorted({PLAIN_TYPES[s["type"]] for s in g.get("shared") or []})
+        k = len(g.get("items") or [])
+        out.append(f"- **{g['id']}:** {k} {'alert or incident' if k == 1 else 'alerts or incidents'}"
+                   + (f" that share {' and '.join(what)}" if what else ", standing alone")
+                   + (f"; {g['untriaged']} not yet picked up by anyone, the oldest since {(g.get('oldest_untriaged') or '')[:10]}."
+                      if g.get("untriaged") else "; all picked up."))
+    if nm:
+        out += ["", f"How long these waited for a person could not be measured for {nm.get('items')} of them: the records "
+                    "that keep it could not be read."]
+    return out + [""]
 
 
 def code(s):
@@ -244,6 +331,8 @@ def render(ir):
             if a.get("validate"):
                 out += ["To confirm:", ""] + [f"{n}. {v}" for n, v in enumerate(a["validate"], 1)] + [""]
         out += tables_after(ir, q["id"], "ir")
+        if q.get("key") == "open-alerts":
+            out += group_lines(ir, "ir")
     placed = {q["id"] for q in ir["questions"]}
     for t in ir.get("tables") or []:
         if t.get("after") not in placed:
@@ -343,6 +432,8 @@ def render_brief(ir):
                     out += proof_lines(p, ir.get("root", "")) if isinstance(p, dict) else [f"- {p}"]
                 out.append("")
         out += tables_after(ir, q["id"], "brief")
+        if q.get("key") == "open-alerts":
+            out += group_lines(ir, "brief")
     placed = {q["id"] for q in ir["questions"]}
     for t in ir.get("tables") or []:
         if t.get("after") not in placed:

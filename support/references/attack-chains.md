@@ -74,7 +74,9 @@ Columns: **Stage | Behaviour | ATT&CK | Signal | <Org>: telemetry → hunt resul
 - Telemetry → result: which table/log at the organisation holds it, its retention, and what the hunt found
   (0 / n hits / not assessed + why). "Not assessed" must name the missing source.
 - Standing detection: rule name and state from `sentinel_coverage.py` (live / partial / blind / disabled / none), plus
-  "Defender / MDR native detection not verified" when that is the case.
+  "Defender / MDR native detection not verified" when that is the case. A stage that is not live gets a detection draft keyed on its
+  behaviour (`references/detections.md`): NOT TESTED, never deployed by the skill, in the technical companion's
+  "Detection drafts for blind stages", named by Q15's act.
 
 Under the table: **Exposure** (where the organisation is open to this chain, linking to the exposure section) and
 **Gap** (which stage is unwatched and what closes it, with volumes or licences where known).

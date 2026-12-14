@@ -31,7 +31,10 @@ LUA = os.path.join(HERE, "landscape.lua")
 # raw_tex off: with it on, pandoc reads a backslash word as a LaTeX command and drops it, so a Windows path such as
 # C:\inetpub\wwwroot\web.config lost "\inetpub" and "\wwwroot" in the PDF (seen 2026-12-10). The PDF is built from HTML,
 # where raw LaTeX never printed anyway, so nothing else changes.
-FROM = "markdown-raw_tex+pipe_tables+yaml_metadata_block"
+# smart off (1.23.0): pandoc's markdown has it on by default, so every "--" outside a code span printed as an en dash.
+# A revision id such as example-app--0000006 and a flag such as --host came out wrong in the PDF (seen 2026-12-14),
+# and a reader copies them from it. Quotes and "..." now print as typed too.
+FROM = "markdown-raw_tex-smart+pipe_tables+yaml_metadata_block"
 # Measuring: break between words only, so a table "fits" only when no word or id has to be cut to fit it.
 MEASURE = "th, td, th *, td * { overflow-wrap: normal !important; word-break: normal !important; }"
 # Put in the document itself (pandoc --include-in-header), after pdf.css: a stylesheet passed to WeasyPrint's render()
