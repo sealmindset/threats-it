@@ -1,6 +1,6 @@
 # /threats-it
 
-**/threats-it 1.23.1.** What each release changed: [CHANGELOG.md](CHANGELOG.md). `/threats-it update` checks for a newer
+**/threats-it 1.24.0.** What each release changed: [CHANGELOG.md](CHANGELOG.md). `/threats-it update` checks for a newer
 one.
 
 A Claude Code skill that answers "does this new threat affect us?" with proof.
@@ -126,8 +126,10 @@ value runs to the next flag, so quotes are optional.
   from its name), seen within 7 days with the service running or listening; for an indicator, a connection to it that
   completed, with its state from our own DNS or proxy logs or the feed's own tag, never from contacting it. A flaw in
   the kernel reached over the network needs a listening port read on that machine, and client software counts once
-  its program has started. Everything else is listed under its class in `scope.md` (listed but not confirmed, not in
-  scope, not assessed with what would settle it).
+  its program has started. A repository counts as affected in code when its lockfile at the default branch head,
+  read within 7 days, holds an affected release: counted apart from running assets, and never called exposed or
+  running. Everything else is listed under its class in `scope.md` (listed but not confirmed, not in scope, not
+  assessed with what would settle it).
 - **Accounts and credentials count the same way.** An account, app, service principal, credential or grant counts
   only when the directory object was read and a record ties it to the threat (the vendor's own list, or an app,
   credential or resource id match; never a name, tag or role), and it is enabled, or holds a valid credential, at a

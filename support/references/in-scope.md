@@ -30,6 +30,25 @@ Read-only throughout. Never connect to an indicator, resolve it, or probe a publ
      **passive sources only**: our own DNS logs, our own proxy logs, or the feed's own tag (parked, sinkholed,
      expired). Nothing of the indicator's is contacted to find out.
 
+## Code: a dependency in a repository
+
+A repository has no service to run, so it has its own two checks (owner, 2026-12-15), as `"kind": "asset"` with
+`"component": "code"`, in a set of its own (`in_scope.py` refuses a set that mixes code with other items):
+
+1. **In scope.** The repository was **read** (its host's API: `inventory`, with the repository and its head commit as
+   `record`; `"archived": true` when the host says so), **and** its lockfile at the default branch head was read
+   (`version`, `"how": "lockfile"`, its `value`, `ref` the branch and commit, `affected` true or false). A declared
+   range in a manifest is not a lockfile: with no lockfile the version is not read, and closes with the owner reading
+   the installed version where it runs, or committing a lockfile.
+2. **Read within the window.** The lockfile read within 7 days of the run's read time. An archived repository is
+   LISTED, NOT CONFIRMED; a fixed release is NOT IN SCOPE.
+
+CONFIRMED here means **affected in code**: the lockfile holds an affected release. It does not show the code runs
+anywhere, is reached or was used. Its rows are kind `code` in `scope-classified.json`, counted apart from running
+assets, and `check_scope.py` holds a count of repositories (or lockfiles) to the code count and refuses one called
+exposed, exploited, compromised, contacted or at risk: the words for it are affected, vulnerable, unfixed or
+unpatched. Whether it runs is a separate asset, on the machine where it runs.
+
 ## Identities, credentials, grants and cloud objects
 
 A user, service principal, application, managed identity, credential, group, role assignment or cloud object (a

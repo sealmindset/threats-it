@@ -24,7 +24,11 @@ READ_HOW = {"software inventory", "file version", "running kernel", "product cal
 OFF = {"off", "deallocated", "decommissioned", "deleted"}
 RUNNING, NOT_RUNNING = {"running", "listening"}, {"stopped", "not running", "installed only"}
 KINDS = {"service", "listening", "process", "ndr", "running-kernel"}
-COMPONENTS, REACHES = {"application", "kernel", "client"}, {"network", "local"}
+COMPONENTS, REACHES = {"application", "kernel", "client", "code"}, {"network", "local"}
+# Code (owner, 2026-12-15): a dependency in a repository. Its lockfile at the default branch head, read within the 7
+# days, holding an affected release is CONFIRMED as affected in code: counted apart from running assets (its rows are
+# kind "code", and a set never mixes the two), and never called exposed or running
+CODE_HOW = {"lockfile"}
 PASSIVE = {"dns": "our DNS logs", "proxy": "our proxy logs", "feed": "the feed's own tag"}
 DEAD_DEST, DEST = {"parked", "sinkholed", "expired"}, {"active", "parked", "sinkholed", "expired"}
 CONN = {"completed", "attempted", "failed"}
@@ -83,6 +87,8 @@ def allowed_kinds(item, threat):
     per machine (owner, 2026-12-10); client software, the program started; anything else, a service, port or process."""
     comp = item.get("component") or threat.get("component") or "application"
     reach = item.get("reach") or threat.get("reach") or "network"
+    if comp == "code":
+        return set(), comp, reach  # nothing runs: the lockfile is the evidence
     if comp == "kernel":
         return ({"listening", "ndr"} if reach == "network" else {"running-kernel", "listening", "ndr"}), comp, reach
     if comp == "client":
@@ -116,6 +122,10 @@ def faults(project, L):
     if th.get("reach", "network") not in REACHES:
         bad.append(f"threat reach {th.get('reach')} is not one of {sorted(REACHES)}")
     sets, seen_ids = L.get("sets") or {}, set()
+    for s in sets:  # a count of a set is one kind of thing: affected in code is never added to running assets
+        members = [it for it in L.get("items") or [] if s in (it.get("sets") or [])]
+        if any(is_code(it) for it in members) and not all(is_code(it) for it in members):
+            bad.append(f"set {s}: mixes code items (affected in code) with other items; give code its own set")
     for i, it in enumerate(L.get("items") or []):
         who = f"item {it.get('label') or it.get('id') or i}"
         if not it.get("id") or not it.get("label"):
@@ -187,6 +197,8 @@ def faults(project, L):
             if it.get("component", "application") not in COMPONENTS or it.get("reach", "network") not in REACHES:
                 bad.append(f"{who}: component {it.get('component')} / reach {it.get('reach')} is not one of "
                            f"{sorted(COMPONENTS)} / {sorted(REACHES)}")
+            elif it.get("component") == "code" and was_read(it.get("version")) and it["version"].get("how") not in CODE_HOW:
+                bad.append(f"{who}: a code item's version is read from its lockfile (how: lockfile), not {it['version'].get('how')}")
             elif not allowed_kinds(it, th)[0] <= allowed_kinds({}, th)[0]:
                 bad.append(f"{who}: its component or reach would count as running what the threat's does not "
                            f"({sorted(allowed_kinds(it, th)[0])} against {sorted(allowed_kinds({}, th)[0])}): an item may "
@@ -258,6 +270,8 @@ def classify(item, L):
         return CONFIRMED, [f"connection completed {day(c.get('at'))}; destination active per {PASSIVE[d['from']]}"], []
     if item["kind"] == "clear-text":
         return clear_text(item, cut, days)
+    if is_code(item):
+        return code(item, cut, days)
     if item["kind"] == "identity":
         cls, why, closes = identity(item, cut, days)
         e = item.get("exposed_then")
@@ -306,6 +320,32 @@ def classify(item, L):
         return NA, unread, closes
     return CONFIRMED, [f"version {ver.get('value')} ({ver['how']}), seen {day(last.isoformat())}, {svc['kind']} {svc['state']}"
                        f" {day(svc_at.isoformat())}"], []
+
+
+def is_code(it):
+    return it.get("kind") == "asset" and it.get("component") == "code"
+
+
+def code(item, cut, days):
+    """A dependency in a repository: the repository read, and its lockfile at the default branch head read within the
+    days. Affected there is CONFIRMED as affected in code, never as running: nothing here shows it runs anywhere."""
+    inv, ver = item.get("inventory"), item.get("version")
+    if isinstance(inv, dict) and inv.get("status") in ("decommissioned", "deleted"):
+        return OUT, [f"repository {inv['status']}"], []
+    if not was_read(inv):
+        return NA, ["repository not read"], [(inv or {}).get("closes") or "a read of the repository (its host's API)"]
+    if inv.get("archived") is True:
+        return LISTED, [f"repository archived ({inv['source']}, read {day(inv['read_at'])}): nothing is built from it"], []
+    if not (was_read(ver) and ver.get("how") in CODE_HOW):
+        return NA, ["lockfile not read"], [(ver if isinstance(ver, dict) else {}).get("closes") or
+                                            "a read of the repository's lockfile at its default branch head"]
+    at = ver["ref"] if ver.get("ref") else "the default branch head"
+    if ver.get("affected") is False:
+        return OUT, [f"lockfile at {at} holds {ver.get('value')}, not affected (read {day(ver['read_at'])})"], []
+    if ts(ver["read_at"]) < cut:
+        return LISTED, [f"lockfile read {day(ver['read_at'])}, more than {days} days before the read"], []
+    return CONFIRMED, [f"lockfile at {at} holds {ver.get('value')} (read {day(ver['read_at'])}): affected in code, "
+                       "not shown running"], []
 
 
 def identity(item, cut, days):
@@ -454,7 +494,8 @@ def run(project):
     for it in L["items"]:
         cls, why, closes = classify(it, L)
         e = it.get("exposed_then")
-        rows.append({"id": it["id"], "label": it["label"], "kind": it["kind"], "sets": it.get("sets") or [], "class": cls,
+        rows.append({"id": it["id"], "label": it["label"], "kind": "code" if is_code(it) else it["kind"],
+                     "sets": it.get("sets") or [], "class": cls,
                      "why": why, "closes": closes, "exposed_then": day(e.get("at")) if was_read(e) else None})
     return L, rows, []
 
@@ -495,6 +536,10 @@ def render(L, rows, T):
            "logs or the feed's own tag; an identity, credential or grant when it is in a directory read, a record ties it "
            "to the threat (the vendor's own list, or an id match), and it is enabled or its credential valid at the read. "
            "Nothing of an indicator's was contacted to learn its state.", ""]
+    if any(r["kind"] == "code" for r in rows):
+        out += ["A dependency in a repository is CONFIRMED when the repository was read and its lockfile at the default branch "
+                f"head, read within {L.get('last_seen_days', DAYS)} days, holds an affected release. That is affected in code, "
+                "counted apart from running assets: it does not show the code runs anywhere, and is never called exposed.", ""]
     if any(r["kind"] == "clear-text" for r in rows):
         out += ["A credential is readable in clear text (CONFIRMED) when a pattern rule matched it at a place this run read "
                 f"and a read within {L.get('last_seen_days', DAYS)} days still shows it there; a name hint alone, or message "
@@ -515,6 +560,7 @@ def render(L, rows, T):
             out += ["None.", ""]
             continue
         assets = [r for r in mine if r["kind"] == "asset"]
+        codes = [r for r in mine if r["kind"] == "code"]
         inds = [r for r in mine if r["kind"] == "indicator"]
         ids = [r for r in mine if r["kind"] == "identity"]
         cts = [r for r in mine if r["kind"] == "clear-text"]
@@ -526,6 +572,14 @@ def render(L, rows, T):
                     r["label"], r["id"], check_cell(it.get("inventory"), "record"),
                     check_cell(it.get("version"), "value", "how"), check_cell(it.get("seen"), "last_seen"),
                     check_cell(it.get("power"), "state"), check_cell(it.get("service"), "kind", "state", "at", "detail"),
+                    "; ".join(r["why"]))) + " |")
+            out.append("")
+        if codes:
+            out += ["| Code | Repository | Lockfile | Why |", "|---|---|---|---|"]
+            for r in codes:
+                it = items[r["id"]]
+                out.append("| " + " | ".join(cell(x) for x in (
+                    r["label"], check_cell(it.get("inventory"), "record"), check_cell(it.get("version"), "value", "ref"),
                     "; ".join(r["why"]))) + " |")
             out.append("")
         if ids:
