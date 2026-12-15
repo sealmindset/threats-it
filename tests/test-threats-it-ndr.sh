@@ -76,7 +76,7 @@ check(f"found: ExtraHop part ran, records not assessed (exit 4, 4; got {codes})"
 rc, out = tool(p, "ndr_build.py")
 check(f"found: ndr_build.py writes both (got {rc}: {out.strip()[:120]})", rc == 0)
 md, br = docs(p)
-check("found: the verdict counts what names an indicator", "**Verdict:** FOUND: 2 detections, 1 devices and 0 records name an indicator" in md)
+check("found: the verdict counts what names an indicator", "**Verdict:** FOUND: 2 detections, 1 device and 0 records name an indicator" in md)
 check("found: both detections are listed by id", "| 77 | ti_tcp_outgoing |" in md and "| 1234 | ti_tcp_outgoing |" in md)
 check("found: the records gap and what closes it are in section 3", "RevealX 360 REST API" in md.split("## 3. Not assessed")[1].split("## 4.")[0])
 check("found: the brief says what was found, plainly", "ExtraHop holds 2 detections that name one of this threat's indicators" in br)
@@ -98,6 +98,22 @@ rc, out = tool(p, "check_ndr.py")
 check("check: a changed figure in the brief fails, as a hand edit and as a figure not in ndr.md",
       rc == 1 and "is not what ndr_build.py writes" in out and "figure '1491'" in out)
 open(os.path.join(p, "ndr-brief.md"), "w").write(br)
+
+# ---- terms the search does not take are named as not searched, never as searched ----------------------------
+p, codes = project("webterms", dict(IOC, web_terms=["/_sw_rpc", "x-sw-rpc", "/@fs/"], asns=["14956"]), {})
+sm = json.load(open(os.path.join(p, "data", "raw", "ndr-2026-12-10", "extrahop-summary.json")))
+check("web terms: the summary records what was not searched",
+      sm.get("terms_not_searched") == {"asns": 1, "web_terms": 3} and sm["terms"] == {"ips": 1, "ip_prefixes": 0, "other": 1})
+rc, out = tool(p, "ndr_build.py")
+md, br = docs(p)
+check("web terms: ndr.md counts only what was searched, and names the rest as not searched",
+      "**Indicators:** 2 in all" in md
+      and "**Not searched:** 1 network numbers (ASNs) and 3 web request terms (paths, parameters or user agents) from the indicator file" in md
+      and "web request terms" in md.split("## 3. Not assessed")[1].split("## 4.")[0])
+check("web terms: the brief says they were not searched",
+      "3 web request terms (paths, parameters or user agents) were not searched" in br)
+rc, out = tool(p, "check_ndr.py")
+check(f"web terms: check_ndr.py passes (got {rc}: {out.strip()[:200]})", rc == 0)
 open(os.path.join(p, "ndr.md"), "w").write(md + "\nSee jdoe.smith.\n")
 rc, out = tool(p, "check_ndr.py")
 check("check: a user name printed fails", rc == 1 and "user or device name" in out)

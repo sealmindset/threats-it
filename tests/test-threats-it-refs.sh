@@ -63,6 +63,19 @@ Pb = {p["scheme"]: (p["ids"], p["items_carrying"], p["version"]) for p in R["pub
 say("ATT&CK ids are counted by a whole match: 2 ids on 2 threats, not 3 (AML.T0051 is not T0051)", Pb["MITRE ATT&CK"] == (2, 2, "v20.1"), Pb)
 say("ATLAS ids are counted by their AML. prefix: 1 id on 1 threat", Pb["MITRE ATLAS"] == (1, 1, "5.6.0"), Pb)
 say("a CVE is named as published, with no version", Pb["CVE"] == (1, 0, None), Pb)
+# 1.23.1: a card that cites a CVE only in its text carries it; "1 id", "1 threat"; the IR questions' own line
+d2 = os.path.join(proj, "cve-in-text"); m2 = copy.deepcopy(MODEL); m2["threats"][2]["description"] = "Exploits CVE-2026-0001 in the server."
+write(d2, model=m2)
+os.makedirs(os.path.join(d2, "data/derived/ir"))
+for q in ("Q1", "Q2", "Q10"):
+    json.dump({"id": q, "answer": "NOT PROVEN"}, open(os.path.join(d2, "data/derived/ir", q + ".json"), "w"))
+R2 = refs_build.compute(d2); T2 = refs_build.render(R2)
+P2 = {p["scheme"]: (p["ids"], p["items_carrying"]) for p in R2["published_ids"]}
+say("a CVE cited only in a card's text is on that threat: 1 id on 1 threat", P2["CVE"] == (1, 1) and "CVE: 1 id on 1 threat" in T2["block"]
+    and "1 ids" not in T2["block"] and "1 threats" not in T2["block"], (P2, T2["block"][:600]))
+say("the incident-response questions get the skill's own numbering line, Q1 to Q10",
+    "Each incident-response question has a label, Q1 to Q10. 'Q' stands for question; the labels are the skill's own numbering, "
+    "the same in every run, not a published standard's." in T2["block"], T2["block"][:900])
 b = texts["block"]
 for name, text in [("the id line says the labels are the run's own, on a marked line", "Each threat has a label, TM-01 to TM-03. 'TM' stands for threat model; the labels are this run's own numbering, not a published standard's. <!-- id definition -->"),
                    ("the published ids are given with version and counts", "MITRE ATT&CK v20.1: 2 ids on 2 threats"),

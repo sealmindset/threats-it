@@ -41,7 +41,9 @@ SCHEMES = (("MITRE ATT&CK", r"T\d{4}(\.\d{3})?", True), ("MITRE ATLAS", r"AML\.[
            ("CVE", r"CVE-\d{4}-\d{4,}", False), ("GHSA", r"GHSA(-[0-9a-z]{4}){3}", False), ("CWE", r"CWE-\d+", True),
            ("OWASP list item", r"(ASI|LLM)\d{2}(:\d{4})?", True))   # (name, the whole id, a version is required)
 DEFAULT_MEANING = {("TM", "threat"): "threat model", ("D", "dependency"): "dependency", ("I", "incident"): "incident",
-                   ("V", "VEX statement"): "VEX statement", ("P", "project"): "project"}
+                   ("V", "VEX statement"): "VEX statement", ("P", "project"): "project",
+                   ("Q", "incident-response question"): "question"}
+SKILL_KINDS = {"incident-response question"}   # numbered by the skill, the same in every run, not by the run
 NOT_SCANNED = ("references.json", "references-head.json", "leverage.json", "model-head.json")
 
 
@@ -80,6 +82,8 @@ def own_ids(root):
     out.append(("VEX statement", ids(vex if isinstance(vex, list) else [])))
     out.append(("finding", ids(paths.get("findings"))))
     out.append(("path", ids(paths.get("paths"))))
+    answers = [read(root, os.path.relpath(p, root)) for p in sorted(glob.glob(os.path.join(root, "data", "derived", "ir", "*.json")))]
+    out.append(("incident-response question", sorted({i for i in ids(answers)}, key=lambda i: (len(i), i))))
     return out
 
 
@@ -123,7 +127,9 @@ def compute(root):
     for name, pattern, _ in SCHEMES:
         got = {s for s in seen if re.fullmatch(pattern, s)}  # the whole string: a loose T\d{4} also matches inside AML.T0051
         if got:
-            carrying = sum(1 for c in cards if any(re.fullmatch(pattern, str(t.get("id"))) for t in c.get("techniques") or []))
+            # a card carries the scheme when it cites one of its ids anywhere: a technique, or a CVE in its text
+            cite = re.compile(r"(?<![\w.-])(?:" + pattern + r")(?![\w-])")
+            carrying = sum(1 for c in cards if any(cite.search(s) for s in strings(c)))
             published.append({"scheme": name, "version": (head.get("published_versions") or {}).get(name), "ids": len(got),
                               "items_carrying": carrying if cards else None})
     return {"method": head.get("method"), "identifiers": identifiers, "published_ids": published,
@@ -134,10 +140,15 @@ def cell(s):
     return " ".join(str(s).replace("|", "\\|").split())
 
 
+def plural(k, word):
+    return f"{k} {word}" + ("" if k == 1 else "s")
+
+
 def id_line(i):
     span = f"{i['first']} to {i['last']}" if i["first"] != i["last"] else i["first"]
-    return (f"Each {i['kind']} has a label, {span}. '{i['prefix']}' stands for {i['stands_for']}; the labels are this "
-            f"run's own numbering, not a published standard's. {MARK}")
+    whose = ("the skill's own numbering, the same in every run" if i["kind"] in SKILL_KINDS else "this run's own numbering")
+    return (f"Each {i['kind']} has a label, {span}. '{i['prefix']}' stands for {i['stands_for']}; the labels are "
+            f"{whose}, not a published standard's. {MARK}")
 
 
 def render(refs):
@@ -146,8 +157,8 @@ def render(refs):
     lines = [id_line(i) for i in refs["identifiers"]]
     pub = []
     for p in refs["published_ids"]:
-        on = f" on {p['items_carrying']} threats" if p.get("items_carrying") is not None else ""
-        pub.append(f"{p['scheme']}{' ' + p['version'] if p.get('version') else ''}: {p['ids']} ids{on}")
+        on = f" on {plural(p['items_carrying'], 'threat')}" if p.get("items_carrying") is not None else ""
+        pub.append(f"{p['scheme']}{' ' + p['version'] if p.get('version') else ''}: {plural(p['ids'], 'id')}{on}")
     b = [START, "**Identifiers.**", ""]
     b += [x for ln in lines for x in (ln, "")] or ["This report makes up no identifiers of its own.", ""]
     b += ["Published ids cited, each from its own scheme: " + "; ".join(pub) + "." if pub else "No published id is cited.", "",

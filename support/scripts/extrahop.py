@@ -338,6 +338,17 @@ def read(od, s, suffix, method, path, body=None, what=None):
 
 
 # ---- IOC matching ------------------------------------------------------------------------------------------------
+SEARCHED_KEYS = ("ips", "unconfirmed_ips", "ip_prefixes", "domains", "sha256", "file_names")
+NOT_TERMS = ("name", "window_start", "provenance")
+
+
+def unsearched_of(ioc):
+    """{key: count} of the term lists in ioc.json this search does not take (web_terms, asns, ...). The documents name
+    them as not searched, so a feed line that counts them is never read as searched."""
+    return {k: len([x for x in v if x]) for k, v in sorted(ioc.items())
+            if k not in SEARCHED_KEYS + NOT_TERMS and isinstance(v, list) and any(v)}
+
+
 def terms_of(ioc):
     ips = [x for x in (ioc.get("ips") or []) + (ioc.get("unconfirmed_ips") or []) if x]
     other = [x for x in (ioc.get("domains") or []) + (ioc.get("sha256") or []) + (ioc.get("file_names") or []) if x]
@@ -462,7 +473,8 @@ def hunt(od, s, ioc_path, since, until):
     summary = {"console": s["label"], "window": {"from": since, "until": until}, "detections": len(dets), "detections_complete": done,
                "ioc_detections": len(ioc_dets), "ioc_devices": len(devs), "devices_complete": devs_done,
                "records": rec_state, "ioc_records": len(recs),
-               "terms": {"ips": len(ips), "ip_prefixes": len(prefixes), "other": len(other)}, "not_assessed": s["gaps"],
+               "terms": {"ips": len(ips), "ip_prefixes": len(prefixes), "other": len(other)},
+               "terms_not_searched": unsearched_of(ioc), "not_assessed": s["gaps"],
                "set_up": True, "failed_queries": failures_of(s)}
     write(od, s, "summary", summary)
     print(f"{s['where']} {since} to {until}: {len(dets)} detections{'' if done else ' (NOT complete)'}, {len(ioc_dets)} naming an "

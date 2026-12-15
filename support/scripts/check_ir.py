@@ -194,6 +194,11 @@ def main():
                                     f"blocked ({', '.join(B.BLOCKED)}) and why_not_us")
                     elif isinstance(n, dict) and grey(n.get("why_not_us")):
                         fail.append(f"{where}: grey word {grey(n.get('why_not_us'))!r} in a need's why_not_us")
+                    elif isinstance(n, dict) and n.get("blocked") == "rights" and re.search(
+                            r"Premium Investigation|\b422\b|Cloud Control Plane", f"{n.get('access')} {n.get('why_not_us')}"):
+                        fail.append(f"{where}: need {str(n.get('access'))[:50]!r} is not a lack of rights: ExtraHop's 422 means "
+                                    "the records are kept in RevealX 360 (blocked: elsewhere), and RevealX 360's 403 on records "
+                                    "means Premium Investigation is not confirmed (blocked: licence); one need for each")
             if a.get("clock") and not date(a["clock"]):
                 fail.append(f"{where}: clock {a['clock']!r} is not a date (YYYY-MM-DD)")
             if a.get("act") and ans in ("YES", "NO") and not proof:

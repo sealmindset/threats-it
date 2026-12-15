@@ -68,6 +68,10 @@ STRONG = (
     ("key-prefix", re.compile(r"(?<![A-Za-z0-9])(" + "|".join(PREFIXES) + r")(?![A-Za-z0-9])")),
     ("connection-string", re.compile(r"(?i)(?<![\w])(?:AccountKey|SharedAccessKey|Password|Pwd|client_secret)\s*=\s*"
                                      r"(\"[^\"]*\"|'[^']*'|[^;&\s\"'<>]+)")),
+    # a password in a URL (postgres://user:<password>@host, redis://:<password>@host): a connection string written as
+    # a URL. The scheme is at most 32 characters (linear time); the user stops at the first colon, the password at the
+    # next slash, which every :// has. Under a command-line key it is command-line instead (command_line() finds it)
+    ("connection-string", URL_PASSWORD := re.compile(r"(?i)\b[a-z][a-z0-9+.-]{0,31}://[^\s:/@\"'<>]*:([^\s/\"'<>]+)@")),
     ("sas", re.compile(r"(?i)(?:[?&;\s]|^)sig=([A-Za-z0-9%+/=_-]{16,})")),
     ("basic", re.compile(r"(?i)\bBasic\s+([A-Za-z0-9+/]{8,}={0,2})(?![A-Za-z0-9+/=])")),
     ("bearer", re.compile(r"(?i)\bBearer\s+([A-Za-z0-9._~+/-]{20,}=*)(?![A-Za-z0-9._~+/=-])")),
@@ -94,7 +98,8 @@ NO_ENTROPY = re.compile(r"hash|sha\d*|md5|thumbprint|etag|checksum|digest|finger
 NAMEISH = ("name", "displayName", "Name", "key", "Key", "variable", "header", "parameter")
 VALUEISH = ("value", "Value")
 SLOT_ANCESTORS = {"credentials", "credential", "secrets", "secret", "auth", "authentication", "authorization"}
-CRED_HEADER = re.compile(r"(?:authorization|apikey|subscriptionkey|functionskey|authtoken|accesstoken|token|cookie)$")
+CRED_HEADER = re.compile(r"(?:authorization|apikey|subscriptionkey|functionskey|authtoken|accesstoken|token|tokenid|"
+                         r"accesskey|cookie)$")
 BEGIN, END = "<!-- clear-text:begin -->", "<!-- clear-text:end -->"
 
 
@@ -188,10 +193,13 @@ def basic_pair(tok):
     return b":" in raw
 
 
-def strong(s):
-    """[(rule, start, end)]: each strong pattern in the text, the span the credential itself takes."""
+def strong(s, url=True):
+    """[(rule, start, end)]: each strong pattern in the text, the span the credential itself takes. url=False leaves
+    out the password in a URL, for a command line, where command_line() finds it as command-line."""
     hits = []
     for rule, rx in STRONG:
+        if rx is URL_PASSWORD and not url:
+            continue
         for m in rx.finditer(s):
             a, b = m.span(1)
             c = m.group(1)
@@ -387,7 +395,7 @@ class Scan:
         cmd = key is not None and norm(key).endswith("commandline")
         if cmd and self.mode == "log" and (not s or CMD_SAVED.fullmatch(s)):
             return s  # empty, or saved already as below: scrub and check change nothing
-        hits = [(r, a, b, None) for r, a, b in strong(s)]
+        hits = [(r, a, b, None) for r, a, b in strong(s, url=not cmd)]
         if cmd:  # in a log too: a typed password is no correlation id
             hits += [(r, a, b, None) for r, a, b in command_line(s) if not any(a < y and x < b for _, x, y, _ in hits)]
         if cmd and self.mode == "log":

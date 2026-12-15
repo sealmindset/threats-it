@@ -111,6 +111,7 @@ for name, text in [("the model opens with Where to start, in funding order", "##
                    ("a figure is numerator/denominator and a percentage to one decimal", "5/12 (41.7%) more susceptible pairs; 5/12 (41.7%) removed in total"),
                    ("the limit on not-assessed pairs is stated", "3/12 (25.0%) of the pairs are not assessed"),
                    ("it is not called proven exposure", "It is not proven exposure."),
+                   ("what a step removes is of the susceptible pairs, never called proven", "- **Removes, of the susceptible pairs:**"),
                    ("the owner and what must be bought are given", "- **To buy:** nothing to buy"),
                    ("an effort with no evidence reads not estimated, with what would settle it", "not estimated. What would settle it: a pilot on one device"),
                    ("the full table splits each project by verdict", "| P1 Managed settings | Technology | the platform owner | 3/12 (25.0%) | 1/12 (8.3%) | 0/12 (0.0%) | 2/4 | 2/3 |"),

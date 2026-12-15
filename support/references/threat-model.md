@@ -243,7 +243,7 @@ greedy funding order (take the project that resolves the most still-unresolved s
 pairs break ties, count again, repeat) with the cumulative figures after each step; the overlaps between
 projects; every reduces and detects item; and the pairs no project resolves. From that file it writes:
 - **Where to start**, at the top of `threat-model.md`, in plain language for leadership: the first projects in
-  funding order, and for each what it is, what it removes (proven, and not yet checked), who owns it, and
+  funding order, and for each what it is, what it removes (of the susceptible pairs, and of those not yet checked; never called proven), who owns it, and
   whether anything must be bought. It states the limit: where pairs are not assessed, a figure says what the
   work would remove if that instance is susceptible, not proven exposure.
 - **Mitigation leverage**, in `leverage-and-coverage.md`, for engineers: the full table, these rules, the greedy

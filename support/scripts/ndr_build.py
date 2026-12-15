@@ -10,7 +10,8 @@ Reads data/derived/ndr-head.json, which the analyst writes:
    "raw": "data/raw/ndr-<date>" (optional: the newest data/raw/ndr-*/ otherwise), "limits": ["..."] (optional)}
 and from the raw folder what extrahop.py saved for each console it searched (the appliance: extrahop-access.json,
 extrahop-summary.json and extrahop_* reads; RevealX 360: the same with revealx360). Each console numbers its own
-detections, so each is reported on its own, and the totals add them up (not de-duplicated).
+detections, and both can report the same sensor's traffic, so each is reported on its own and nothing is added
+across them: a count from one console is never summed with the other's.
 Writes data/derived/ndr.json (the figures both documents use), ndr.md and ndr-brief.md. check_ndr.py holds them to it.
 
 Neither document names a file of the run (references/report-standard.md, "No local references"): each read is given as
@@ -80,6 +81,7 @@ def console(raw, prefix, label):
     c["appliance"] = acc.get("appliance") or {}
     c["threat_collections"] = acc.get("threat_collections")
     c["window"], c["terms"] = sm["window"], sm["terms"]
+    c["terms_not_searched"] = sm.get("terms_not_searched") or {}
     c["detections"], c["complete"] = sm["detections"], sm["detections_complete"]
     c["devices_complete"] = sm.get("devices_complete", True)
     c["records"] = sm["records"]
@@ -164,7 +166,11 @@ def assemble(root):
         return f, probs
     f["window"], f["terms"] = on[0]["window"], on[0]["terms"]
     f["terms_total"] = sum(f["terms"].values())
-    f["detections"] = sum(c["detections"] for c in on)
+    f["terms_not_searched"] = on[0]["terms_not_searched"]
+    # Figures: one console's are its own. With more than one, no figure spans them: both can report the same sensor's
+    # traffic, so a sum would count it twice. Every text reads each console's own figure (c[...]) instead.
+    one = on[0] if len(on) == 1 else None
+    f["detections"] = one["detections"] if one else None
     f["complete"] = all(c["complete"] for c in on)
     f["devices_complete"] = all(c["devices_complete"] for c in on)
     f["records"] = records_state(on)
@@ -172,13 +178,39 @@ def assemble(root):
     f["failed"] = [x for c in on for x in c["failed"]]
     f["ioc_detections"] = [x for c in on for x in c["ioc_detections"]]
     f["ioc_devices"] = [x for c in on for x in c["ioc_devices"]]
-    f["ioc_records_total"] = sum(c["ioc_records_total"] for c in on)
-    f["context"] = {k: sum(c["context"][k] for c in on) for k in ("total", "no_status", "assigned", "ticketed", "resolved", "risk80", "unassigned")}
+    f["ioc_records_total"] = one["ioc_records_total"] if one else None
+    f["context"] = one["context"] if one else None
     return f, probs
 
 
+KIND = {"web_terms": "web request terms (paths, parameters or user agents)", "asns": "network numbers (ASNs)"}
+
+
+def not_searched_terms(f):
+    """'5 web request terms (...) and 2 network numbers (ASNs)': what the indicator file held that ExtraHop was not searched for."""
+    return " and ".join(f"{n(k)} {KIND.get(key, key.replace('_', ' '))}" for key, k in f["terms_not_searched"].items())
+
+
+def pl(k, word):
+    """'1 detection', '2 detections', '0 records'."""
+    return f"{n(k)} {word}" + ("" if k == 1 else "s")
+
+
+def where(c):
+    return "the ExtraHop appliance" if c["prefix"] == "extrahop" else c["label"]
+
+
+def per_console(on, fn):
+    """'<console> <figure>, <console> <figure>': each console's own figure, never a sum of them."""
+    return ", ".join(f"{c['label']} {fn(c)}" for c in on)
+
+
+def console_hits(c):
+    return bool(c["ioc_detections"] or c["ioc_devices"] or c["ioc_records_total"])
+
+
 def hits(f):
-    return len(f["ioc_detections"]) + len(f["ioc_devices"]) + f["ioc_records_total"]
+    return any(console_hits(c) for c in f["consoles"] if c["searched"])
 
 
 def verdict(f):
@@ -187,13 +219,25 @@ def verdict(f):
             return "NOT ASSESSED: ExtraHop is not set up for this run, so no network detection was searched."
         return f"NOT ASSESSED: ExtraHop was not searched ({f['why']})."
     gaps = (not f["complete"]) or (not f["devices_complete"]) or f["records"] != "searched" or f["unsearched"]
+    on = [c for c in f["consoles"] if c["searched"]]
+    multi = len(on) > 1
     if hits(f):
-        on = [c for c in f["consoles"] if c["searched"]]
-        each = (" (" + ", ".join(f"{c['label']} {n(len(c['ioc_detections']))}" for c in on) + ")") if len(on) > 1 else ""
-        return (f"FOUND: {n(len(f['ioc_detections']))} detections{each}, {n(len(f['ioc_devices']))} devices and "
-                f"{n(f['ioc_records_total'])} records name an indicator" + (" (some parts not assessed, section 3)" if gaps else "") + ".")
+        if multi:
+            return ("FOUND: " + "; ".join(f"in {where(c)}, {pl(len(c['ioc_detections']), 'detection')}, "
+                                          f"{pl(len(c['ioc_devices']), 'device')} and {pl(c['ioc_records_total'], 'record')}"
+                                          for c in on)
+                    + " name an indicator. Each console's figures are its own: the same traffic can be seen by both, so "
+                    "they are not added" + (" (some parts not assessed, section 3)" if gaps else "") + ".")
+        return (f"FOUND: {pl(len(f['ioc_detections']), 'detection')}, {pl(len(f['ioc_devices']), 'device')} and "
+                f"{pl(f['ioc_records_total'], 'record')} name an indicator" + (" (some parts not assessed, section 3)" if gaps else "") + ".")
+    read = (f"{per_console(on, lambda c: n(c['detections']))} read" if multi else f"{n(f['detections'])} read")
     if not f["complete"]:
-        return f"NOT ASSESSED: the detections were not all read ({n(f['detections'])} read), so this is not a clean result."
+        return f"NOT ASSESSED: the detections were not all read ({read}), so this is not a clean result."
+    if multi:
+        return ("NONE FOUND in the detections: no detection in the window names an indicator ("
+                + per_console(on, lambda c: n(c["detections"]) + " detections") + ")"
+                + ("; records were not searched (section 3)" if f["records"] != "searched" else "")
+                + "".join(f"; {c['label']} was not searched (section 3)" for c in f["unsearched"]) + ".")
     return (f"NONE FOUND in the detections: none of the {n(f['detections'])} detections in the window names an indicator"
             + ("; records were not searched (section 3)" if f["records"] != "searched" else "")
             + "".join(f"; {c['label']} was not searched (section 3)" for c in f["unsearched"]) + ".")
@@ -252,7 +296,8 @@ def render(f):
         return "\n".join(out)
     on = [c for c in f["consoles"] if c["searched"]]
     multi = len(f["consoles"]) > 1
-    w, t, k = f["window"], f["terms"], f["context"]
+    w, t = f["window"], f["terms"]
+    each = (lambda fn: per_console(on, fn)) if len(on) > 1 else (lambda fn: fn(on[0]))
     out += ["## 1. What was searched", ""]
     out += [describe(c) for c in on]
     out += [f"- **{c['label']}:** not searched: {c['why']}." for c in f["unsearched"]]
@@ -261,6 +306,10 @@ def render(f):
             f"{n(t['other'])} names and hashes" + (f", from {f['feed']}." if f["feed"] else "."),
             "- **Matching:** an address matches whole (10.0.0.1 is not 10.0.0.12), a prefix at the start of an address, and a name or "
             "hash in any case anywhere in the detection (its participants and properties)."]
+    if f["terms_not_searched"]:
+        out.append(f"- **Not searched:** {not_searched_terms(f)} from the indicator file. This search takes addresses, address "
+                   "prefixes, domains, file hashes and file names only, so these are not among the indicators above and nothing here "
+                   "says whether ExtraHop saw them.")
     tcs = [(c["label"], c["threat_collections"]) for c in on]
     if len(on) == 1 and on[0]["prefix"] == "extrahop":
         out.append(f"- **Threat collections loaded on the appliance:** {n(tcs[0][1]) if tcs[0][1] is not None else 'not read'}.")
@@ -272,7 +321,7 @@ def render(f):
         out += ["", "### Reads" + (f": {c['label']}" if multi else ""), ""] + reads_table(c)
     col = " Console |" if multi else ""
     sep = "---|" if multi else ""
-    out += ["", "## 2. Result", "", f"### Detections naming an indicator: {n(len(f['ioc_detections']))}", ""]
+    out += ["", "## 2. Result", "", f"### Detections naming an indicator: {each(lambda c: n(len(c['ioc_detections'])))}", ""]
     if f["ioc_detections"]:
         out += [("Where to look: the console in each row (the ExtraHop appliance or RevealX 360), Detections, by detection id, or "
                  "`GET /api/v1/detections/<id>` on that console." if multi else
@@ -286,11 +335,12 @@ def render(f):
         if users:
             out += ["", f"Participants that carry a user name: {n(users)}. Names are not printed here: ExtraHop shows them under the detection id."]
     elif f["complete"]:
-        out.append(f"None of the {n(f['detections'])} detections in the window names an indicator; every page was read.")
+        out.append(f"None of the {n(f['detections'])} detections in the window names an indicator; every page was read." if len(on) == 1
+                   else f"No detection in the window names an indicator ({each(lambda c: n(c['detections']))}); every page was read.")
     else:
-        out.append(f"NOT ASSESSED: the detections were not all read ({n(f['detections'])} read). The ones read name none, which is not "
+        out.append(f"NOT ASSESSED: the detections were not all read ({each(lambda c: n(c['detections']))} read). The ones read name none, which is not "
                    "a clean result.")
-    out += ["", f"### Devices with an indicator address: {n(len(f['ioc_devices']))}", ""]
+    out += ["", f"### Devices with an indicator address: {each(lambda c: n(len(c['ioc_devices'])))}", ""]
     if f["ioc_devices"]:
         out += [("Where to look: the console in each row, Assets, by device id, or `GET /api/v1/devices/<id>` on that console. Device "
                  "names are not printed here." if multi else
@@ -313,6 +363,9 @@ def render(f):
     gaps = [f"- **{(x['console'] + ': ') if multi else ''}{x['what']}** ({x['status']}: {x['why']}). Closes with {x['closes_with']}."
             for x in f["not_assessed"]]
     gaps += [f"- **{c['label']}:** not searched ({c['why']})." for c in f["unsearched"]]
+    if f["terms_not_searched"]:
+        gaps.append(f"- **{not_searched_terms(f)}** (not searched: this search does not take them). Closes with a search of "
+                    "ExtraHop's flow, DNS and HTTP records for them, where those records can be read (the console's Records).")
     gaps += [f"- **{x['query']}** in {x['where']}: " + ("PARTIAL" if x.get("kind") == "partial" else "FAILED") + f" ({x['status']})."
              for x in f["failed"]]
     out += gaps or ["Nothing: every read answered."]
@@ -323,8 +376,8 @@ def render(f):
                    f"No status set: {n(x['no_status'])}. Assigned to someone: {n(x['assigned'])}; assigned to no one: {n(x['unassigned'])}. "
                    f"With a ticket: {n(x['ticketed'])}. With a resolution: {n(x['resolved'])}. Risk 80 or more: {n(x['risk80'])}.")
     if len(on) > 1:
-        out.append(f"- **Both consoles together:** {n(k['total'])} detections; assigned to no one: {n(k['unassigned'])}; with a ticket: "
-                   f"{n(k['ticketed'])}. The same traffic can raise a detection in each console, so these are not de-duplicated.")
+        out.append("- **The consoles are not added together.** The same traffic can raise a detection in each, and both can "
+                   "report the same sensor, so a sum would count it twice.")
     out += ["- Whether these are reviewed somewhere else (a ticketing system, another console) was not read.", ""]
     if len(on) == 1:
         if on[0]["context"]["types"]:
@@ -345,8 +398,8 @@ def render(f):
             "- Whether each detection is an attack is not judged here.",
             "- User names and device names are not printed; ExtraHop shows them under the detection and device ids."]
     if len(on) > 1:
-        out.append("- The appliance and RevealX 360 each number their own detections; the same traffic can raise a detection in each, so "
-                   "counts across the two are not de-duplicated.")
+        out.append("- The appliance and RevealX 360 each number their own detections, and the same traffic can raise a detection in each, "
+                   "so every figure here is one console's own and none is added across the two.")
     out += [*[f"- {x}" for x in f["limits"]], ""]
     return "\n".join(out)
 
@@ -370,46 +423,65 @@ def render_brief(f):
                 "## What we are not claiming", "", "- Not searched is not the same as nothing found.", *[f"- {x}" for x in f["limits"]], ""]
         return "\n".join(out)
     on = [c for c in f["consoles"] if c["searched"]]
-    w, c = f["window"], f["context"]
-    nd, nv, nr = len(f["ioc_detections"]), len(f["ioc_devices"]), f["ioc_records_total"]
+    w, multi = f["window"], len(on) > 1
+    place = lambda c: "our appliance" if c["prefix"] == "extrahop" else c["label"]
     who = ("our ExtraHop appliance and RevealX 360, ExtraHop's cloud service," if len(on) > 1
            else "RevealX 360, ExtraHop's cloud service," if on[0]["prefix"] == "revealx360" else "it")
     out[-1] += (f" We searched ExtraHop for {n(f['terms_total'])} indicators" + (f" from {f['feed']}" if f["feed"] else "")
                 + f", in every detection {who} raised from {w['from']} to {w['until']}.")
     if len(on) > 1:
         out[-1] += " Each keeps its own detections, so both were searched."
+    if f["terms_not_searched"]:
+        out[-1] += (f" The search does not take every kind of indicator: {not_searched_terms(f)} were not searched, so nothing here "
+                    "says whether ExtraHop saw them.")
     out += ["", "## What is the problem?", ""]
-    found = [x for x in (f"{n(nd)} detections that name one of this threat's indicators" if nd else "",
-                         f"{n(nv)} devices on our network that used one of its addresses" if nv else "",
-                         f"{n(nr)} connection records that name one" if nr else "") if x]
-    if found:
-        out.append("ExtraHop holds " + ", and ".join(found) + ". Each needs a person to confirm whether it is the attack.")
-        if nd and len(on) > 1:
-            out.append("Of those detections, " + " and ".join(f"{n(len(c['ioc_detections']))} {'is' if len(c['ioc_detections']) == 1 else 'are'} in "
-                                                         f"{'our appliance' if c['prefix'] == 'extrahop' else c['label']}"
-                                                         for c in on)
-                       + "; the two can be the same traffic, seen by each.")
-    if not f["complete"]:
-        out.append(f"The search did not finish: {n(f['detections'])} detections were read and the rest were not, so this is not a clean result.")
-    elif not found:
-        out.append(f"None of the {n(f['detections'])} detections ExtraHop raised in that time names one of this threat's indicators.")
+    def found_in(c):
+        nd, nv, nr = len(c["ioc_detections"]), len(c["ioc_devices"]), c["ioc_records_total"]
+        return [x for x in (f"{pl(nd, 'detection')} that name{'s' if nd == 1 else ''} one of this threat's indicators" if nd else "",
+                            f"{pl(nv, 'device')} on our network that used one of its addresses" if nv else "",
+                            f"{pl(nr, 'connection record')} that name{'s' if nr == 1 else ''} one" if nr else "") if x]
+    found = hits(f)
+    if not multi:
+        if found:
+            out.append("ExtraHop holds " + ", and ".join(found_in(on[0])) + ". Each needs a person to confirm whether it is the attack.")
+        if not f["complete"]:
+            out.append(f"The search did not finish: {n(f['detections'])} detections were read and the rest were not, so this is not a clean result.")
+        elif not found:
+            out.append(f"None of the {n(f['detections'])} detections ExtraHop raised in that time names one of this threat's indicators.")
+    else:
+        for c in on:
+            if found_in(c):
+                out.append(f"{place(c)[0].upper() + place(c)[1:]} holds " + ", and ".join(found_in(c)) + ".")
+            if not c["complete"]:
+                out.append(f"The search of {place(c)} did not finish: {n(c['detections'])} detections were read and the rest were not, "
+                           "so this is not a clean result.")
+            elif not found_in(c):
+                out.append(f"None of the {n(c['detections'])} detections {place(c)} raised in that time names one of this threat's indicators.")
+        if found:
+            out.append("Each needs a person to confirm whether it is the attack. The two can be the same traffic, seen by each, so "
+                       "their figures are not added.")
     for u in f["unsearched"]:
         out.append(f"{u['label']} could not be searched, so what it holds for this threat is unknown.")
     if f["records"] not in ("searched", "not searched (no IOC terms)"):
         out.append("ExtraHop's record of each individual connection could not be searched, so a connection that raised no detection is "
                    "not ruled out.")
-    if c["total"]:
-        out += ["", f"Separately, {n(c['unassigned'])} of the {n(c['total'])} detections in that time are assigned to no one, and "
-                    f"{n(c['ticketed'])} have a ticket."]
+    rest = [(f"{n(c['context']['unassigned'])} of the {n(c['context']['total'])} detections "
+             + (f"{place(c)} raised " if multi else "") + "in that time are assigned to no one, and "
+             f"{n(c['context']['ticketed'])} have a ticket") for c in on if c["context"]["total"]]
+    if rest:
+        out += ["", "Separately, " + "; ".join(rest) + "."]
+    unassigned = [c for c in on if c["context"]["unassigned"]]
     out += ["", "## What happens if we don't act?", ""]
-    if nd or nv or nr:
+    if found:
         out.append("The detections stay unconfirmed. If one is the attack, whatever access it shows stays in the attacker's hands until "
                    "someone looks. What the clean-up would cost cannot be told from ExtraHop alone.")
     else:
         out.append("Nothing found here needs action for this threat."
                    + (" What was not searched stays unknown." if f["not_assessed"] or f["failed"] or not f["complete"] or f["unsearched"] else ""))
-    if c["unassigned"]:
-        out.append(f"Detections assigned to no one are signals no one has been asked to act on: {n(c['unassigned'])} in this window.")
+    if unassigned:
+        out.append("Detections assigned to no one are signals no one has been asked to act on: "
+                   + " and ".join(f"{n(c['context']['unassigned'])}" + (f" in {place(c)}" if multi else "") for c in unassigned)
+                   + " in this window.")
     out += ["", "## Are there benefits beyond this?", ""]
     premium = any("Premium Investigation" in x["closes_with"] for x in f["not_assessed"])
     if any("RevealX 360" in x["closes_with"] for x in f["not_assessed"]):
@@ -419,8 +491,13 @@ def render_brief(f):
     out.append("The same search runs again for any later threat with no new access.")
     out += ["", "## What is involved in resolving it?", ""]
     acts = []
-    if nd or nv or nr:
-        acts.append(f"The security operations team confirms or rules out each of the {n(nd + nv + nr)} items in section 2 of ndr.md.")
+    if found and not multi:
+        c0 = on[0]
+        acts.append(f"The security operations team confirms or rules out each of the "
+                    f"{n(len(c0['ioc_detections']) + len(c0['ioc_devices']) + c0['ioc_records_total'])} items in section 2 of ndr.md.")
+    elif found:
+        acts.append("The security operations team confirms or rules out each detection, device and record in section 2 of ndr.md, "
+                    "console by console.")
     seen = set()
     for x in f["not_assessed"]:
         if x["closes_with"] in seen:
@@ -430,8 +507,8 @@ def render_brief(f):
                     if len(on) > 1 else f"{x['what'][0].upper() + x['what'][1:]}: {x['closes_with']}.")
     acts += [f"{u['label']}: {u['why']}." for u in f["unsearched"]]
     acts += [f"Run the search again once {x['query']} answers (it ended with {x['status']})." for x in f["failed"]]
-    if c["unassigned"]:
-        acts.append(f"Someone is made responsible for the {n(c['unassigned'])} detections assigned to no one.")
+    acts += [f"Someone is made responsible for the {n(c['context']['unassigned'])} detections assigned to no one"
+             + (f" in {place(c)}" if multi else "") + "." for c in unassigned]
     out += [f"- {x}" for x in acts] or ["- Nothing for this threat."]
     if premium:
         out.append("- Premium Investigation is an ExtraHop licence option. Whether we already have it, and what it would cost, was not checked.")

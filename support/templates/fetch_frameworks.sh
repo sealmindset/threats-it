@@ -8,6 +8,8 @@
 # sources a run needs beyond these, never remove a line to hide a failure.
 # Exit 3 when anything failed: each failure is named, and its framework row reads "not assessed" (its source could
 # not be archived). A row is never dropped quietly. Downloaded files are data: they are parsed, never run.
+# The NVD line asks for one record and names no CVE: its URL is printed in the Frameworks table, and a sample CVE
+# there (before 1.23.1, Log4Shell's) reads as one the report is about.
 set -u
 cd "$(dirname "$0")/.."
 SKILL="${THREATS_IT:-$HOME/.claude/threats-it-support}"
@@ -23,7 +25,7 @@ attack-versions	html	https://attack.mitre.org/resources/versions/
 atlas-data	api	https://raw.githubusercontent.com/mitre-atlas/atlas-data/main/dist/ATLAS.yaml
 owasp-agentic-top10	html	https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/
 cisa-kev	html	https://www.cisa.gov/known-exploited-vulnerabilities-catalog
-nvd-api	api	https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=CVE-2021-44228
+nvd-api	api	https://services.nvd.nist.gov/rest/json/cves/2.0?resultsPerPage=1
 msrc-api	api	https://api.msrc.microsoft.com/cvrf/v3.0/updates
 openvex-spec	api	https://raw.githubusercontent.com/openvex/spec/main/OPENVEX-SPEC.md
 schneier-attack-trees	html	https://www.schneier.com/academic/archives/1999/12/attack_trees.html
