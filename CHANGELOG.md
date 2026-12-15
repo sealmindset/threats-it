@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.24.1 -- 2026-12-15
+Two faults the Vite project's rebuild on 1.24.0 found in 1.23.1 and 1.24.0 (Rob: "go").
+
+- **The Q1 to Q17 line is in every document that names one.** 1.23.1 made the incident-response questions an id
+  scheme, and `check_refs.py` then wanted its line in `ir.md`, `ir-brief.md`, `dm.md` and `CSIRT.md`, which nothing
+  wrote: a run that keeps references could not build. `ir_build.py` and `dm_build.py` now write it, from
+  `refs_build.py`, so it is the same line.
+- **Repositories where the classifier looked are not a clear-text count.** 1.24.0 made "repositories" a noun the
+  sentence check counts, so "the files in 15 repositories: 0 readable in clear text" read as 15 credentials. A
+  repository in a clear-text sentence is where it looked, and is not counted.
+
 ## 1.24.0 -- 2026-12-15
 The Vite run's fact-check found the in-scope gate could never mark a repository's lockfile CONFIRMED: the 2026-12-10
 rule wants an asset seen within 7 days with its service running or listening, and a lockfile has nothing that runs.

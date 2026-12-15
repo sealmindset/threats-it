@@ -417,6 +417,8 @@ code_doc("1 repository affected in code", "1 repository is affected: its lockfil
 code_doc("2 repositories affected, when 1 is CONFIRMED", "2 repositories are affected.", "of 2")
 code_doc("a repository called exposed", "1 repository is exposed.", "affected in code, never exposed")
 code_doc("the repository count is not the hosts' count", "1 host is affected. 1 repository is affected.")
+code_doc("repositories where the classifier looked are not a clear-text count",
+         "The 67 committed files in 15 repositories were read through the classifier too: 0 readable in clear text.")
 ledger_fault("code: a set that mixes code with running assets is refused",
              lambda L2: (with_code(L2), it_(L2, "REPO-AFFECTED").update(sets=["hosts"])), "mixes code items")
 ledger_fault("code: a code item's version is read from its lockfile",
