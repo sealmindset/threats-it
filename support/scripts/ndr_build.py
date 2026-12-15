@@ -21,6 +21,10 @@ A summary that says ExtraHop was not set up gives two short documents that say s
 """
 import collections, datetime as dt, glob, json, os, sys
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import extrahop as X  # noqa: E402  (one definition of which indicator kinds the search takes)
+
 API = "/api/v1"
 
 
@@ -64,7 +68,23 @@ def rows_of(result):
 CONSOLES = (("extrahop", "ExtraHop appliance"), ("revealx360", "RevealX 360"))
 
 
-def console(raw, prefix, label):
+def unsearched(sm, ioc, prefix):
+    """(the indicator kinds the search did not take, a problem). A summary from 1.23.1 on records them; an older one
+    did not, and the project's ioc.json says, when it holds exactly what that search counted. Otherwise the build
+    stops rather than let a kind read as searched."""
+    if "terms_not_searched" in sm:
+        return sm["terms_not_searched"] or {}, None
+    if ioc is not None:
+        ips, prefixes, other = X.terms_of(ioc)
+        got = {"ips": len(ips), "ip_prefixes": len(prefixes), "other": len(other)}
+        if all((sm.get("terms") or {}).get(k, 0) == v for k, v in got.items()):
+            return X.unsearched_of(ioc), None
+    return {}, (f"{prefix}-summary.json does not record which indicator kinds were not searched, and "
+                f"data/derived/ioc.json {'is missing' if ioc is None else 'does not hold what that search counted'}: "
+                f"run extrahop.py hunt again, or restore the ioc.json it searched")
+
+
+def console(raw, prefix, label, ioc=None):
     """(one console's figures, a problem): None, None when extrahop.py wrote nothing for it."""
     acc = saved(raw, f"{prefix}-access") or {}
     sm = saved(raw, f"{prefix}-summary") or {}
@@ -81,7 +101,9 @@ def console(raw, prefix, label):
     c["appliance"] = acc.get("appliance") or {}
     c["threat_collections"] = acc.get("threat_collections")
     c["window"], c["terms"] = sm["window"], sm["terms"]
-    c["terms_not_searched"] = sm.get("terms_not_searched") or {}
+    c["terms_not_searched"], prob = unsearched(sm, ioc, prefix)
+    if prob:
+        return c, prob
     c["detections"], c["complete"] = sm["detections"], sm["detections_complete"]
     c["devices_complete"] = sm.get("devices_complete", True)
     c["records"] = sm["records"]
@@ -147,9 +169,11 @@ def assemble(root):
     if not raw or not os.path.isdir(raw):
         return None, probs + ["no data/raw/ndr-*/ folder: run extrahop.py access and hunt first"]
     f = {"title": head.get("title"), "as_of": head.get("as_of"), "feed": head.get("feed") or "", "limits": head.get("limits") or []}
+    ip = os.path.join(root, "data", "derived", "ioc.json")
+    ioc = read_json(ip) if os.path.isfile(ip) else None
     cons = []
     for prefix, label in CONSOLES:
-        c, prob = console(raw, prefix, label)
+        c, prob = console(raw, prefix, label, ioc)
         probs += [prob] if prob else []
         cons += [c] if c else []
     if not cons and not probs:
