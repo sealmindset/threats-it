@@ -380,8 +380,14 @@ nf = [NOT[n - o0] for n in range(o0, o0 + len(NOT)) if byrow.get(n) or sv[n]["Pr
 check(f"not a password on a command line: no finding, and from a log only the line's length is saved "
       f"(wrong for: {'; '.join(nf) or 'none'})", not nf)
 o1 = o0 + len(NOT)
-nd = [FORMS[n - o1][0] for n in range(o1, o1 + len(FORMS)) if byrow.get(n) or sv[n]["Description"] != ROWS[n]["Description"]]
+# a password in a URL is a strong pattern of its own (1.23.1): under any key it is a connection string, never saved
+URLF = "a password in a URL's user part"
+nd = [FORMS[n - o1][0] for n in range(o1, o1 + len(FORMS))
+      if FORMS[n - o1][0] != URLF and (byrow.get(n) or sv[n]["Description"] != ROWS[n]["Description"])]
 check(f"the same lines under a key that is not a command line (Description) are left alone (got {nd})", not nd)
+nu = next(n for n in range(o1, o1 + len(FORMS)) if FORMS[n - o1][0] == URLF)
+check(f"except a password in a URL, which is a connection string under any key (got {[f['rule'] for f in byrow.get(nu, [])]})",
+      [f["rule"] for f in byrow.get(nu, [])] == ["connection-string"] and sv[nu]["Description"] != ROWS[nu]["Description"])
 o2 = o1 + len(FORMS)
 for i, (form, line, rule) in enumerate(LEAKED):
     f, v = byrow.get(o2 + i, []), V[f"lk_v{i}"]
@@ -412,6 +418,23 @@ sc3 = cleartext.Scan("config")
 again3 = sc3.run(copy.deepcopy(sc_))
 check("a line saved in the marker form, scanned again, is left as it is and records nothing (log and configuration)",
       again == sv and not sc2.found and not sc2.lines and again3 == sc_ and not sc3.found and not sc3.lines)
+# 1.23.1: a password inside a URL in a configuration value; a logged access_key or token_id header
+V["url_pw"] = pw()
+scu = cleartext.Scan("config")
+gotu = scu.run({"id": "/x/settings/s1", "properties": {"DATABASE_URL": f"postgres://app:{V['url_pw']}@db.example:5432/x",
+                                                       "CACHE": "redis://:{{cache-pass}}@cache:6379", "SITE": "https://h.example:8443/p@x"}})
+check(f"a password inside a URL in a setting is a connection string; a reference and a path are not (got {[f['rule'] for f in scu.found]})",
+      [(f["rule"], f["length"]) for f in scu.found] == [("connection-string", len(V["url_pw"]))]
+      and V["url_pw"] not in json.dumps(gotu) and gotu["properties"]["CACHE"] == "redis://:{{cache-pass}}@cache:6379")
+V["url_cmd"] = pw()
+scc = cleartext.Scan("log")
+scc.run([{"ProcessCommandLine": f"psql postgres://app:{V['url_cmd']}@db.example/x"}])
+check(f"the same in a command line stays command-line (got {[f['rule'] for f in scc.found]})",
+      [f["rule"] for f in scc.found] == ["command-line"])
+sch = cleartext.Scan("config")
+sch.run({"id": "/x/diagnostics/d2", "properties": {"frontend": {"request": {"headers": ["access_key", "token_id", "X-Trace-Id"]}}}})
+check(f"a logged access_key or token_id header is logged-header; a trace id is not (got {[(f['rule'], f['path']) for f in sch.found]})",
+      [(f["rule"], f["path"]) for f in sch.found] == [("logged-header", "properties.frontend.request.headers (access_key, token_id)")])
 V["after_mark"] = pw()
 tail = f"[command line: 13 chars; not saved] {mark_of('command-line', pw())} net user a {V['after_mark']}"
 sc4 = cleartext.Scan("log")

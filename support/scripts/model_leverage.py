@@ -185,7 +185,7 @@ def render(model, projects, lev, id_lines=()):
             effort = p["effort"] if p["effort"] != "not estimated" else f"not estimated. What would settle it: {p['settles']}"
             s += [f"### {o['step']}. {p['name']}", "",
                   f"- **What it is:** {p['involves']} ({p['tag']}{', ' + p['secondary_tag'] if p.get('secondary_tag') else ''})",
-                  f"- **Removes, proven:** {frac(o['new_susceptible'], T)} more susceptible pairs; {frac(o['cum_susceptible'], T)} removed in total after this step.",
+                  f"- **Removes, of the susceptible pairs:** {frac(o['new_susceptible'], T)} more susceptible pairs; {frac(o['cum_susceptible'], T)} removed in total after this step.",
                   f"- **Would remove, not yet checked:** {frac(o['new_not_assessed'], T)} more not-assessed pairs; {frac(o['cum_not_assessed'], T)} in total after this step.",
                   f"- **Owner:** {p['owner_role']}", f"- **To buy:** {p['purchase']}", f"- **Effort:** {effort}", ""]
         if not lev["order"]:

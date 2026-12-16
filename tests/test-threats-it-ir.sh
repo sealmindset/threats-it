@@ -131,6 +131,30 @@ case("an api proof with no url, over a read whose request names none, is refused
 case("the same proof with its method and url passes", "", expect_ok=True,
      change=lambda h, a: a["Q14"]["proof"].append(dict(API, method="GET",
          url="https://management.azure.com/subscriptions/{subscriptionId}/providers/Microsoft.Insights/eventtypes/management/values")))
+# 1.23.1: ExtraHop's 422 (records kept in RevealX 360) and RevealX 360's 403 (Premium Investigation) are not a lack of rights
+case("rights for Premium Investigation is refused", "is not a lack of rights",
+     lambda h, a: a["Q7"]["needs"][0].update(blocked="rights", why_not_us="RevealX 360 answered 403: Premium Investigation is not confirmed."))
+case("rights for ExtraHop's 422 is refused", "is not a lack of rights",
+     lambda h, a: a["Q7"]["needs"][0].update(blocked="rights", why_not_us="The appliance answered 422 to the records query."))
+case("licence for Premium Investigation, and elsewhere for the 422, pass", "", expect_ok=True,
+     tech=TECH + "\nRevealX 360 answered 403; the appliance answered 422.\n",
+     change=lambda h, a: a["Q7"].update(needs=[
+         {"access": "RevealX 360 records", "grants": "the ExtraHop administrator", "blocked": "licence",
+          "why_not_us": "RevealX 360 answered 403: Premium Investigation is not confirmed."},
+         {"access": "Records kept in RevealX 360", "grants": "the ExtraHop administrator", "blocked": "elsewhere",
+          "why_not_us": "The appliance answered 422 to the records query."}]))
+br = open(os.path.join(proj, "p", "ir-brief.md")).read()
+ok = "It needs a licence option we have not confirmed we hold:" in br and "The record is kept somewhere this run does not read:" in br
+print(("ok  " if ok else "BAD ") + "the brief says a licence option and a record kept elsewhere, never a lack of rights"); bad += not ok
+# 1.23.1: a NO to "Is it contained on our side?" is the finding, never "we searched everywhere and found nothing"
+FACTNO = {"answer": "NO", "basis": "fact", "finding": "A credential is still valid.", "validate": ["Open the page and check its hash."],
+          "proof": [{"kind": "file", "path": "data/raw/sources/page.txt", "shows": "The credential is valid."}], **PLAINS}
+case("a NO on a record to Q12 passes", "", expect_ok=True, change=lambda h, a: a.__setitem__("Q12", copy.deepcopy(FACTNO)))
+br = open(os.path.join(proj, "p", "ir-brief.md")).read()
+q12 = br.split("## Q12.")[1].split("\n## ")[0]
+ok = ("**NO.** No, and that is the finding" in q12 and "found nothing" not in q12
+      and "A NO is not always the all-clear." in br and '"Is it contained on our side?"' in br)
+print(("ok  " if ok else "BAD ") + f"Q12's NO reads as the finding, and the brief says a NO is not always the all-clear"); bad += not ok
 case("an act on a NOT PROVEN without a clock is accepted", "", lambda h, a: a["Q7"].update(act="Ask for the access.", clock=None),
      expect_ok=True)
 case("a hand-edited ir.md is refused", "differs from what ir_build.py writes",

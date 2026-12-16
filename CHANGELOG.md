@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.23.1 -- 2026-12-15
+Rob: "fix for 1.23.1". The faults the Vite run's fact-check (2026-12-14) and the Rancher Desktop model run
+(2026-12-15) found in the skill itself.
+
+- **ExtraHop: no figure adds the two consoles.** The appliance and RevealX 360 can report the same sensor's traffic,
+  so a total of the two could count some detections twice. `ndr_build.py` now gives every figure per console (the
+  verdict, the headings, "none of the N detections", the untriaged counts and what to do), and says none is added.
+- **ExtraHop: terms it does not search are named as not searched.** `ioc.json` lists such as `web_terms` (request
+  paths and user agents) and `asns` were counted in the feed line as if searched. `extrahop.py` records them
+  (`terms_not_searched`), and both documents name them as not searched, in section 1 and section 3 of `ndr.md`.
+- **Clear text: a password inside a URL.** `scheme://user:<password>@host` in a configuration value or a log is now a
+  `connection-string` finding (on a command line it stays `command-line`). The logged-header rule now covers the
+  `access_key` and `token_id` headers.
+- **Incident response: why a NOT PROVEN was not settled.** A need can be `licence` (a product option not confirmed as
+  held), and `elsewhere` covers another console's records. `check_ir.py` refuses `rights` for ExtraHop's 422 (records
+  kept in RevealX 360) or Premium Investigation. A NO to "Is it contained on our side?", "Is it contained at the
+  source?" or "Would we detect it if it happened again?" is the finding (`no_is_finding`), and the brief says so,
+  never "we searched everywhere it could be and found nothing".
+- **References.** A card that cites a CVE only in its text now counts as carrying it ("CVE: 1 id on 1 threat", not
+  "1 ids on 0 threats"). The incident-response questions get the line that says Q1 to Q17 are the skill's own
+  numbering. The NVD row of the Frameworks table no longer cites a Log4Shell sample: `fetch_frameworks.sh` asks the
+  NVD API for one record and names no CVE.
+- **OpenVEX author.** `build.sh` takes the author from `VEX_AUTHOR`, `THREATS_IT_ORG` or the profile's "Organisation
+  name" line, and `openvex.py` refuses a placeholder ("Your Organisation Information Security", `<Org>`) instead of
+  publishing it.
+- **Threat model.** "Where to start" said "Removes, proven" for susceptible pairs, which are conditions in place, not
+  proof. It now reads "Removes, of the susceptible pairs".
+
 ## 1.23.0 -- 2026-12-14
 Rob, reviewing the "Plan for the hit that gets through" text (the self-sealing SOC: every alert investigated within
 minutes, related alerts correlated, verdicts on evidence, containment within policy, each verdict tuning detection):

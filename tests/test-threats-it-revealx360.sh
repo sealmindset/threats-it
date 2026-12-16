@@ -125,9 +125,11 @@ check("hunt: only reads, and no saved file carries a secret", only_reads() and n
 rc, o = tool(p, "ndr_build.py")
 check(f"build: ndr_build.py writes both documents (got {rc}: {o.strip()[:160]})", rc == 0)
 md, br = docs(p)
-check("build: the verdict adds both consoles up",
-      "**Verdict:** FOUND: 3 detections (ExtraHop appliance 2, RevealX 360 1), 2 devices and 0 records name an indicator "
-      "(some parts not assessed, section 3)." in md and "Of those detections, 2 are in our appliance and 1 is in RevealX 360" in br)
+check("build: the verdict gives each console's own figures and adds none",
+      "**Verdict:** FOUND: in the ExtraHop appliance, 2 detections, 1 device and 0 records; in RevealX 360, 1 detection, "
+      "1 device and 0 records name an indicator." in md and "they are not added (some parts not assessed, section 3)." in md
+      and "Our appliance holds 2 detections" in br and "RevealX 360 holds 1 detection that names one" in br
+      and "### Detections naming an indicator: ExtraHop appliance 2, RevealX 360 1" in md)
 check("build: each detection and device names its console",
       "| 500042 | ti_tcp_outgoing |" in md and "| 77 | ti_tcp_outgoing |" in md and "| 77001 | 203.0.113.9 |" in md
       and md.count(" RevealX 360 |") >= 2 and md.count(" ExtraHop appliance |") >= 3)
@@ -135,11 +137,14 @@ s3 = md.split("## 3. Not assessed")[1].split("## 4.")[0]
 check("build: section 3 has RevealX 360's records gap with Premium Investigation, and the appliance's",
       "**RevealX 360: flow, DNS and HTTP records** (HTTP 403" in s3 and "Premium Investigation" in s3
       and "**ExtraHop appliance: flow, DNS and HTTP records** (HTTP 422" in s3)
-check("build: the totals of both consoles are in ndr.md and the brief",
-      "**Both consoles together:** 1,800 detections; assigned to no one: 1,790" in md and "1,790 of the 1,800 detections" in br)
+check("build: no figure adds the two consoles (1,800 detections, 1,790 unassigned, 3 found)",
+      all(x not in md + br for x in ("1,800", "1,790", "Both consoles together", "FOUND: 3 detections"))
+      and "detections our appliance raised in that time are assigned to no one" in br
+      and "detections RevealX 360 raised in that time are assigned to no one" in br)
 check("build: the brief says both were searched, and that Premium Investigation is a licence option not checked",
       "our ExtraHop appliance and RevealX 360" in br and "Premium Investigation is an ExtraHop licence option" in br)
-check("build: counts across the consoles are said not to be de-duplicated", "not de-duplicated" in md)
+check("build: the figures are said to be each console's own, never added",
+      "none is added across the two" in md and "The consoles are not added together." in md)
 check("build: no user name and no device name from either console",
       all(x not in md + br for x in ("jdoe", "rx.user", "rx-host", "srv-rx-01", "srv-standin-01")))
 rc, o = tool(p, "check_ndr.py")

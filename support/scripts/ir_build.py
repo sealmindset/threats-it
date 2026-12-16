@@ -363,12 +363,19 @@ def render(ir):
 # Why a NOT PROVEN was not settled by the run itself: each need names one (check_ir.py refuses a need without it)
 BLOCKED = {"rights": "We lack the rights",
            "rule": "Our own rule stops us",
-           "elsewhere": "The record is not in our systems",
+           "elsewhere": "The record is kept somewhere this run does not read",
+           "licence": "It needs a licence option we have not confirmed we hold",
            "fault": "A query of ours failed and can be run again"}
 
 PLAIN = {"YES": "Yes. A record shows it; below is where the security team looks to see it for themselves.",
          "NO": "No. Either we searched everywhere it could be and found nothing, or a measured fact rules it out.",
          "NOT PROVEN": "We cannot say either way yet. The answer names what would settle it and who can give that access."}
+# A NO to a question marked no_is_finding (is it contained, would we detect it again) is a record of a problem
+NO_FINDING = "No, and that is the finding: a record shows it, and below is where the security team looks to see it for themselves."
+
+
+def plain(q, answer):
+    return NO_FINDING if answer == "NO" and q.get("no_is_finding") else PLAIN.get(answer, "")
 
 
 def render_brief(ir):
@@ -394,6 +401,10 @@ def render_brief(ir):
         out.append("")
     out += ["## How to read the answers", "", "Every question gets one of three answers, and nothing in between:", ""]
     out += [f"- **{k}:** {v}" for k, v in PLAIN.items()]
+    flip = [q["text"] for q in ir["questions"] if q.get("no_is_finding")]
+    if flip:
+        out += ["", "A NO is not always the all-clear. To " + ", ".join(f"\"{t}\"" for t in flip)
+                + ", NO is the problem found, shown on a record."]
     out += ["", "\"We found no sign of it\" is not the same as \"it did not happen\". Where a search could not cover "
             "everything, the answer is NOT PROVEN, not NO.", ""]
     if b.get("terms"):
@@ -414,7 +425,7 @@ def render_brief(ir):
             out += ["**NOT ANSWERED.**", ""]
             continue
         for a in q["answers"]:
-            out += [f"**{a.get('answer')}.** {PLAIN.get(a.get('answer'), '')}", "",
+            out += [f"**{a.get('answer')}.** {plain(q, a.get('answer'))}", "",
                     f"**What this means:** {a.get('means', '')}", "", f"**Why it matters:** {a.get('matters', '')}", ""]
             if a.get("answer") == "NOT PROVEN":
                 needs = "; ".join(f"{n.get('access', '')} (granted by {n.get('grants', '')})" for n in a.get("needs") or [])

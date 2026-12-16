@@ -40,6 +40,9 @@ ap.add_argument("--tooling", default=None, help="the tool that wrote it (default
 a = ap.parse_args()
 if os.path.exists(a.out):  # an earlier run's file: whatever happens below, it is not this set's result
     os.remove(a.out)
+if not a.author.strip() or re.search(r"<Org>|Your Organi[sz]ation|^\s*Information Security\s*$", a.author):
+    sys.exit(f"openvex.py: the author {a.author!r} is not the organisation's name: set THREATS_IT_ORG (or VEX_AUTHOR), or the "
+             "profile's 'Organisation name' line; a placeholder author is never published")
 V = json.load(open(a.vex))
 errors = []
 for v in V:

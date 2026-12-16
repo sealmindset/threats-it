@@ -94,9 +94,17 @@ python3 -I "$SKILL/scripts/check_local.py" .
 python3 -I "$SKILL/scripts/cleartext.py" check .
 mkdir -p dist
 # OpenVEX only once every check has passed: a statement the gate refuses never reaches dist/openvex.json
+# The author is the organisation: VEX_AUTHOR, else THREATS_IT_ORG, else the profile's "Organisation name" line. With
+# none of them openvex.py stops and says so: a placeholder author is never published (before 1.23.1 it was
+# "Your Organisation Information Security")
 if [ -f data/derived/vex.json ]; then
+  org="${THREATS_IT_ORG:-}"
+  prof="${THREATS_IT_PROFILE:-$HOME/.claude/threats-it/environment.md}"
+  if [ -z "$org" ] && [ -f "$prof" ]; then
+    org="$(sed -n 's/^Organisation name ([^)]*):[[:space:]]*\([^#]*[^#[:space:]]\).*/\1/p' "$prof" | head -n 1)"
+  fi
   python3 -I "$SKILL/scripts/openvex.py" data/derived/vex.json dist/openvex.json \
-    --author "${VEX_AUTHOR:-${THREATS_IT_ORG:-Your Organisation} Information Security}" --id-base "${VEX_ID_BASE:-urn:threats-it:vex:$(basename "$PWD")}"
+    --author "${VEX_AUTHOR:-${org:+$org Information Security}}" --id-base "${VEX_ID_BASE:-urn:threats-it:vex:$(basename "$PWD")}"
 fi
 # Portrait where a table fits, landscape where it does not ($SKILL/scripts/pdf_build.py). It runs under the Python
 # named on the weasyprint command's first line, which has the weasyprint module; without one it builds portrait only

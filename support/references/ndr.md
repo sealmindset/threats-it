@@ -19,8 +19,8 @@ only that search, `--no-ndr` to leave it out).
 
 Two consoles can be set up, each on its own: the **appliance** (on the network) and **RevealX 360** (ExtraHop's cloud
 console). Each numbers its own detections and devices, so each is searched, and every result names
-its console; the totals add them up and say they are not de-duplicated (the same traffic can raise a detection in
-each). A console with none of its settings is not searched and not mentioned; one with some is "not set up" with what
+its console. Every figure is one console's own and none is added across them: both can report the same sensor's
+traffic, so a sum would count it twice. A console with none of its settings is not searched and not mentioned; one with some is "not set up" with what
 is missing, and the other still runs.
 
 The appliance is set up by `~/.claude/threats-it/extrahop.json` (or `THREATS_IT_EXTRAHOP` naming another file), or
@@ -73,7 +73,8 @@ words a reader can follow: a public URL and the day it was read, or "the indicat
 and optional `raw` and `limits`. The build then runs `ndr_build.py` and `check_ndr.py`:
 
 - **`ndr.md`**, the technical companion: the verdict; what was searched (appliance, window, indicators by kind, how
-  they match, every read with its call, status and rows); every detection and device naming an indicator, by id;
+  they match, every read with its call, status and rows); what the indicator file holds that this search does not take
+  (web request terms, ASNs: named as not searched, in both documents, and never counted among the indicators); every detection and device naming an indicator, by id;
   what was not assessed and what closes it; the rest of the window (how many detections have no status, are assigned
   to no one, have a ticket); the limits.
 - **`ndr-brief.md`**, for readers with no technical background: what this is, what was found, what happens if no one

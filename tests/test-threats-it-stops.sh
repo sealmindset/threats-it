@@ -85,7 +85,7 @@ GOOD = [
   "action_statement": "the network team confirms the appliance version", "owner": "network team"}]
 
 
-def run(name, want, change=None):
+def run(name, want, change=None, author="A"):
     """want None: the set is rendered. Otherwise: refused with this text, and no openvex.json left, not even an earlier run's."""
     global bad
     doc = copy.deepcopy(GOOD)
@@ -93,7 +93,7 @@ def run(name, want, change=None):
     with tempfile.TemporaryDirectory() as d:
         json.dump(doc, open(d + "/vex.json", "w"))
         open(d + "/openvex.json", "w").write('{"statements": ["an earlier run"]}')
-        r = subprocess.run([sys.executable, "-I", script, d + "/vex.json", d + "/openvex.json", "--author", "A", "--id-base", "urn:x"], capture_output=True, text=True)
+        r = subprocess.run([sys.executable, "-I", script, d + "/vex.json", d + "/openvex.json", "--author", author, "--id-base", "urn:x"], capture_output=True, text=True)
         left = os.path.exists(d + "/openvex.json")
         fresh = left and "an earlier run" not in open(d + "/openvex.json").read()
     ok = (r.returncode == 0 and fresh) if want is None else (r.returncode == 1 and want in r.stderr and "Traceback" not in r.stderr and not left)
@@ -113,6 +113,9 @@ run("an under_investigation without an owner is refused", "V04: under_investigat
 run("an under_investigation without evidence is refused", "V04: under_investigation needs", lambda d: V(d, 3).pop("evidence"))
 run("a not_affected without a valid justification is still refused", "V02: not_affected needs a valid justification", lambda d: V(d, 1).update(justification="none"))
 run("an affected without an action is still refused", "V01: affected needs an action_statement", lambda d: V(d, 0).pop("action_statement"))
+# 1.23.1: a placeholder author is never published
+for au in ("Your Organisation Information Security", "<Org> Information Security", " Information Security", ""):
+    run(f"the author {au!r} is refused", "is not the organisation's name", author=au)
 run("an unknown status is still refused", "unknown status", lambda d: V(d, 0).update(status="patched"))
 run("a statement with no status is refused, not a crash", "V01: unknown status", lambda d: V(d, 0).pop("status"))
 sys.exit(bad)
