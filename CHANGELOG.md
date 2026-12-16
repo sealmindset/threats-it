@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.23.0 -- 2026-12-14
+Rob, reviewing the "Plan for the hit that gets through" text (the self-sealing SOC: every alert investigated within
+minutes, related alerts correlated, verdicts on evidence, containment within policy, each verdict tuning detection):
+"Are you adding the 2 worth adding?" Two of its five points were already how the skill works (verdicts rest on
+evidence; answers can be checked). Only the correlation and the detection feedback fit a read-only, evidence-first
+skill. Containment (disabling accounts, revoking tokens, isolating hosts) and round-the-clock, alert-by-alert triage
+were left out on purpose: the skill reads, never changes, and runs when asked.
+
+- **Related alerts are one lead (Q16).** `alert_groups.py` groups the alerts and incidents already read (Sentinel
+  `SecurityIncident` and `SecurityAlert`, or the Graph security API) by a shared account object id, device id or host,
+  file hash, IP address or app id, so a spray, an odd app sign-in and a new process on one server read as one group.
+  Each group is one numbered lead under Q16 in `ir.md` (with its query keyed on incident numbers and alert ids), one
+  line in `ir-brief.md`, and one flag message in `dm.md` (`group`), never one per alert. It measures time to triage,
+  from creation to the first owner or status change, where the records keep it (Sentinel), and says "not measured",
+  with the access that closes it, where they do not (Graph keeps only the last update). `check_ir.py` refuses a
+  hand-edited grouping and a Q16 that disagrees with it; `check_dm.py` refuses a Q16 flag with no group, two messages
+  for one group and an untriaged group with none. `ir_build.py` gives Q16 its act when it has none.
+- **Every blind stage gets a detection draft.** `detection_build.py` writes "Detection drafts for blind stages" in the
+  technical companion: for each attack-chain stage whose standing detection is blind, partial, disabled or none, a
+  KQL draft keyed on the behaviour, with its table, whether any workspace read collects it (and the log source to turn
+  on first when not), its ATT&CK technique and the label "NOT TESTED; never deployed by the skill". Q15's act names
+  them. `check_detections.py` fails the build on a stage with no draft, a draft without the label, one called live,
+  deployed or tested, one keyed on an IP address, hash or indicator, and a table nobody collects with no log source
+  named (`references/detections.md`). The skill never creates, enables or changes a rule.
+- **Fix: "--" prints as typed in the PDFs.** `pdf_build.py` read Markdown with pandoc's smart typography on, so every
+  `--` outside a code span printed as an en dash: a run's `technical.pdf` showed `example-app–0000006` for
+  the revision `example-app--0000006`, and `--host` as `–host`, in ids and commands a reader copies. Smart
+  typography is off (`-smart`); quotes and "..." print as typed too. The PDF test builds a page with both and reads
+  them back.
+
 ## 1.22.0 -- 2026-12-13
 Rob, with an incident responder's public checklist for CVE-2026-142748 (NemesIIS): "reverse engineer this to be added
 to this skill to be able to the threat hunt at least as one of many tactics and techniques to be used to positively

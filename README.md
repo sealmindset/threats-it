@@ -1,6 +1,6 @@
 # /threats-it
 
-**/threats-it 1.22.0.** What each release changed: [CHANGELOG.md](CHANGELOG.md). `/threats-it update` checks for a newer
+**/threats-it 1.23.0.** What each release changed: [CHANGELOG.md](CHANGELOG.md). `/threats-it update` checks for a newer
 one.
 
 A Claude Code skill that answers "does this new threat affect us?" with proof.
@@ -113,6 +113,14 @@ value runs to the next flag, so quotes are optional.
   then what was seen before. The script never says compromised: a person does. No command line is read out of the
   tenant. An empty result is never called clean: some attacks start no process at all, and a server with no process
   logs was not looked at. `/threats-it --ir <project>` adds the hunt to an earlier project.
+- **Related alerts are one lead, and every blind stage gets a draft.** When open alerts or incidents touch what is in
+  scope, the incident-response answers group them by what they share (an account, a device, a file hash, an address
+  or an app, by id), so a spray, an odd app sign-in and a new process on one server read as one lead and one message,
+  and say how long each waited for a person, from the records already read ("not measured" with the access that
+  closes it, where they do not keep it). For every attack stage no live rule covers, the technical companion gives a
+  detection draft keyed on behaviour, never on an indicator, with the table it reads and whether we collect it:
+  each one NOT TESTED and never deployed by the skill, for the security operations team to try. The skill never
+  disables an account, revokes a token, isolates a host or changes a rule.
 - **Only what is live and in scope counts.** A host, server or indicator is counted as affected, exposed or contacted
   only when it is CONFIRMED: in an inventory the run read, running the version the threat names (read, never guessed
   from its name), seen within 7 days with the service running or listening; for an indicator, a connection to it that

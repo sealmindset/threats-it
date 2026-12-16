@@ -35,7 +35,11 @@ evidence (export the rows), and do not remediate.
    and by groups, long-lived certificates, recent credentials, product presence (Resource Graph regex + enterprise-app
    names + their sign-ins), Windows server builds vs the MSRC fixed build.
 5. `sentinel_coverage.py <outdir> chains.json` — rule states (live/partial/blind/disabled) per chain; which security
-   workspaces are not onboarded.
+   workspaces are not onboarded. Every stage that comes out blind, partial, disabled or none gets a detection draft
+   (`references/detections.md`): keyed on behaviour, NOT TESTED, never deployed by the skill. When Sentinel is
+   readable, also save `SecurityIncident` and `SecurityAlert` for the window (the queries are in `references/ir.md`,
+   "Related alerts, grouped"): `alert_groups.py` groups Q16's alerts by what they share and measures time to triage
+   from them, offline.
 6. `findings_sources.py <outdir> [--since <date>]` (for the finding-chains step) — Secure Score, Defender for
    Cloud assessments, Defender XDR alerts and incidents, AuditGitHub findings. Read-only GETs and one Resource
    Graph query. Record each source's status: a 403 here is usually a missing Security Reader role or, for the

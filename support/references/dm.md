@@ -109,6 +109,9 @@ counts. A posted lead-in whose counts differ from its parts is refused.
   - `look` (optional): each `{"where", "expect", "lang"?, "code"?}`, where the CSIRT team looks and what it finds
     there. Without it, `CSIRT.md` gives the proof of the answers it raises;
   - `limits` (optional): sentences on what it does not claim, for example the word that goes beyond the record.
+  - `group` (a flag that raises Q16, when the run grouped its related alerts): the group id from
+    `data/derived/alert-groups.json` (`G1`, `G2`, ...). One message per group, never one per alert; every group with
+    an untriaged item has its message (`references/ir.md`, "Related alerts, grouped").
 - **`data/curated/dm-sent.json`:** the analyst's record of what was posted, word for word. It holds
   `{"messages": [{"sent": <date>, "to", "lead"?, "parts": [{"item": <message id>, "text": <as posted>}]}]}`. It is
   written only from what the analyst says was posted. The posted wording stands, even when it differs from the draft.
@@ -152,3 +155,5 @@ counts. A posted lead-in whose counts differ from its parts is refused.
 10. A local reference (`check_local.py`) in `dm.md` or `CSIRT.md`.
 11. A figure in a message, its record or its expectations that is not in `technical.md` outside the section the
     build writes. A copy of the record proves nothing; the lead-in's counts are computed.
+12. With alert groups: a flag raising Q16 that names no group; a group that is not one; two messages for one group; a
+    group with an untriaged item and no message.
