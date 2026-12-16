@@ -386,6 +386,8 @@ class Checker:
             spans = {sp for *_, sp, _ in found}
             bare = [(num(m.group(1)), m.span(1)) for m in BARE.finditer(c)]
             for n_txt, noun, snippet, span, denominator in found:
+                if ct and kinds_of(noun) == {"code"}:
+                    continue  # "the files in 15 repositories: 0 readable in clear text": where it looked, not a credential count
                 n, kinds = num(n_txt), ({"clear-text"} if ct else kinds_of(noun))
                 ok = self.allowed(kinds, named, words)
                 if n in ok:

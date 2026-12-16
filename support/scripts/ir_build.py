@@ -68,6 +68,17 @@ def saved(root, rel):
     return rec.get("http_status"), rows(rec.get("result")), rec.get("request")
 
 
+def id_lines(root):
+    """The line that says Q1 to Q17 are the skill's own numbering (refs_build.py): every document that names a
+    question by its id carries it, as check_refs.py requires."""
+    import refs_build as R  # here: HERE is on sys.path, and only a run that keeps references needs it
+    return R.lines_for(root, R.SKILL_KINDS)
+
+
+def defs(ir):
+    return [x for line in ir.get("id_lines") or [] for x in (line, "")]
+
+
 def assemble(root):
     """(ir, problems). problems are structural: a missing head, a cut-off file. Semantics are check_ir.py's."""
     problems = []
@@ -120,7 +131,8 @@ def assemble(root):
             problems.append(f"ir-head.json table {t.get('id')!r}: {t.get('file')!r} is missing, not under data/, or not a list of rows")
         tables.append(dict(t, rows=r or []))
     ir = {"head": head, "questions": [dict(q, answers=given.get(q["id"], [])) for q in questions],
-          "unknown_ids": sorted(set(given) - {q["id"] for q in questions}), "tables": tables, "root": root}
+          "unknown_ids": sorted(set(given) - {q["id"] for q in questions}), "tables": tables, "root": root,
+          "id_lines": id_lines(root)}
     # Q16's related alerts, grouped by what they share (alert_groups.py), and Q15's act from the detection drafts
     # (detection_build.py): both written by their own scripts before this one, never typed here
     for name, field in (("alert-groups.json", "alert_groups"), ("detections.json", "detections")):
@@ -296,7 +308,7 @@ def render(ir):
            "the query or call keyed on ids, and what you should find there; NOT PROVEN names the access or log that would "
            "settle it and what it would prove. Every figure here is in "
            f"{h.get('companion', 'technical.md')}, the technical companion. People's names are only in "
-           f"{h.get('appendix', 'appendix.md')}; this document uses object ids.", ""]
+           f"{h.get('appendix', 'appendix.md')}; this document uses object ids.", ""] + defs(ir)
     acts = [(q, a) for q in ir["questions"] for a in q["answers"] if a.get("act")]
     out += ["## Act now", ""]
     out += [f"{n}. **{q['id']} {a.get('answer')}:** {a['act']}" for n, (q, a) in enumerate(acts, 1)] or ["Nothing to act on from these answers."]
@@ -391,7 +403,7 @@ def render_brief(ir):
            "This is the plain-English version of ir.md, the answers the security operations team works from. Both are "
            "written from the same answer files, so they cannot disagree. Every figure here is in "
            f"{comp}, the technical companion, where each one can be checked. People are not named here: they are "
-           f"labelled (for example \"account A\"), and {appx} gives the names.", ""]
+           f"labelled (for example \"account A\"), and {appx} gives the names.", ""] + defs(ir)
     out += ["## What happened", ""]
     for p in b.get("cover") or []:
         out += [p, ""]

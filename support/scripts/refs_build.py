@@ -151,6 +151,13 @@ def id_line(i):
             f"{whose}, not a published standard's. {MARK}")
 
 
+def lines_for(root, kinds):
+    """The lines that define the ids of these kinds, as check_refs.py wants them in every document that names one:
+    ir.md, ir-brief.md, dm.md and CSIRT.md name Q1 to Q17. None when the run keeps no references-head.json."""
+    refs = compute(root)
+    return [id_line(i) for i in refs["identifiers"] if i["kind"] in kinds] if refs else []
+
+
 def render(refs):
     """{"id_lines": [one plain line per scheme], "block": the Identifiers paragraph and Frameworks table,
         "bullet": the line the briefing carries under "What we are not claiming"}"""

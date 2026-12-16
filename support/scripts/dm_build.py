@@ -135,7 +135,7 @@ def clock_lines(dm):
 def header(dm, title, lines):
     h = dm["head"]
     return ["---", f'title: "{title}"', f'subtitle: "{h.get("marking") or "Internal — confidential."} As of {h.get("as_of", "")}. Read-only."',
-            "---", "", f"# {title}", ""] + lines
+            "---", "", f"# {title}", ""] + lines + IR.defs(dm.get("ir") or {})
 
 
 def render_dm(dm):

@@ -131,6 +131,14 @@ case("an api proof with no url, over a read whose request names none, is refused
 case("the same proof with its method and url passes", "", expect_ok=True,
      change=lambda h, a: a["Q14"]["proof"].append(dict(API, method="GET",
          url="https://management.azure.com/subscriptions/{subscriptionId}/providers/Microsoft.Insights/eventtypes/management/values")))
+# 1.24.1: a run that keeps references defines Q1 to Q17 in ir.md and ir-brief.md, as check_refs.py requires
+FILES["data/derived/references-head.json"] = {"method": "references/ir.md", "frameworks": []}
+case("with references, the answers still pass", "", expect_ok=True)
+del FILES["data/derived/references-head.json"]
+md, br = (open(os.path.join(proj, "p", x)).read() for x in ("ir.md", "ir-brief.md"))
+line = "Each incident-response question has a label, Q1 to Q16. 'Q' stands for question; the labels are the skill's own numbering"
+ok = line in md and line in br
+print(("ok  " if ok else "BAD ") + "ir.md and ir-brief.md define Q1 to Q16 when the run keeps references"); bad += not ok
 # 1.23.1: ExtraHop's 422 (records kept in RevealX 360) and RevealX 360's 403 (Premium Investigation) are not a lack of rights
 case("rights for Premium Investigation is refused", "is not a lack of rights",
      lambda h, a: a["Q7"]["needs"][0].update(blocked="rights", why_not_us="RevealX 360 answered 403: Premium Investigation is not confirmed."))
