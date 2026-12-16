@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.24.0 -- 2026-12-15
+The Vite run's fact-check found the in-scope gate could never mark a repository's lockfile CONFIRMED: the 2026-12-10
+rule wants an asset seen within 7 days with its service running or listening, and a lockfile has nothing that runs.
+Rob chose a class of its own for it: "New 'code' class".
+
+- **A repository can be affected in code.** An asset with `"component": "code"` is CONFIRMED when the repository was
+  read and its lockfile at the default branch head (`"how": "lockfile"`), read within 7 days of the run's read time,
+  holds an affected release. An archived repository is LISTED, NOT CONFIRMED; a fixed release is NOT IN SCOPE; no
+  lockfile is NOT ASSESSED, closed by the owner reading the installed version or committing one.
+- **It is counted apart, and never called exposed.** Its rows are kind `code`; a set that mixes code with other items
+  is refused. `check_scope.py` holds a count of repositories or lockfiles to the code count, and refuses one called
+  exposed, exploited, compromised, contacted or at risk: the words for it are affected, vulnerable, unfixed or
+  unpatched. Whether the code runs is a separate asset, on the machine where it runs. `scope.md` lists code in its
+  own table (`references/in-scope.md`).
+
 ## 1.23.1 -- 2026-12-15
 Rob: "fix for 1.23.1". The faults the Vite run's fact-check (2026-12-14) and the Rancher Desktop model run
 (2026-12-15) found in the skill itself.

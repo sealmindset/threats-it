@@ -380,6 +380,48 @@ ledger_fault("a last seen after its own read is refused",
 ledger_fault("an identity names its type", lambda L2: it_(L2, "ID-LIVE").pop("type"), "type None is not one of")
 ledger_fault("a window of dates alone is refused", lambda L2: L2.update(window=["2026-11-10", "2026-12-10"]), "a date alone")
 
+# ---- code (owner, 2026-12-15): a lockfile at the default branch head, read within 7 days, is affected in code ----------
+GH = c("GitHub: the repository read", "software", record="org/app@abc1234")
+LOCK = c("GitHub: the lockfile at the head of main", "software", value="vite 6.4.5", affected=True, how="lockfile", ref="main@abc1234")
+def repo(i, label, **over):
+    it = {"id": f"https://github.com/org/app{i}", "label": label, "kind": "asset", "component": "code", "sets": ["repos"],
+          "inventory": GH, "version": LOCK, "seen": {"status": "not read", "closes": "where it is checked out"},
+          "service": {"status": "not read", "closes": "where it runs"}}
+    it.update(over)
+    return {k: v for k, v in it.items() if v is not None}
+def with_code(L2):
+    L2["sets"]["repos"] = "repositories whose lockfile holds an affected release"
+    L2["items"] += [repo(1, "REPO-AFFECTED"), repo(2, "REPO-FIXED", version=dict(LOCK, value="vite 6.4.6", affected=False)),
+                    repo(3, "REPO-STALE", version=dict(LOCK, read_at="2026-11-20T00:00:00Z")),
+                    repo(4, "REPO-NOLOCK", version={"status": "not read", "closes": "the owner commits a lockfile"}),
+                    repo(5, "REPO-ARCHIVED", inventory=dict(GH, archived=True))]
+for label, want_cls in (("REPO-AFFECTED", "CONFIRMED"), ("REPO-FIXED", "NOT IN SCOPE"), ("REPO-STALE", "LISTED, NOT CONFIRMED"),
+                        ("REPO-NOLOCK", "NOT ASSESSED"), ("REPO-ARCHIVED", "LISTED, NOT CONFIRMED")):
+    got = classed(with_code, label)
+    check(f"code: {label} is {want_cls} (got {got})", got == want_cls)
+reset(); L3 = copy.deepcopy(L); with_code(L3); write("scope.json", L3); tool("in_scope.py")
+rows = {r["label"]: r for r in json.load(open(os.path.join(P, "data/derived/scope-classified.json")))["items"]}
+sm = open(os.path.join(P, "scope.md")).read()
+check("code: its rows are kind code, said to be affected in code and not shown running, apart from running assets",
+      rows["REPO-AFFECTED"]["kind"] == "code" and "affected in code, not shown running" in rows["REPO-AFFECTED"]["why"][0]
+      and "| Code | Repository | Lockfile | Why |" in sm and "never called exposed" in sm)
+def code_doc(name, text, needle=None):
+    write("scope.json", L3); tool("in_scope.py")
+    open(os.path.join(P, "briefing.md"), "w").write(BRIEF + "\n" + text + "\n")
+    rc, out = tool("check_scope.py")
+    if needle is None:
+        check(f"code passes: {name} (got {rc}: {out.strip()[:200]})", rc == 0)
+    else:
+        check(f"code refused: {name} (got {rc}: {out.strip()[:200]})", rc == 1 and needle in out)
+code_doc("1 repository affected in code", "1 repository is affected: its lockfile holds an affected vite.")
+code_doc("2 repositories affected, when 1 is CONFIRMED", "2 repositories are affected.", "of 2")
+code_doc("a repository called exposed", "1 repository is exposed.", "affected in code, never exposed")
+code_doc("the repository count is not the hosts' count", "1 host is affected. 1 repository is affected.")
+ledger_fault("code: a set that mixes code with running assets is refused",
+             lambda L2: (with_code(L2), it_(L2, "REPO-AFFECTED").update(sets=["hosts"])), "mixes code items")
+ledger_fault("code: a code item's version is read from its lockfile",
+             lambda L2: (with_code(L2), it_(L2, "REPO-AFFECTED").update(version=dict(LOCK, how="package list"))), "how: lockfile")
+
 reset()
 for f in ("scope.json", "scope-classified.json"):
     os.remove(os.path.join(P, "data/derived", f))

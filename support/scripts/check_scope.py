@@ -41,7 +41,11 @@ NOUNS = {
     "indicator": r"(?:IP )?addresses|IPs|domains?|indicators?|URLs?",
     "identity": r"storage accounts?|accounts?|identit(?:y|ies)|credentials?|secrets?|(?:API )?keys?|tokens?|"
                 r"(?:service )?principals?|users?|apps?|applications?|subscriptions?|grants?|role assignments?|readers?",
+    "code": r"repositor(?:y|ies)|repos?|lockfiles?|codebases?",
 }
+# Affected in code (a lockfile at the default branch head, references/in-scope.md) is said with these words only:
+# nothing in a lockfile shows the code runs, is reached or was used
+CODE_WORDS = {"affected", "vulnerable", "unfixed", "unpatched"}
 NOUN = "(?:" + "|".join(NOUNS.values()) + ")"
 KIND_OF = {k: re.compile(r"(?:" + v + r")", re.I) for k, v in NOUNS.items()}
 NOUN_IN = re.compile(r"\b(" + NOUN + r")\b", re.I)
@@ -251,6 +255,8 @@ class Checker:
     def allowed(self, kinds, named=(), words=()):
         if "clear-text" in kinds and CT_WORD not in words:
             return {0}  # a clear-text count is only ever "readable in clear text"
+        if kinds == {"code"} and any(w.lower() not in CODE_WORDS for w in words):
+            return {0}  # affected in code is never exposed, exploited or running
         a = self.Lg.counts(S.CONFIRMED, kinds) if self.have else {0}
         if "clear-text" in kinds and self.have:
             a |= self.Lg.ct_parts
@@ -262,6 +268,10 @@ class Checker:
 
     def refuse(self, where, snippet, word, kinds, n, text):
         say = re.sub(r"\s+", " ", text.strip())[:160]
+        if kinds == {"code"} and word.lower() not in CODE_WORDS:
+            self.fail.append(f"{where}: counts {snippet.strip()!r} as '{word}': a lockfile shows a repository affected in "
+                             f"code, never {word} (references/in-scope.md). Say affected: {say}")
+            return
         T = self.Lg.T
         self.fail.append(f"{where}: counts {snippet.strip()!r} as '{word}', and the ledger has no "
                          f"{'/'.join(sorted(kinds))} count of {n} "
