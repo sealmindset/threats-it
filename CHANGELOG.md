@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.24.2 -- 2026-12-15
+A fault the Vite project's fact-check found after its rebuild on 1.24.1 (Rob: "Refresh it now").
+
+- **An ExtraHop search from before 1.23.1 still names the kinds it did not search.** 1.23.1 had `extrahop.py`
+  record the indicator kinds the search does not take (web request terms, network numbers) in its summary, and
+  `ndr_build.py` read them only from there. A summary written before 1.23.1 has no such field, so a rebuild named
+  none, and the documents read as if the feed's 5 request terms had been searched. `ndr_build.py` now takes them
+  from the project's `data/derived/ioc.json` when that file holds exactly what the search counted, and stops the
+  build when it is missing or does not match, rather than let a kind read as searched.
+
 ## 1.24.1 -- 2026-12-15
 Two faults the Vite project's rebuild on 1.24.0 found in 1.23.1 and 1.24.0 (Rob: "go").
 

@@ -114,6 +114,28 @@ check("web terms: the brief says they were not searched",
       "3 web request terms (paths, parameters or user agents) were not searched" in br)
 rc, out = tool(p, "check_ndr.py")
 check(f"web terms: check_ndr.py passes (got {rc}: {out.strip()[:200]})", rc == 0)
+
+# a summary from before 1.23.1 has no terms_not_searched: the project's ioc.json says, when it is what was searched
+smp = os.path.join(p, "data", "raw", "ndr-2026-12-10", "extrahop-summary.json")
+old = {k: v for k, v in sm.items() if k != "terms_not_searched"}
+json.dump(old, open(smp, "w"))
+WT = dict(IOC, web_terms=["/_sw_rpc", "x-sw-rpc", "/@fs/"], asns=["14956"])
+json.dump(WT, open(os.path.join(p, "data", "derived", "ioc.json"), "w"))
+rc, out = tool(p, "ndr_build.py")
+md2, br2 = docs(p)
+check(f"old summary: the kinds not searched come from a matching ioc.json (got {rc}: {out.strip()[:200]})",
+      rc == 0 and "**Not searched:** 1 network numbers (ASNs) and 3 web request terms" in md2
+      and "3 web request terms (paths, parameters or user agents) were not searched" in br2)
+json.dump(dict(WT, domains=[SI.DOMAIN, "other.example"]), open(os.path.join(p, "data", "derived", "ioc.json"), "w"))
+rc, out = tool(p, "ndr_build.py")
+check("old summary: an ioc.json that is not what was searched stops the build",
+      rc != 0 and "does not record which indicator kinds were not searched" in out)
+os.remove(os.path.join(p, "data", "derived", "ioc.json"))
+rc, out = tool(p, "ndr_build.py")
+check("old summary: no ioc.json stops the build", rc != 0 and "ioc.json is missing" in out)
+json.dump(sm, open(smp, "w"))
+rc, out = tool(p, "ndr_build.py")
+md, br = docs(p)
 open(os.path.join(p, "ndr.md"), "w").write(md + "\nSee jdoe.smith.\n")
 rc, out = tool(p, "check_ndr.py")
 check("check: a user name printed fails", rc == 1 and "user or device name" in out)
